@@ -7,6 +7,8 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-06
+
 - `codeagent` is now `sprcode` (RFC 0051): the command, the crate, the
   Debian package (it replaces `codeagent`), the release files and the
   GitHub repository `smolkov/sprcode`. The directories are
