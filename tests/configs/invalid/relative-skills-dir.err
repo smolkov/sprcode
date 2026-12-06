@@ -1,1 +1,1 @@
-codeagent: CONFIG:11: skills.dirs: `team-skills` must be an absolute path or start with `~/`
+sprcode: CONFIG:11: skills.dirs: `team-skills` must be an absolute path or start with `~/`

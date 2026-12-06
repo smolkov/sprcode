@@ -31,7 +31,7 @@ Runs a shell command in the workspace and returns its output.
   outside the workspace, the scratch directory and the writable
   `extra_dirs`, with the user's secret places empty, and without network
   if so set (see [`config.md`](config.md), "Sandbox"). With a scratch directory (RFC 0029),
-  `TMPDIR` and `CODEAGENT_TMP` are its path, so `mktemp`, compilers and
+  `TMPDIR` and `SPRCODE_TMP` are its path, so `mktemp`, compilers and
   test runners put their temporary files there.
 - The command runs in its own process group. On timeout or when the turn is
   cancelled, the group gets `SIGTERM`, and `SIGKILL` 2 s later (see
@@ -75,7 +75,7 @@ Shown: the command; expanded: command, working directory and output.
 Permission: each part of the command line, and the targets of its
 redirections (see [Permissions](tools.md#permissions) and [`config.md`](config.md),
 "Commands with several parts"). A redirection target `$TMPDIR/…` or
-`$CODEAGENT_TMP/…` (also `${…}`) is the path in the scratch directory, as
+`$SPRCODE_TMP/…` (also `${…}`) is the path in the scratch directory, as
 long as the command line names the variable nowhere else (no
 `TMPDIR=…`, no `export`); otherwise it is only known when the command
 runs, and asks.
@@ -110,7 +110,7 @@ the call: a development server, a watcher, a long build (RFC 0046).
   them. Each keeps the last 1 MiB of its output. The 16 newest are kept,
   running or ended; the oldest ended one is dropped first.
 - **They end** with the session: when it is killed, when the server stops
-  (both `SIGTERM` to the group, `SIGKILL` 2 s later), when `codeagent run`
+  (both `SIGTERM` to the group, `SIGKILL` 2 s later), when `sprcode run`
   ends, and, once there is a `/clear`, with it. They do not end when a turn
   ends. If the server is killed without stopping its sessions (`SIGKILL`, a
   crash), a command in the sandbox ends with it (`--die-with-parent`); one

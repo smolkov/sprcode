@@ -1,5 +1,5 @@
 //! The permissions of an agent file: OpenCode's `tools`, `permission` and
-//! `permissions` keys, and `codeagent.permissions` in the syntax of the
+//! `permissions` keys, and `sprcode.permissions` in the syntax of the
 //! config file (see `spec/agents.md`, "Permissions").
 //!
 //! Every rule is checked as the config file's are. A key that cannot be
@@ -40,7 +40,7 @@ const CONFIG_ONLY: [&str; 6] = [
 /// One rule as written, before it is checked.
 struct Wanted<'a> {
     action: Action,
-    /// A tool or group of `codeagent`.
+    /// A tool or group of `sprcode`.
     tool: &'a str,
     /// `None`: every call.
     pattern: Option<String>,
@@ -123,7 +123,12 @@ pub(super) fn read(
             "tools" => tools(&mut r, entry),
             "permission" => permission(&mut r, entry),
             "permissions" => permissions_list(&mut r, entry),
-            "codeagent" => codeagent(&mut r, entry),
+            "sprcode" => sprcode(&mut r, entry),
+            // The key before 1.2.0, for one release (RFC 0051).
+            "codeagent" => {
+                r.warn(entry.line, "codeagent: is read as sprcode:; rename it");
+                sprcode(&mut r, entry);
+            }
             _ => {}
         }
     }
@@ -138,7 +143,7 @@ pub(super) fn read(
     r.out
 }
 
-/// The `codeagent` tools an OpenCode tool name stands for; a `codeagent`
+/// The `sprcode` tools an OpenCode tool name stands for; a `sprcode`
 /// name stands for itself.
 fn opencode_tools(name: &str) -> &'static [&'static str] {
     match name {
@@ -214,7 +219,7 @@ fn permission(r: &mut Reader<'_>, entry: &Entry) {
             "edit" => "edit",
             "bash" => "run_command",
             "webfetch" => "fetch_url",
-            // No such tool, or a boundary of `codeagent`'s own.
+            // No such tool, or a boundary of `sprcode`'s own.
             _ => continue,
         };
         match &item.value {
@@ -298,31 +303,31 @@ fn permissions_list(r: &mut Reader<'_>, entry: &Entry) {
     }
 }
 
-/// `codeagent:` with its one key, `permissions`, in the syntax of
+/// `sprcode:` with its one key, `permissions`, in the syntax of
 /// `[permissions]` of the config file.
-fn codeagent(r: &mut Reader<'_>, entry: &Entry) {
+fn sprcode(r: &mut Reader<'_>, entry: &Entry) {
     let Value::Table(table) = &entry.value else {
-        r.warn(entry.line, "codeagent: expected a table");
+        r.warn(entry.line, "sprcode: expected a table");
         return;
     };
     for item in table {
         if item.key != "permissions" {
-            r.warn(item.line, format!("codeagent.{}: unknown key", item.key));
+            r.warn(item.line, format!("sprcode.{}: unknown key", item.key));
             continue;
         }
         let Value::Table(keys) = &item.value else {
-            r.warn(item.line, "codeagent.permissions: expected a table");
+            r.warn(item.line, "sprcode.permissions: expected a table");
             continue;
         };
         for key in keys {
-            codeagent_key(r, key);
+            sprcode_key(r, key);
         }
     }
 }
 
-fn codeagent_key(r: &mut Reader<'_>, key: &Entry) {
+fn sprcode_key(r: &mut Reader<'_>, key: &Entry) {
     let name = key.key.as_str();
-    let at = format!("codeagent.permissions.{name}");
+    let at = format!("sprcode.permissions.{name}");
     if CONFIG_ONLY.contains(&name) {
         r.warn(key.line, format!("{at}: only allowed in the config file"));
         return;
@@ -391,7 +396,7 @@ fn codeagent_key(r: &mut Reader<'_>, key: &Entry) {
 }
 
 /// An `allow` that a `deny` or `ask` of every call of its tools always
-/// comes before: in `codeagent` the stricter rule wins, unlike OpenCode,
+/// comes before: in `sprcode` the stricter rule wins, unlike OpenCode,
 /// where the last matching rule does.
 fn never_applies(r: &mut Reader<'_>) {
     let mut found = Vec::new();

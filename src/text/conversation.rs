@@ -1,4 +1,4 @@
-//! A session's conversation as a stream of text for `codeagent chat`: user
+//! A session's conversation as a stream of text for `sprcode chat`: user
 //! messages, model text as it arrives, tool lines, notices.
 
 use std::collections::{HashMap, VecDeque};
@@ -100,7 +100,7 @@ impl Conversation {
             }
             SessionEvent::Notice { text } => self.note(text),
             SessionEvent::Error { message } => {
-                let line = format!("codeagent: error: {}", terminal(message));
+                let line = format!("sprcode: error: {}", terminal(message));
                 format!("{}{}\n", self.break_line(), self.paint(RED, &line))
             }
             SessionEvent::Retry {
@@ -131,9 +131,9 @@ impl Conversation {
         }
     }
 
-    /// `codeagent: <text>`, dimmed.
+    /// `sprcode: <text>`, dimmed.
     pub fn note(&mut self, text: &str) -> String {
-        let line = format!("codeagent: {}", terminal(text));
+        let line = format!("sprcode: {}", terminal(text));
         format!("{}{}\n", self.break_line(), self.paint(DIM, &line))
     }
 }

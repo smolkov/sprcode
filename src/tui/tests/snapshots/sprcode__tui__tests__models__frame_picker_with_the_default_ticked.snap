@@ -14,13 +14,13 @@ expression: "screen(&mut app, 80, 24)"
 Filter:                                                                         
                                                                                 
 anthropic                                                                       
-▶ sonnet  claude-sonnet-5-5  200k  ✓ current                                    
-  opus    claude-opus-5-5    200k  default                                      
+  sonnet  claude-sonnet-5-5  200k  ✓ current, default                           
+▶ opus    claude-opus-5-5    200k                                               
 local                                                                           
   qwen    qwen3-coder:30b     32k  ⚠ no key                                     
                                                                                 
 [x] Also make it the default for new sessions                                   
-    ⚠ CODEAGENT_MODEL=anthropic/opus overrides the saved default                
+    saved as default_model in /home/u/.config/sprcode/config.toml               
                                                                                 
 Enter select ─ Space default ─ Esc cancel                                       
 ────────────────────────────────────────────────────────────────────────────────

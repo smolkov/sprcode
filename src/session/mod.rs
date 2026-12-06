@@ -478,7 +478,7 @@ impl Actor {
         }
         let queue = spec.meta.queued.iter().cloned().collect();
         let (git, git_rx) = GitWatch::new(spec.git, &spec.meta.name);
-        // The log is the truth: this covers a session of an older `codeagent`, and a
+        // The log is the truth: this covers a session of an older `sprcode`, and a
         // crash between writing an event and writing the meta.
         let mut meta = Meta {
             usage: spec.stats.tokens,

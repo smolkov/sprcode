@@ -10,10 +10,10 @@
 
 A provider type `api = "copilot"` lets a user with a GitHub Copilot
 subscription use the models of that subscription (Claude, GPT, Gemini, as
-GitHub offers them) in `codeagent`. `codeagent login copilot` signs in once
+GitHub offers them) in `sprcode`. `sprcode login copilot` signs in once
 with GitHub's device flow; the provider then gets short-lived Copilot tokens
 by itself and sends requests in the Chat Completions format the
-`openai-compatible` adapter already speaks. `codeagent login copilot` also
+`openai-compatible` adapter already speaks. `sprcode login copilot` also
 lists the models the account may use.
 
 **Blocking:** GitHub supports this only for clients it has approved (see
@@ -23,7 +23,7 @@ lists the models the account may use.
 
 - Many developers already pay for Copilot through their employer and have no
   Anthropic, OpenAI or Google key. For them, Copilot is the only way to use
-  `codeagent` with a strong model.
+  `sprcode` with a strong model.
 - GitHub opened Copilot subscriptions to a third-party agent in January
   2026 (OpenCode, see the GitHub changelog "GitHub Copilot now supports
   OpenCode", 2026-01-16), so this is a path GitHub has started to allow, not
@@ -43,17 +43,17 @@ What is known (November 2026):
   accounts flagged for abuse, and that a third-party OAuth app with the
   `copilot` scope sees a shorter model list than GitHub's own clients.
 
-So `codeagent` does this only as itself:
+So `sprcode` does this only as itself:
 
 - its own GitHub OAuth app (client id in the binary; a client id is not a
   secret), registered by the maintainer;
 - its own `Copilot-Integration-Id` and `Editor-Version`
-  (`codeagent/<version>`), never those of VS Code, the Copilot CLI or
+  (`sprcode/<version>`), never those of VS Code, the Copilot CLI or
   OpenCode;
 - no personal access tokens unless GitHub documents them for third-party
   tools.
 
-If GitHub does not allow `codeagent`'s app to exchange its token for a
+If GitHub does not allow `sprcode`'s app to exchange its token for a
 Copilot token, this RFC is rejected, and the fallback in "Alternatives"
 (GitHub Models through `openai-compatible`) is documented instead.
 **(proposal)**
@@ -62,12 +62,12 @@ Copilot token, this RFC is rejected, and the fallback in "Alternatives"
 
 In:
 
-- `codeagent login copilot` and `codeagent logout copilot`; `/login
+- `sprcode login copilot` and `sprcode logout copilot`; `/login
   copilot` in the TUI.
 - Storing the GitHub token; getting and refreshing Copilot tokens.
 - `api = "copilot"`: the Chat Completions request of `openai-compatible`
   with Copilot's address and headers.
-- The model list of the account, shown by `login` and `codeagent models
+- The model list of the account, shown by `login` and `sprcode models
   --available copilot`.
 
 Out:
@@ -85,10 +85,10 @@ Out:
 
 ### Login
 
-`codeagent login copilot` (also `/login copilot`, which shows the same lines
+`sprcode login copilot` (also `/login copilot`, which shows the same lines
 in a box):
 
-1. `POST https://github.com/login/device/code` with `codeagent`'s client id
+1. `POST https://github.com/login/device/code` with `sprcode`'s client id
    and scope `read:user` (to check: the scope the app needs).
 2. Print `Open https://github.com/login/device and enter ABCD-1234`, copy the
    code with the clipboard setting of the TUI, and open the browser when
@@ -102,7 +102,7 @@ in a box):
 
    ```
    Signed in to GitHub as octocat; Copilot Business.
-   Models (paste into ~/.config/codeagent/config.toml):
+   Models (paste into ~/.config/sprcode/config.toml):
 
    [providers.copilot]
    api = "copilot"
@@ -116,13 +116,13 @@ in a box):
    The context window and output limit come from the model list
    (`capabilities.limits`), when it has them.
 
-`codeagent logout copilot` deletes the saved token. Neither command needs the
+`sprcode logout copilot` deletes the saved token. Neither command needs the
 server.
 
 ### Token storage
 
-- The GitHub token is saved in `$XDG_STATE_HOME/codeagent/auth/copilot.json`
-  (fallback `~/.local/state/codeagent/auth/`), directory `0700`, file
+- The GitHub token is saved in `$XDG_STATE_HOME/sprcode/auth/copilot.json`
+  (fallback `~/.local/state/sprcode/auth/`), directory `0700`, file
   `0600`, written atomically, with the account login and the time.
   **(proposal)**
 - The provider table may instead name the token with `api_key_env` or
@@ -143,7 +143,7 @@ server.
   sent again; a second 401 is `Auth`). **(proposal)**
 - A failed exchange is `Auth` with GitHub's message: no subscription, the
   organisation's policy forbids it, or the app is not allowed. The message
-  says to run `codeagent login copilot` when the GitHub token itself is
+  says to run `sprcode login copilot` when the GitHub token itself is
   refused.
 - The Copilot token is never saved or logged.
 
@@ -155,8 +155,8 @@ server.
 | Header | Value |
 |--------|-------|
 | `Authorization` | `Bearer <copilot token>` |
-| `Copilot-Integration-Id` | `codeagent`'s, as GitHub assigns it |
-| `Editor-Version` | `codeagent/<version>` |
+| `Copilot-Integration-Id` | `sprcode`'s, as GitHub assigns it |
+| `Editor-Version` | `sprcode/<version>` |
 | `X-Initiator` | `user` for the first request of a turn, `agent` for the requests after tool results **(proposal; to check: premium requests are counted per user turn)** |
 | `Openai-Intent` | `conversation-agent` **(to check)** |
 
@@ -172,7 +172,7 @@ prompt cache is used by Copilot without marks, as for `openai-compatible`.
 `GET {endpoints.api}/models` lists the models with `id`, `name`,
 `capabilities` (`limits.max_context_window_tokens`,
 `limits.max_output_tokens`, `supports.tool_calls`) and `policy.state`.
-`login` and `codeagent models --available copilot` show those with tool
+`login` and `sprcode models --available copilot` show those with tool
 calls and `policy.state` `enabled`; a model the organisation turned off is
 listed apart, with the reason. A model in the config that the account
 cannot use fails at the first request with `InvalidRequest` and GitHub's
@@ -194,7 +194,7 @@ context_window = 128000
 
 - `api` takes `copilot`; `base_url` and `api_key` are load errors for it.
 - `cache` is ignored.
-- `codeagent models` marks a `copilot` provider `no login` when there is no
+- `sprcode models` marks a `copilot` provider `no login` when there is no
   saved token and no `api_key_env` / `api_key_cmd`.
 
 ## Spec changes
@@ -202,7 +202,7 @@ context_window = 128000
 - `spec/providers.md`: a section "copilot": the token exchange, the headers,
   the refresh, the errors.
 - `spec/config.md`: the `api` value and its key rules.
-- `spec/command.md`: `codeagent login`, `codeagent logout`, `models
+- `spec/command.md`: `sprcode login`, `sprcode logout`, `models
   --available`.
 - `spec/tui.md`: `/login`.
 - `spec/sessions.md` or a new "Files" place: `auth/` in the state directory.
@@ -219,7 +219,7 @@ context_window = 128000
   request; decoding is the `openai-compatible` one and is not tested again.
 - Model list: tool support and policy filtering, the printed TOML.
 - Config: `api = "copilot"` without key loads; `base_url` and `api_key` are
-  refused; `no login` in `codeagent models`.
+  refused; `no login` in `sprcode models`.
 - Secrets: the GitHub token never appears in logs, errors or requests to the
   model.
 - By hand, with a Copilot Business account: login, a session with a Claude
@@ -229,7 +229,7 @@ context_window = 128000
 
 1. **Permission**
    - Status: todo
-   - Register `codeagent`'s GitHub OAuth app; ask GitHub whether it may use
+   - Register `sprcode`'s GitHub OAuth app; ask GitHub whether it may use
      the Copilot token exchange and which `Copilot-Integration-Id` it gets.
      Stop here if not.
 
@@ -243,7 +243,7 @@ context_window = 128000
 3. **Login and token storage**
    - Status: todo
    - Files: `src/auth/` (new), `src/cli.rs`, `src/command/login.rs`
-   - Result: `codeagent login copilot`, `logout`.
+   - Result: `sprcode login copilot`, `logout`.
    - Tests: device flow, file mode, errors.
 
 4. **Copilot adapter**
@@ -268,7 +268,7 @@ context_window = 128000
   with its own limits and billing, not the Copilot subscription, and has
   fewer models. If this RFC is rejected, `readme.md` shows it as an example.
 - **The Copilot SDK.** Official, but it embeds Copilot's whole agent (its
-  loop, tools and permissions); `codeagent` would become a front end of
+  loop, tools and permissions); `sprcode` would become a front end of
   another agent instead of using a model.
 - **Another client's OAuth client id and integration id** (what many
   community tools do). Works today, but impersonates another product and

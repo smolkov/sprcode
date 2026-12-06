@@ -1,21 +1,21 @@
-//! `codeagent`: AI coding agent for the terminal. Behaviour: `spec/`.
+//! `sprcode`: AI coding agent for the terminal. Behaviour: `spec/`.
 
 use std::process::ExitCode;
 
 use clap::CommandFactory;
 use clap_complete::CompleteEnv;
 
-use codeagent::cli::Cli;
-use codeagent::command::Context;
-use codeagent::command::completion::COMPLETE_ENV;
-use codeagent::error::Error;
-use codeagent::log;
-use codeagent::output::note;
-use codeagent::paths::{self, Moved};
-use codeagent::startup::Startup;
+use sprcode::cli::Cli;
+use sprcode::command::Context;
+use sprcode::command::completion::COMPLETE_ENV;
+use sprcode::error::Error;
+use sprcode::log;
+use sprcode::output::note;
+use sprcode::paths::{self, Moved};
+use sprcode::startup::Startup;
 
 fn main() -> ExitCode {
-    // Answers `COMPLETE=<shell> codeagent -- <words>` and exits; must run before
+    // Answers `COMPLETE=<shell> sprcode -- <words>` and exits; must run before
     // anything is written to standard output.
     CompleteEnv::with_factory(Cli::command)
         .var(COMPLETE_ENV)
@@ -33,7 +33,7 @@ fn main() -> ExitCode {
     // The order of RFC 0026: the environment once, the paths from it, the
     // log, then the command.
     let startup = Startup::from_process();
-    // `codeagent` was `clai` before 0.5.0: its directories move once.
+    // `sprcode` was `codeagent` before 1.2.0: its directories move once.
     for moved in paths::move_old_dirs(&startup) {
         match moved {
             Moved::Done(old, new) => note(&format!(
@@ -44,8 +44,14 @@ fn main() -> ExitCode {
             Moved::Kept(old, why) => warn(&format!("{} not moved: {why}", startup.tilde(&old))),
         }
     }
-    let ctx = Context::new(startup, cli.config.clone());
     let role = cli.role();
+    // A server started by a client would only repeat the client's warning.
+    if role != log::Role::Server {
+        for warning in startup.old_var_warnings() {
+            warn(&warning);
+        }
+    }
+    let ctx = Context::new(startup, cli.config.clone());
     if let Err(err) = log::init(&ctx.paths, &ctx.startup, role)
         && role.warns()
     {

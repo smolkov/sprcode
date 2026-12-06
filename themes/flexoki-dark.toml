@@ -1,4 +1,4 @@
-# Flexoki (dark), bundled with codeagent. Copy it to ~/.config/codeagent/themes/flexoki-dark.toml
+# Flexoki (dark), bundled with sprcode. Copy it to ~/.config/sprcode/themes/flexoki-dark.toml
 # to change it there; that file then replaces this one.
 # Colours: Flexoki by Steph Ango, https://stephango.com/flexoki (MIT).
 base        = "dark"

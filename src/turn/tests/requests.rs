@@ -143,7 +143,7 @@ async fn the_scratch_directory_is_made_and_used_without_questions() {
         calls(&[(
             "c1",
             "run_command",
-            json!({"command": "echo \"$TMPDIR|$CODEAGENT_TMP\"; echo x > $TMPDIR/out.txt"}),
+            json!({"command": "echo \"$TMPDIR|$SPRCODE_TMP\"; echo x > $TMPDIR/out.txt"}),
         )]),
         say("done"),
     ]);

@@ -31,7 +31,7 @@ they run, are in [`config.md`](config.md), "LSP".
 | `include_declaration` | no | `references`: also list the definition. Default `false`. |
 
 The model names a symbol, not a column: models count characters badly,
-and the name is on the line it just read. `codeagent` finds the symbol as a
+and the name is on the line it just read. `sprcode` finds the symbol as a
 whole word on the line and converts the column to the server's encoding
 (UTF-16 unless the server offers UTF-8).
 
@@ -132,7 +132,7 @@ first call that needs a server in a session asks, after the call's own
 permission check:
 
 ```
-Start language server rust-analyzer in ~/ws/codeagent?
+Start language server rust-analyzer in ~/ws/sprcode?
 command: rust-analyzer  It may run build scripts and macros of the project.
 [y] yes  [n] no  [e] explain  [Esc] cancel
 ```
@@ -149,7 +149,7 @@ command: rust-analyzer  It may run build scripts and macros of the project.
 - When the server already runs for another session, the question is still
   asked: the permission belongs to the session, as session rules do.
 - `[lsp] start = "allow"` skips the question, and so does `--yes` in
-  `codeagent run`. With `"deny"`, or where no one can answer and starting is not
+  `sprcode run`. With `"deny"`, or where no one can answer and starting is not
   allowed, the tool is not offered.
 
 **When it is offered.** The tool is in the request when `[lsp]` is on, at
@@ -174,7 +174,7 @@ src/parse.rs:13:9: error[E0425]: cannot find value `lnes` in this scope
 
 - The server gets the new text at once: `didChange` (and `didSave` when it
   asks for it) for an open file, `didOpen` for one it does not have open.
-- `codeagent` waits up to 3 s for diagnostics published after the edit, of the
+- `sprcode` waits up to 3 s for diagnostics published after the edit, of the
   new version or later when both sides count versions; a server that
   offers pulling is asked with `textDocument/diagnostic` within the same
   3 s. Nothing comes in time: nothing is added.

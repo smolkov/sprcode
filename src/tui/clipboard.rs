@@ -291,7 +291,7 @@ pub async fn read(
             if !has_png {
                 return Ok(text_clip(output(path, "pbpaste", &[]).await?));
             }
-            let file = temp.join(format!("codeagent-paste-{}.png", std::process::id()));
+            let file = temp.join(format!("sprcode-paste-{}.png", std::process::id()));
             let script = [
                 format!(
                     "set f to open for access POSIX file \"{}\" with write permission",

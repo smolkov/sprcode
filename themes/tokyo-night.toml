@@ -1,4 +1,4 @@
-# Tokyo Night, bundled with codeagent. Copy it to ~/.config/codeagent/themes/tokyo-night.toml
+# Tokyo Night, bundled with sprcode. Copy it to ~/.config/sprcode/themes/tokyo-night.toml
 # to change it there; that file then replaces this one.
 # Colours: the night style of Tokyo Night by enkia (MIT).
 base        = "dark"

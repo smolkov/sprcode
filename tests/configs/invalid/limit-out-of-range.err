@@ -1,1 +1,1 @@
-codeagent: CONFIG:12: limits.max_requests: 0 is not in 1–10000
+sprcode: CONFIG:12: limits.max_requests: 0 is not in 1–10000

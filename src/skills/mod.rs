@@ -234,7 +234,7 @@ pub fn search_dirs(
         .map(Path::to_path_buf)
         .or_else(|| home.map(|h| h.join(".config")));
     if let Some(base) = config_home {
-        for sub in ["codeagent", "opencode"] {
+        for sub in ["sprcode", "opencode"] {
             dirs.push(SearchDir {
                 path: base.join(sub).join("skills"),
                 source: Source::User,
@@ -249,7 +249,11 @@ pub fn search_dirs(
             });
         }
     }
-    for sub in [".codeagent", ".opencode", ".claude", ".agents"] {
+    dirs.push(SearchDir {
+        path: crate::paths::project_dir(workspace).0.join("skills"),
+        source: Source::Project,
+    });
+    for sub in [".opencode", ".claude", ".agents"] {
         dirs.push(SearchDir {
             path: workspace.join(sub).join("skills"),
             source: Source::Project,
@@ -259,7 +263,7 @@ pub fn search_dirs(
 }
 
 /// Finds the skills for `workspace` with the configuration and environment
-/// `codeagent` loaded.
+/// `sprcode` loaded.
 pub fn find_for(config: &Config, workspace: &Path, env: &Environment) -> Found {
     find(
         &config.skills,

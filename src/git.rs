@@ -1,4 +1,4 @@
-//! Running `git` safely, for `codeagent commit` (`spec/commit.md`, "Git")
+//! Running `git` safely, for `sprcode commit` (`spec/commit.md`, "Git")
 //! and for the git state of a session's workspace (RFC 0050): fixed
 //! arguments, no shell, standard input closed, and options that keep the
 //! repository's configuration from running programs.

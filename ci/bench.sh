@@ -1,5 +1,5 @@
 #!/bin/sh
-# Token bench (RFC 0028): runs fixed tasks with `codeagent run` against a
+# Token bench (RFC 0028): runs fixed tasks with `sprcode run` against a
 # real model and prints, per task, whether it was done and what it used.
 # Needs a configured model and costs money; run by hand, not in pipelines.
 #
@@ -10,9 +10,9 @@
 #
 #   task  run  ok  requests  input  cached  output
 #
-# $CODEAGENT is the binary to run (default: target/release/codeagent, built
-# when missing). $CODEAGENT_BENCH_DIR keeps the workspaces there instead of
-# removing them. $CODEAGENT_BENCH_TASKS replaces bench/tasks (tests).
+# $SPRCODE is the binary to run (default: target/release/sprcode, built
+# when missing). $SPRCODE_BENCH_DIR keeps the workspaces there instead of
+# removing them. $SPRCODE_BENCH_TASKS replaces bench/tasks (tests).
 
 . "$(dirname -- "$0")/common.sh"
 
@@ -30,7 +30,7 @@ case $runs in
     '' | *[!0-9]* | 0) fail "--runs must be a number from 1" ;;
 esac
 
-tasks=${CODEAGENT_BENCH_TASKS:-$ROOT/bench/tasks}
+tasks=${SPRCODE_BENCH_TASKS:-$ROOT/bench/tasks}
 if [ $# -eq 0 ]; then
     set -- $(ls "$tasks")
 fi
@@ -38,13 +38,13 @@ for task in "$@"; do
     [ -f "$tasks/$task/task.md" ] || fail "no task $task in $tasks"
 done
 
-bin=${CODEAGENT:-}
+bin=${SPRCODE:-}
 if [ -z "$bin" ]; then
-    bin=$ROOT/target/release/codeagent
+    bin=$ROOT/target/release/sprcode
     [ -x "$bin" ] || cargo build --release --locked >&2
 fi
 
-work=${CODEAGENT_BENCH_DIR:-}
+work=${SPRCODE_BENCH_DIR:-}
 if [ -z "$work" ]; then
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT INT TERM
@@ -71,7 +71,7 @@ for task in "$@"; do
         )
         if ! "$bin" run --yes --report=json -C "$ws" ${model:+--model "$model"} \
             <"$tasks/$task/task.md" >"$work/$task-$i.json" 2>"$work/$task-$i.err"; then
-            say "$task run $i: codeagent failed: $(tail -n 3 "$work/$task-$i.err")"
+            say "$task run $i: sprcode failed: $(tail -n 3 "$work/$task-$i.err")"
         fi
         if (cd "$ws" && sh "$tasks/$task/check.sh") >/dev/null 2>&1; then
             result=yes

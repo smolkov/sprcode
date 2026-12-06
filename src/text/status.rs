@@ -1,5 +1,5 @@
 //! The status of a session as sections of rows (see `spec/tui-status.md`, "Status
-//! box"): the TUI draws them in a box, `codeagent chat` prints them as text.
+//! box"): the TUI draws them in a box, `sprcode chat` prints them as text.
 
 use crate::clock::date_of;
 use crate::events::State;
@@ -645,7 +645,7 @@ pub fn line(label: &str, value: &str, title: bool) -> String {
     text.trim_end().to_owned()
 }
 
-/// The sections as text, with a blank line between them, for `codeagent chat`.
+/// The sections as text, with a blank line between them, for `sprcode chat`.
 pub fn text(sections: &[Section]) -> String {
     let mut out = String::new();
     for (i, section) in sections.iter().enumerate() {
@@ -730,7 +730,7 @@ pub(crate) mod tests {
         let options = Options {
             unicode: false,
             offset: 0,
-            me: "codeagent chat",
+            me: "sprcode chat",
         };
         let text = text(&sections(&saved(), &options));
         assert_eq!(
@@ -785,16 +785,16 @@ Server         0.4.0 - pid 7 - 1 session, 0 running - 1 client
         let options = Options {
             unicode: false,
             offset: 0,
-            me: "codeagent chat",
+            me: "sprcode chat",
         };
         let mut status = saved();
-        status.scratch = Some("/run/user/1000/codeagent/sessions/x/tmp".into());
+        status.scratch = Some("/run/user/1000/sprcode/sessions/x/tmp".into());
         status.scratch_size = Some(34_000);
         status.stats.secrets_hidden = 2;
         let text = text(&sections(&status, &options));
         assert!(
             text.contains(
-                "  workspace    ~/ws/docs\n  scratch      /run/user/1000/codeagent/sessions/x/tmp  (34 kB)\n  secrets      2 hidden from the model\n"
+                "  workspace    ~/ws/docs\n  scratch      /run/user/1000/sprcode/sessions/x/tmp  (34 kB)\n  secrets      2 hidden from the model\n"
             ),
             "{text}"
         );

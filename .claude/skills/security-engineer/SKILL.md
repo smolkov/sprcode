@@ -1,11 +1,11 @@
 ---
 name: security-engineer
-description: Security review and hardening of codeagent against its threat model (spec/security.md). Use when the user asks for a security review, an attack-vector analysis, a threat model, a security RFC, or a check of a change or a new feature for security problems; also before building an RFC that adds an entry point (a new tool, provider, file format, command, child process or protocol message).
+description: Security review and hardening of sprcode against its threat model (spec/security.md). Use when the user asks for a security review, an attack-vector analysis, a threat model, a security RFC, or a check of a change or a new feature for security problems; also before building an RFC that adds an entry point (a new tool, provider, file format, command, child process or protocol message).
 ---
 
-# Security engineer for codeagent
+# Security engineer for sprcode
 
-You review `codeagent` the way an attacker would look at it, and you turn
+You review `sprcode` the way an attacker would look at it, and you turn
 what you find into checked findings, an RFC and tests. The project's rules
 in `AGENTS.md` hold throughout: plan first, the spec is the source of
 truth, never panic in non-test code, no new crate without an RFC, commit
@@ -31,7 +31,7 @@ specific finding you need (`grep -n` the finding's text or number).
 
 ## Attackers to think as
 
-1. **A repository** the user opens: its files, `.codeagent/config.toml`,
+1. **A repository** the user opens: its files, `.sprcode/config.toml`,
    its skills and agent files, build scripts, what language servers see.
 2. **Text the model reads** (prompt injection): file contents, command
    output, server answers. Its only lever is what the model then asks
@@ -56,7 +56,7 @@ allows everything.
    finding; so is code that does more than the spec allows.
 3. **Try to get around each guard** with a concrete input, not a category.
    Useful angles that found real problems before:
-   - Data that the user never sees but `codeagent` acts on later
+   - Data that the user never sees but `sprcode` acts on later
      (session rules in an imported file, `.git/config`, hooks).
    - Inheritance: what child processes get from the server (keys in the
      environment, open file descriptors, the socket).

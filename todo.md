@@ -8,20 +8,20 @@ Milestones and their order: the "Next milestones" part below.
 - [x] Error type with exit codes.
 - [x] Command-line parsing of all commands in `spec/command.md`; unbuilt
       commands exit `1` with "not implemented yet".
-- [x] Logging to `$XDG_STATE_HOME/codeagent/codeagent.log`, level from `CODEAGENT_LOG`.
+- [x] Logging to `$XDG_STATE_HOME/sprcode/sprcode.log`, level from `SPRCODE_LOG`.
 - [x] Unit tests for parsing, integration tests for exit codes and output.
 - [x] `readme.md`, `todo.md`.
 - [x] Static musl build check (RFC 0020, `ci/build.sh`).
 
 ## Configuration
 
-- [x] Load user file, project file, `CODEAGENT_MODEL` / `CODEAGENT_THEME`; precedence.
+- [x] Load user file, project file, `SPRCODE_MODEL` / `SPRCODE_THEME`; precedence.
 - [x] Validation with file:line errors; project-file restrictions.
 - [x] Permissions loading and merging.
 - [x] `[tui]` and `[themes]` validation (colours used by the TUI later).
 - [x] Model references with short form.
 - [x] API keys from env or `api_key_cmd`, never shown.
-- [x] `codeagent models`, `--json`.
+- [x] `sprcode models`, `--json`.
 - [x] Reload on file change (done in Server and sessions).
 - [x] Glob syntax check of rule patterns (done in Tools and permissions).
 - [x] `[permissions.allow|ask|deny]` tables, `[[permissions.rules]]`,
@@ -30,7 +30,7 @@ Milestones and their order: the "Next milestones" part below.
 
 ## Shell completion
 
-- [x] `codeagent completion [SHELL]` with dynamic completion (`COMPLETE=<shell>`).
+- [x] `sprcode completion [SHELL]` with dynamic completion (`COMPLETE=<shell>`).
 - [x] `--model` completes configured models; paths for `--config`, `-C`, `DIR`.
 - [x] Session names for `attach`, `kill`, `send`, `chat` (Server and sessions).
 
@@ -70,7 +70,7 @@ Milestones and their order: the "Next milestones" part below.
 - [x] `Agent::run_turn`: requests, streaming, tool calls in order, results
       in one message, every call with one result.
 - [x] Permission and limit questions through `Asker`; answers checked,
-      wrong ones rejected; `PolicyAsker` for `codeagent run`.
+      wrong ones rejected; `PolicyAsker` for `sprcode run`.
 - [x] Stop reasons, empty answers, cut tool calls.
 - [x] Cancellation while streaming, waiting, running; provider errors,
       `ContextTooLong`.
@@ -81,14 +81,14 @@ Milestones and their order: the "Next milestones" part below.
 
 ## One-shot mode
 
-- [x] `codeagent run`, `codeagent TASK...`: task words or `-` from stdin, `-C`,
+- [x] `sprcode run`, `sprcode TASK...`: task words or `-` from stdin, `-C`,
       `--model`, `--yes`, `--no-ask`.
 - [x] Final answer on stdout; tool lines, model text, notices and errors
       on stderr; `tui.symbols`.
 - [x] Questions on the terminal (`LineAsker`); policies without one.
 - [x] Exit codes; `Ctrl-C` (130), `SIGTERM` and `SIGHUP` cancel the turn.
 - [x] End-to-end tests against a local `openai-compatible` server.
-- [x] Colour and the `v` pager in question text (done in `codeagent chat`).
+- [x] Colour and the `v` pager in question text (done in `sprcode chat`).
 - [ ] An end-to-end test of terminal questions through a pseudo-terminal.
 - [x] `--report` ends with the `report` call; no closing request.
 - [x] `cache_write_tokens` in the run report's `usage`.
@@ -105,17 +105,17 @@ Milestones and their order: the "Next milestones" part below.
       questions to answering clients, first answer counts, `kill`,
       `rename`, `set_model`; a failed session ends alone.
 - [x] Configuration reload (polled every 2 s), notices to clients.
-- [x] `codeagent new -d`, `ls`, `kill`, `send`, `chat` (interactive, `--list`,
+- [x] `sprcode new -d`, `ls`, `kill`, `send`, `chat` (interactive, `--list`,
       script form), `server`, `server stop`, `server status`.
 - [x] Tests: in-process server with scripted providers; the commands as
       processes against a local model server.
-- [x] `codeagent chat [NAME]`: conversation in the terminal (new session or
+- [x] `sprcode chat [NAME]`: conversation in the terminal (new session or
       attach, history on attach, streamed text, inline questions,
       `/` commands, `Ctrl-C` cancel, `Ctrl-D` detach); the old mode is
-      `codeagent chat --questions`.
-- [ ] Line editing with history in `codeagent chat` (e.g. `rustyline`).
-- [x] `codeagent`, `codeagent new` and `codeagent attach` with the TUI (done in TUI core).
-- [ ] An end-to-end test of `codeagent chat` through a pseudo-terminal (colour,
+      `sprcode chat --questions`.
+- [ ] Line editing with history in `sprcode chat` (e.g. `rustyline`).
+- [x] `sprcode`, `sprcode new` and `sprcode attach` with the TUI (done in TUI core).
+- [ ] An end-to-end test of `sprcode chat` through a pseudo-terminal (colour,
       pager).
 
 ## Session persistence
@@ -125,7 +125,7 @@ Milestones and their order: the "Next milestones" part below.
 - [x] History journal and restore in the agent; allow rules kept.
 - [x] Saved state in the server: lazy resume, `kill` deletes, `stop` and
       idle exit keep sessions; a failed session becomes saved.
-- [x] `codeagent export`, `codeagent import`, `codeagent chat NAME --model`; protocol 2.
+- [x] `sprcode export`, `sprcode import`, `sprcode chat NAME --model`; protocol 2.
 - [x] Tests: store, in-process restarts, binary resume.
 - [ ] Bound the event log (in memory and on disk) for very long sessions.
 
@@ -141,24 +141,24 @@ Milestones and their order: the "Next milestones" part below.
 - [x] Permission and limit prompts; rejected answers; answered elsewhere.
 - [x] Cancel, double `Ctrl-C`, `Ctrl-D`, session ended, reconnect for 10 s.
 - [x] `/help`, `/detach`, `/quit`, `/model ARG`, `/rename`, `/kill`.
-- [x] `codeagent`, `codeagent new`, `codeagent attach`; exit codes and the detach line.
+- [x] `sprcode`, `sprcode new`, `sprcode attach`; exit codes and the detach line.
 - [ ] Manual run in kitty or foot (`Shift-Enter`, mouse); RFC 0001 and 0002
       are marked `done` already.
 - [ ] A pseudo-terminal end-to-end test in the test suite (start, `Ctrl-D`,
-      detach line, session still in `codeagent ls`).
+      detach line, session still in `sprcode ls`).
 - [ ] Measure the full replay on a long session; paged loading if too slow.
 - [ ] `Ctrl-Z` suspends (restore, `SIGTSTP`, set up again on `SIGCONT`).
 
 ## Session improvements
 
 - [x] Token totals: counted, saved, summed from the log on resume; the TUI
-      session row, `/usage` in `codeagent chat`, `codeagent ls --json`.
+      session row, `/usage` in `sprcode chat`, `sprcode ls --json`.
 - [x] Model change: `from` in `model_changed`, right notice on replay, saved
       sessions logged, no notice for the same model.
 - [x] `models` request, protocol 3; the TUI takes context windows from it.
 - [x] Model picker: `Ctrl-O`, `/model`, filter, marks.
 - [x] Make a model the default from the picker (`Space` tick), `/model NAME
-      --default`, `codeagent models --set-default` (RFC 0021).
+      --default`, `sprcode models --set-default` (RFC 0021).
 - [ ] The TUI asks for the server's models only on opening the picker and after a
       reload, as RFC 0003 says, so a TUI with another `--config` has its own
       windows until then. Decide whether to ask at start and after a reconnect.
@@ -180,8 +180,8 @@ Milestones and their order: the "Next milestones" part below.
       when the attached session ended.
 - [x] New session: `/new [NAME]` and `n` with the model picker on
       `default_model`.
-- [x] `codeagent attach` without a name and several sessions opens the list.
-- [x] `codeagent chat`: `/sessions`, `/attach NAME`, `/new [NAME] [MODEL]`, `/models`.
+- [x] `sprcode attach` without a name and several sessions opens the list.
+- [x] `sprcode chat`: `/sessions`, `/attach NAME`, `/new [NAME] [MODEL]`, `/models`.
 - [ ] A pseudo-terminal test of switching in the real TUI (part of the TUI
       core pseudo-terminal test above).
 
@@ -210,7 +210,7 @@ Milestones and their order: the "Next milestones" part below.
       a saved session (RFC 0007).
 - [x] `retry` event and notice.
 - [x] `session_status` request, protocol 4.
-- [x] `/status [NAME]` in the TUI (live, scrollable) and in `codeagent chat`.
+- [x] `/status [NAME]` in the TUI (live, scrollable) and in `sprcode chat`.
 
 ## Syntax highlighting (RFC 0017)
 
@@ -221,7 +221,7 @@ Milestones and their order: the "Next milestones" part below.
 - [x] Code blocks, diffs (old and new side apart), new files, commands.
 - [ ] TOML, TypeScript and other grammars (`two-face`; RFC 0017, open
       question 2).
-- [ ] `codeagent chat` and `codeagent run`: highlighted diffs and code blocks.
+- [ ] `sprcode chat` and `sprcode run`: highlighted diffs and code blocks.
 - [ ] Look at the colours in a real terminal, each bundled theme.
 
 ## Language server tools (RFC 0019)
@@ -261,7 +261,7 @@ Milestones and their order: the "Next milestones" part below.
       protocol 7.
 - [x] Status box tabs; `/stats [7d|30d|all]` with Totals, Models and the
       chart of tokens per day.
-- [x] `/stats` in `codeagent chat`.
+- [x] `/stats` in `sprcode chat`.
 - [ ] Keep the tokens of deleted sessions (RFC 0014, open question 1).
 
 ## Security hardening (RFC 0010)
@@ -272,12 +272,12 @@ Milestones and their order: the "Next milestones" part below.
 - [x] System prompt: tool output is data; denied files are not reached
       another way.
 
-## Reports from codeagent run (RFC 0027)
+## Reports from sprcode run (RFC 0027)
 
 - [x] `report` tool, offered only with `--report`; checked arguments.
-- [x] `codeagent run --report[=text|json]`: facts and tool calls from the
+- [x] `sprcode run --report[=text|json]`: facts and tool calls from the
       events, a second request when no report came, exit codes.
-- [x] `codeagent run` reads the task from a pipe without `-`.
+- [x] `sprcode run` reads the task from a pipe without `-`.
 - [ ] Try `--report` with real models (Anthropic, OpenAI, a local one):
       do they call `report` without the second request?
 - [ ] `--save` to keep the run as a saved session (RFC 0027, open question).
@@ -297,8 +297,8 @@ Milestones and their order: the "Next milestones" part below.
 
 ## Continue the last session (RFC 0025)
 
-- [x] `codeagent -c`, `codeagent chat -c`: the last session of the directory, or a
-      new one with a note; `codeagent send -c`: fails without one.
+- [x] `sprcode -c`, `sprcode chat -c`: the last session of the directory, or a
+      new one with a note; `sprcode send -c`: fails without one.
 
 ## Agents (RFC 0036)
 
@@ -307,15 +307,15 @@ Milestones and their order: the "Next milestones" part below.
 - [x] Agent files: finding, keys, permissions, trust by real path, the
       built-in `build` and `plan`, `[agents]` (step 2). The workspace's
       agents are searched last (security review, finding 1).
-- [x] `codeagent skills` and `/skills` in `codeagent chat` clean text for
+- [x] `sprcode skills` and `/skills` in `sprcode chat` clean text for
       the terminal (security review, finding 2).
 - [x] Agents in the session: prompt, model, temperature, steps, tools,
       rules; `agents`, `set_agent`, `agent_changed`; protocol 17 (step 3).
-- [x] Command line: `codeagent agents`, `--agent`, `/agent` in `chat`,
+- [x] Command line: `sprcode agents`, `--agent`, `/agent` in `chat`,
       the `ls` column (step 4).
 - [x] TUI: the Agents tab, `/agent`, status row, `Shift-Tab` (step 5).
 - [x] TUI: the Running tab and the session list column; `/agents running`
-      in `codeagent chat` (step 6).
+      in `sprcode chat` (step 6).
 - [ ] Prices of models, for a `COST` column on the Running tab.
 - [ ] Subagents (`mode: subagent`): a later RFC.
 - [ ] Claude Code agent files (`.claude/agents/`): not read yet.
@@ -324,13 +324,13 @@ Milestones and their order: the "Next milestones" part below.
 ## Skills (RFC 0023)
 
 - [x] `SKILL.md` format and checks; seven default directories and
-      `[skills] dirs`, priority and shadowing; `codeagent skills [--json]`.
+      `[skills] dirs`, priority and shadowing; `sprcode skills [--json]`.
 - [x] Active skills per session: prompt section, read-only directories,
       `skills_changed` in the log, kept text on resume; protocol 9.
 - [x] TUI `/skills` box and `/skills NAME`, value list, status box line.
-- [x] `/skills` in `codeagent chat`; `codeagent run --skill`, `codeagent new --skill`.
-- [x] `codeagent`'s own directories: `.codeagent/skills` and
-      `~/.config/codeagent/skills`, first in their groups.
+- [x] `/skills` in `sprcode chat`; `sprcode run --skill`, `sprcode new --skill`.
+- [x] `sprcode`'s own directories: `.sprcode/skills` and
+      `~/.config/sprcode/skills`, first in their groups.
 - [ ] Tab completion of skill names for `--skill`.
 - [ ] Try the box with real skill directories of OpenCode and Claude Code.
 
@@ -349,8 +349,8 @@ Milestones and their order: the "Next milestones" part below.
       answer; `[permissions] ask_user`; protocol 6.
 - [x] Question kind `ask_user` with `reply`, `decline`, `cancel`, checked by
       the server; counted in `/status`.
-- [x] Text dialog in `codeagent chat` (also `--questions`, `decline` in the
-      script form) and `codeagent run` on a terminal.
+- [x] Text dialog in `sprcode chat` (also `--questions`, `decline` in the
+      script form) and `sprcode run` on a terminal.
 - [x] TUI question box: options, ticks, typed text, review page, skip.
 - [ ] Keep what was chosen in the box when switching sessions and back.
 - [ ] The question hides context and typed text on small or long
@@ -365,7 +365,7 @@ Milestones and their order: the "Next milestones" part below.
 - [x] Marks: `Space`, `a`; one question for all marked; a result line once
       all `kill`s are answered.
 - [x] Filter: `/` with text and time words (`>7d`, `<1h`).
-- [ ] `codeagent ls`: `USED` instead of `AGE` too (RFC 0011, open question 3).
+- [ ] `sprcode ls`: `USED` instead of `AGE` too (RFC 0011, open question 3).
 
 ## Activity line (RFC 0015)
 
@@ -375,12 +375,12 @@ Milestones and their order: the "Next milestones" part below.
       open; stalled colour after 30 s.
 - [x] Start time of a running turn from `session_status` after an attach.
 - [x] `tui.activity` (`playful`, `plain`, `off`), in `/settings`.
-- [ ] `codeagent chat`: a spinner before the first text (RFC 0015, out of scope).
+- [ ] `sprcode chat`: a spinner before the first text (RFC 0015, out of scope).
 - [ ] Custom verb lists, `tui.activity_words` (RFC 0015, open question 3).
 
 ## Commit messages (RFC 0013)
 
-- [x] `codeagent commit`: staged changes only, from the repository of `DIR`;
+- [x] `sprcode commit`: staged changes only, from the repository of `DIR`;
       `--staged` removed.
 - [x] Git without programs from the repository's config; size budget;
       protected files named only.
@@ -402,7 +402,7 @@ Milestones and their order: the "Next milestones" part below.
 - [ ] B, the rest: shared chat answering, `paths`, `signals`.
 - [x] The command layer (RFC 0009): `Execute` and one dispatch, `Context`,
       `command::common`, `text::sessions`, `output::note` and `columns`,
-      `codeagent run` in named parts.
+      `sprcode run` in named parts.
 - [ ] C: shared test tools (model server, `Env`, fake provider), split
       server tests.
 - [ ] D (to decide): split `SessionEvent`, typed store errors, one text
@@ -413,7 +413,7 @@ Milestones and their order: the "Next milestones" part below.
 - [ ] TUI sessions and settings: the rest (syntax highlighting; a server notice
       for session state changes, a new protocol version, in place of polling
       `list`)
-- [ ] Commit: the TUI `/commit` dialog (`codeagent commit` is built, RFC 0013)
+- [ ] Commit: the TUI `/commit` dialog (`sprcode commit` is built, RFC 0013)
 - [ ] Context management: trimming of old tool results is built (RFC 0008,
       in steps by RFC 0028); the rest needs `spec/context.md`
   - [ ] Project instructions: `AGENTS.md` and a user file in the system
@@ -437,8 +437,17 @@ Milestones and their order: the "Next milestones" part below.
   - [x] First crates.io publish by hand, then trusted publishing and the
         `crates-io` environment.
 
+- [x] Rename to sprcode: crate, binary, paths, variables, releases;
+      one-time move of user data, old names read for one release
+      (RFC 0051; before RFC 0039)
+  - [ ] Rename the GitHub repository to `smolkov/sprcode` and the GitLab
+        project; `git remote set-url origin`.
+  - [ ] Check that `sprcode` is free on crates.io before the first publish.
+  - [ ] `ci/deb-test.sh` in a container: installing over `codeagent`.
+  - [ ] The release after 1.2: remove the fallbacks to `codeagent` (the
+        test `the_old_name_goes_after_1_2` lists them).
 - [ ] Automatic updates: daily check in the server, `[update] auto`
-      (`check` by default), `codeagent update` (RFC 0039, draft)
+      (`check` by default), `sprcode update` (RFC 0039, draft)
 - [ ] The model turns on skills: `use_skill`, `[skills] model` (RFC 0042,
       draft)
 - [x] Grouped tool calls in the TUI: `Ran 5 commands`, `tui.group_tools`
@@ -504,11 +513,11 @@ Milestones and their order: the "Next milestones" part below.
 
 ## Git in the session row (RFC 0050)
 
-- [x] The safe `git` runner shared with `codeagent commit` (`src/git.rs`);
+- [x] The safe `git` runner shared with `sprcode commit` (`src/git.rs`);
       the state without scanning the work tree.
 - [x] The state per session: triggers, 2 s gap, 2 s / 64 KiB limits,
       backing off after timeouts; `[tui] git`, a project file only `false`.
-- [x] Session row, status box Git section, `codeagent ls` git column and
+- [x] Session row, status box Git section, `sprcode ls` git column and
       `--json`.
 - [ ] Decide whether `/settings` shows `git`: the server reads the saved
       file only when a session starts and when a turn ends, so a change in

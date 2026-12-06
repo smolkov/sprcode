@@ -1,4 +1,4 @@
-//! `codeagent skills` and `codeagent run --skill`, run as a process (RFC 0023).
+//! `sprcode skills` and `sprcode run --skill`, run as a process (RFC 0023).
 
 #![allow(
     clippy::unwrap_used,
@@ -77,7 +77,7 @@ fn list_as_table() {
     );
     assert_eq!(
         stderr(&out),
-        "codeagent: warning: ~/.agents/skills/old/SKILL.md: no description\n"
+        "sprcode: warning: ~/.agents/skills/old/SKILL.md: no description\n"
     );
 }
 
@@ -110,13 +110,13 @@ fn nothing_found() {
     let text = stdout(&out);
     assert!(
         text.starts_with(
-            "no skills found; searched:\n  ~/config/codeagent/skills\n  ~/config/opencode/skills\n"
+            "no skills found; searched:\n  ~/config/sprcode/skills\n  ~/config/opencode/skills\n"
         ),
         "{text}"
     );
     assert!(
         text.ends_with(
-            "  .codeagent/skills\n  .opencode/skills\n  .claude/skills\n  .agents/skills\n"
+            "  .sprcode/skills\n  .opencode/skills\n  .claude/skills\n  .agents/skills\n"
         ),
         "{text}"
     );
@@ -158,7 +158,7 @@ fn run_with_an_unknown_skill_is_a_usage_error() {
     assert_eq!(out.status.code(), Some(2));
     assert_eq!(
         stderr(&out),
-        "codeagent: unknown skill `nope`; found: release-check, pdf\n"
+        "sprcode: unknown skill `nope`; found: release-check, pdf\n"
     );
     assert!(server.requests().is_empty());
 }

@@ -1,5 +1,5 @@
 [book]
-title = "codeagent specification"
+title = "sprcode specification"
 authors = ["Aleksandr Smolkov"]
 language = "en"
 src = "."

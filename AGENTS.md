@@ -1,13 +1,13 @@
 # Agent information file
 
-`codeagent` AI-Coding-Agent
+`sprcode` AI-Coding-Agent
 
 ## Project files
 
 | File                     | Purpose                                                        |
 |--------------------------|----------------------------------------------------------------|
 | `spec/`                  | Source of truth for behaviour, one file per topic.Keep in sync with the code.|
-| `spec/readme.md`         | Start of the specification: purpose, goals, terms; it is the source of truth for `codeagent`. |
+| `spec/readme.md`         | Start of the specification: purpose, goals, terms; it is the source of truth for `sprcode`. |
 | `rfcs/`                  | Proposals for a change before it is built, one file each; process, statuses and index in `rfcs/readme.md`, the template in `rfcs/template.md`. A `done` RFC is history, not a source of truth. |
 | `readme.md`              | User documentation.                                            |
 | `todo.md`                | Tasks and their status.                                        |
@@ -30,7 +30,7 @@
 - The spec is the source of truth, not the RFCs. Read an RFC only when the
   task builds or changes it (`draft` or `accepted`), or asks why something
   was decided; a `done` RFC is not read for a task that only needs to know
-  how `codeagent` behaves.
+  how `sprcode` behaves.
 - When behaviour changes or a decision is made, update the spec file of that topic in the same change.
 - If the spec is unclear or contradicts itself, ask instead of guessing.
 - Update `readme.md` when commands, options, keys, configuration or the release
@@ -64,7 +64,7 @@ finding is handled as `spec/security.md`, "Dependency advisories", says.
 
 ## Never crash (outranks feature work)
 
-`codeagent` runs sessions in a long-lived background server; a panic would end every
+`sprcode` runs sessions in a long-lived background server; a panic would end every
 session of the user.
 
 - Non-test code never panics. Forbidden: `unwrap()`, `expect()`, `panic!`,

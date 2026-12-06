@@ -16,7 +16,7 @@ The input editor, the command list and the commit dialog. Part of the [TUI](tui.
 - The user may type and send while a turn runs. The message goes to the server
   at once, which queues it until the turn ends (other clients see the queue
   too); the TUI shows it as "queued" until the turn that takes it starts.
-- Lines starting with `/` are commands for `codeagent`, not messages to the model:
+- Lines starting with `/` are commands for `sprcode`, not messages to the model:
 
 | Command    | Action |
 |------------|--------|
@@ -32,7 +32,7 @@ The input editor, the command list and the commit dialog. Part of the [TUI](tui.
 | `/stats [RANGE]` | Open the status box on its Global tab: statistics over all sessions of the server, for `7d` (the default), `30d` or `all`. See [Global tab](tui-status.md#global-tab). |
 | `/skills [NAME]` | Choose the session's skills in the skills box; with a name, turn that skill on or off. See [Skills](tui-boxes.md#skills). |
 | `/agent [NAME]`, `/agents` | Choose the session's agent in the agent box; with a name, set that agent. `/agents running` opens the box on its Running tab: every running session, with what it does now. See [Agents](tui-boxes.md#agents). |
-| `/lsp` | Open the language server box: the servers of the codeagent server, their state and the sessions using them; restart or stop one. See [Language servers](tui-boxes.md#language-servers). |
+| `/lsp` | Open the language server box: the servers of the sprcode server, their state and the sessions using them; restart or stop one. See [Language servers](tui-boxes.md#language-servers). |
 | `/settings` | Open the settings box: the `[tui]` settings, changed with a preview and saved into the user file. See [Settings](tui-settings.md#settings). |
 | `/theme [NAME]` | Open the theme list; with a name, switch to that theme. Either way the theme is saved as the default. See [Theme list](tui-settings.md#theme-list). |
 | `/kill`, `/delete` | Delete the attached session, after the confirmation of [Delete](tui-sessions.md#delete), and open the session list. |
@@ -117,7 +117,7 @@ browsing the message history.
 `/commit [HINT]` commits all changes in the session's workspace with a
 message written by the model. Nothing is committed without the user's
 confirmation. Which changes are included and how the message is generated is
-described in [`commit.md`](commit.md); `codeagent commit` on the command line uses
+described in [`commit.md`](commit.md); `sprcode commit` on the command line uses
 the same rules but only prints the message.
 
 Steps:
@@ -154,7 +154,7 @@ Steps:
 3. Commit: stage the changes of the workspace (`git add -A -- <workspace>`)
    and commit only them (`git commit -F - -- <workspace>`). Changes already
    staged outside the workspace stay staged but are not committed. Git hooks
-   run as usual; `codeagent` never passes `--no-verify`.
+   run as usual; `sprcode` never passes `--no-verify`.
 4. Result: the conversation gets a notice with the short hash and subject. If
    git fails (hook rejects, no `user.name`), its output is shown and the
    dialog opens again with the message, so the user can retry or cancel.

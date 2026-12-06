@@ -1,4 +1,4 @@
-//! The conversation of `codeagent chat`.
+//! The conversation of `sprcode chat`.
 
 use super::*;
 
@@ -49,7 +49,7 @@ fn conversation_streams() {
     }
     assert_eq!(
         out,
-        "Let me look.\n✓ read_file a.rs — 2 lines\nDone\ncodeagent: turn cancelled\n"
+        "Let me look.\n✓ read_file a.rs — 2 lines\nDone\nsprcode: turn cancelled\n"
     );
     // Messages from the log and from other clients are shown.
     assert_eq!(
@@ -89,9 +89,9 @@ fn plain_output_leaves_out_escape_sequences() {
         false,
     );
     assert_eq!(out, "copied done\n");
-    // The colours of codeagent itself stay.
+    // The colours of sprcode itself stay.
     let note = c.note("hi \u{1b}[31mthere");
-    assert_eq!(note, "\u{1b}[2mcodeagent: hi there\u{1b}[0m\n");
+    assert_eq!(note, "\u{1b}[2msprcode: hi there\u{1b}[0m\n");
 
     let mut r = super::events::Renderer::new(true);
     r.event(&SessionEvent::TextDone {
@@ -142,7 +142,7 @@ fn chat_shows_a_task_list_change_as_one_line() {
     };
     assert_eq!(c.event(&call(CallState::Done), false), "");
     assert!(!c.event(&call(CallState::Error), false).is_empty());
-    // `codeagent run` leaves out the done call too.
+    // `sprcode run` leaves out the done call too.
     let mut r = super::events::Renderer::new(true);
     assert_eq!(r.event(&call(CallState::Done)), "");
     assert!(r.event(&call(CallState::Error)).starts_with("✗ todo"));

@@ -108,3 +108,16 @@ fn a_missing_bwrap_is_said_and_nothing_runs_without_the_sandbox() {
     );
     assert_eq!(start_error(&Children::default(), &e), None);
 }
+
+#[test]
+fn the_old_codeagent_directories_are_hidden_too() {
+    let home = Path::new("/home/u");
+    let out = hidden(Some(home), None, Path::new("/run/x"), &[]);
+    for rel in [
+        ".config/sprcode",
+        ".config/codeagent",
+        ".local/state/codeagent",
+    ] {
+        assert!(out.contains(&home.join(rel)), "{rel}: {out:?}");
+    }
+}

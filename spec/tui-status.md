@@ -44,12 +44,12 @@ answer; a first answer that fails closes it with the error.
 │   state        working                                                       │
 │   workspace    ~/ws/project                                                  │
 │   extra dirs   ~/ws/shared-lib  ⚠ missing                                    │
-│   scratch      /run/user/1000/codeagent/sessions/…/tmp  (34 kB)              │
+│   scratch      /run/user/1000/sprcode/sessions/…/tmp  (34 kB)              │
 │   created      2026-11-01 01:00  (2h 10m ago)                                │
 │   last active  2h 08m ago                                                    │
 │   clients      2: chat pts/5 (watching), tui pts/3 (this)                    │
 │   queued       1 message                                                     │
-│   saved in     ~/.local/state/codeagent/sessions/1  (1.2 MB)                      │
+│   saved in     ~/.local/state/sprcode/sessions/1  (1.2 MB)                      │
 │                                                                              │
 │ Git                                                                          │
 │   branch       main  ↑2 ↓1 against origin/main                               │
@@ -106,7 +106,7 @@ answer; a first answer that fails closes it with the error.
   one is; `read` and how long ago the server read it. Without git state it
   is one line with the reason: `Git  not a repository`, `git not found`,
   `timed out`, `turned off` (`[tui] git = false`), or git's error. A saved
-  session has no Git section. `/status` of `codeagent chat` prints the same
+  session has no Git section. `/status` of `sprcode chat` prints the same
   section.
 - The `secrets` row counts the secrets hidden from the model in the
   session (`3 hidden from the model`; see [`agent-loop.md`](agent-loop.md),
@@ -121,7 +121,7 @@ answer; a first answer that fails closes it with the error.
   workspace; a model that is no longer configured is marked. The key row says
   where the key comes from; `api_key_cmd` is not run. The context row turns to
   the warning colour from 80 % of the context window on.
-- Times come from the event log. A log of an older `codeagent` has none: its
+- Times come from the event log. A log of an older `sprcode` has none: its
   stretches count as unknown, and "working" then shows `≥`; a session with no
   known time shows `?`. "working" counts the time in `working`, not the time
   waiting for an answer.

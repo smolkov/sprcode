@@ -475,7 +475,7 @@ fn multipart(fields: &[(&str, String)], files: &[(&str, String, &Input)]) -> Bod
     for round in 0u32..16 {
         seed.extend_from_slice(&round.to_le_bytes());
         let hash = image::hex(&image::sha256(&seed));
-        boundary = format!("codeagent-{}", hash.get(..32).unwrap_or(&hash));
+        boundary = format!("sprcode-{}", hash.get(..32).unwrap_or(&hash));
         if !contains(&boundary) {
             break;
         }

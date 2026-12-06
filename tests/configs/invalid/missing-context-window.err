@@ -1,1 +1,1 @@
-codeagent: CONFIG:7: providers.anthropic.models.sonnet: missing context_window
+sprcode: CONFIG:7: providers.anthropic.models.sonnet: missing context_window

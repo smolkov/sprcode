@@ -1,13 +1,13 @@
 [package]
-name = "codeagent"
+name = "sprcode"
 version = "1.1.0"
 edition = "2024"
 rust-version = "1.88"
 description = "AI coding agent for the terminal, with tools behind permission rules"
 authors = ["Aleksandr Smolkov <sascha.smolkov@gmail.com>"]
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/smolkov/codeagent"
-homepage = "https://github.com/smolkov/codeagent"
+repository = "https://github.com/smolkov/sprcode"
+homepage = "https://github.com/smolkov/sprcode"
 readme = "readme.md"
 keywords = ["ai", "agent", "llm", "cli", "tui"]
 categories = ["command-line-utilities", "development-tools"]
@@ -80,23 +80,26 @@ tokio = { version = "1.54.1", features = ["io-util"] }
 maintainer = "Aleksandr Smolkov <sascha.smolkov@gmail.com>"
 copyright = "2026, Aleksandr Smolkov"
 extended-description = """\
-codeagent is an AI coding agent for the terminal. You describe a task in plain \
-language; codeagent sends it to a large language model, runs the tool calls the \
+sprcode is an AI coding agent for the terminal. You describe a task in plain \
+language; sprcode sends it to a large language model, runs the tool calls the \
 model asks for (read and edit files, run commands) behind permission rules, \
 and shows every change and command."""
 section = "devel"
 priority = "optional"
 recommends = "git"
 suggests = "wl-clipboard | xclip | xsel"
+# The old name of the package (RFC 0051): installing sprcode removes it.
+conflicts = "codeagent"
+replaces = "codeagent"
 revision = "1"
 assets = [
-  ["target/release/codeagent", "usr/bin/", "755"],
-  ["target/deb-assets/codeagent.bash", "usr/share/bash-completion/completions/codeagent", "644"],
-  ["target/deb-assets/_codeagent", "usr/share/zsh/vendor-completions/_codeagent", "644"],
-  ["target/deb-assets/codeagent.fish", "usr/share/fish/vendor_completions.d/codeagent.fish", "644"],
-  ["readme.md", "usr/share/doc/codeagent/README.md", "644"],
-  ["target/deb-assets/changelog.Debian.gz", "usr/share/doc/codeagent/changelog.Debian.gz", "644"],
-  ["target/deb-assets/changelog.gz", "usr/share/doc/codeagent/changelog.gz", "644"],
-  ["debian/codeagent.lintian-overrides", "usr/share/lintian/overrides/codeagent", "644"],
+  ["target/release/sprcode", "usr/bin/", "755"],
+  ["target/deb-assets/sprcode.bash", "usr/share/bash-completion/completions/sprcode", "644"],
+  ["target/deb-assets/_sprcode", "usr/share/zsh/vendor-completions/_sprcode", "644"],
+  ["target/deb-assets/sprcode.fish", "usr/share/fish/vendor_completions.d/sprcode.fish", "644"],
+  ["readme.md", "usr/share/doc/sprcode/README.md", "644"],
+  ["target/deb-assets/changelog.Debian.gz", "usr/share/doc/sprcode/changelog.Debian.gz", "644"],
+  ["target/deb-assets/changelog.gz", "usr/share/doc/sprcode/changelog.gz", "644"],
+  ["debian/sprcode.lintian-overrides", "usr/share/lintian/overrides/sprcode", "644"],
 ]
 

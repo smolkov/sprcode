@@ -57,7 +57,7 @@ pub struct Op {
     pub command: String,
     cwd: PathBuf,
     timeout_s: u64,
-    /// The session's scratch directory: `TMPDIR` and `CODEAGENT_TMP`.
+    /// The session's scratch directory: `TMPDIR` and `SPRCODE_TMP`.
     scratch: Option<PathBuf>,
     /// No provider keys; maybe the sandbox (RFC 0035).
     children: crate::child::Children,
@@ -170,7 +170,7 @@ impl Op {
             .envs(
                 self.scratch
                     .iter()
-                    .flat_map(|dir| [("TMPDIR", dir), ("CODEAGENT_TMP", dir)]),
+                    .flat_map(|dir| [("TMPDIR", dir), ("SPRCODE_TMP", dir)]),
             )
             .stdin(Stdio::null())
             .stdout(writer.try_clone()?)

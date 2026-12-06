@@ -1,7 +1,7 @@
 # Configuration
 
-All providers and models `codeagent` can use are defined in the configuration.
-`codeagent` has no built-in list of providers or models: a model that is not in
+All providers and models `sprcode` can use are defined in the configuration.
+`sprcode` has no built-in list of providers or models: a model that is not in
 the configuration cannot be chosen, neither in the TUI nor on the command
 line.
 
@@ -11,20 +11,31 @@ Statements marked **(assumption)** need a decision from the user.
 
 | File                          | Scope   | May define |
 |-------------------------------|---------|------------|
-| `~/.config/codeagent/config.toml`  | User    | Everything: providers, models, defaults, `[limits]`, `[history]`, `[session]`, `[secrets]`, `[permissions]`, `[commit]`, `[tui]`, `[themes]`, `[lsp]`, `[skills]`, `[run_command]`, `[sandbox]`, `[tools]`. |
-| `<workspace>/.codeagent/config.toml` | Project | Defaults and limits only: `default_model`, `[limits]` (only lower, see [Limits](#limits)), `[permissions]` (restricted, see [Permissions](#permissions)), `[commit]`, `[lsp]` (restricted, see [LSP](#lsp)), `[secrets]` (only `patterns` and `values_env`, see [Secrets](#secrets)), `[tui]` (only `git = false`). Not providers, models, `[history]`, `[session]`, the rest of `[tui]`, `[themes]`, `[skills]`, `[run_command]`, `[sandbox]` or `[tools]`. |
+| `~/.config/sprcode/config.toml`  | User    | Everything: providers, models, defaults, `[limits]`, `[history]`, `[session]`, `[secrets]`, `[permissions]`, `[commit]`, `[tui]`, `[themes]`, `[lsp]`, `[skills]`, `[run_command]`, `[sandbox]`, `[tools]`. |
+| `<workspace>/.sprcode/config.toml` | Project | Defaults and limits only: `default_model`, `[limits]` (only lower, see [Limits](#limits)), `[permissions]` (restricted, see [Permissions](#permissions)), `[commit]`, `[lsp]` (restricted, see [LSP](#lsp)), `[secrets]` (only `patterns` and `values_env`, see [Secrets](#secrets)), `[tui]` (only `git = false`). Not providers, models, `[history]`, `[session]`, the rest of `[tui]`, `[themes]`, `[skills]`, `[run_command]`, `[sandbox]` or `[tools]`. |
 
 `$XDG_CONFIG_HOME` replaces `~/.config` when it is set.
 
-`codeagent` was called `clai` before 0.5.0. On start, it moves
-`~/.config/clai` to `~/.config/codeagent` and `~/.local/state/clai` to
-`~/.local/state/codeagent` (with `$XDG_CONFIG_HOME` and `$XDG_STATE_HOME`
-when set), once: only when the old one is a directory and the new one does
-not exist. It says so on standard error: `codeagent: moved ~/.config/clai
-to ~/.config/codeagent`. The state stays while a server of `clai` still
-answers on its socket, with a warning that names `clai server stop`; the
-next start after that moves it. Project files
-in `.clai/` are not moved; they belong to the repository.
+`sprcode` was called `codeagent` before 1.2.0 (RFC 0051). On start, it
+moves `~/.config/codeagent` to `~/.config/sprcode` and
+`~/.local/state/codeagent` to `~/.local/state/sprcode` (with
+`$XDG_CONFIG_HOME` and `$XDG_STATE_HOME` when set), once: only when the old
+one is a directory and the new one does not exist; nothing is merged. It
+says so on standard error: `sprcode: moved ~/.config/codeagent to
+~/.config/sprcode`. The log in the moved state directory is renamed to
+`sprcode.log`. The state stays while a server of `codeagent` still answers
+on its socket, with a warning that names `codeagent server stop`; the next
+start after that moves it.
+
+Project files in `.codeagent/` are not moved; they belong to the
+repository. A workspace with `.codeagent/` and no `.sprcode/` has its
+`.codeagent/config.toml` read as the project file and `.codeagent/skills`
+searched for skills, with the warning `.codeagent/ is read as .sprcode/;
+rename it`. When `.sprcode/` exists, `.codeagent/` is not read.
+
+The move and every fallback to the old name (here, in [Environment
+variables](#environment-variables) and the `codeagent:` key of agent files)
+are removed in the release after 1.2.0.
 
 Providers and models are only allowed in the user file. A project file comes
 with a repository the user may not trust; if it could define a provider, it
@@ -49,29 +60,34 @@ command-line options.
 `--config FILE` replaces the user file. If `FILE` does not exist, that is a
 load error (exit `2`), not the "no user config file" message.
 
-The project file is `.codeagent/config.toml` in the workspace directory itself;
+The project file is `.sprcode/config.toml` in the workspace directory itself;
 parent directories are not searched. It is read only if it is a regular
 file (a link to one counts) of at most 1 MiB; a link to `/dev/zero`, a FIFO
 or a larger file is a load error that names the file, `cannot read: not a
 regular file` or `cannot read: larger than 1024 KiB`, so that a repository
-cannot make `codeagent` block or run out of memory (RFC 0048).
+cannot make `sprcode` block or run out of memory (RFC 0048).
 
 ### Environment variables
 
 | Variable | Overrides | Meaning |
 |----------|-----------|---------|
-| `CODEAGENT_MODEL` | `default_model` | Model for new sessions, as a model reference. **(assumption)** |
-| `CODEAGENT_THEME` | `tui.theme` | Theme for this run. |
+| `SPRCODE_MODEL` | `default_model` | Model for new sessions, as a model reference. **(assumption)** |
+| `SPRCODE_THEME` | `tui.theme` | Theme for this run. |
 | `NO_COLOR` | — | Any value turns all colours off. |
-| `CODEAGENT_LOG` | — | Log level, see [Logging](#logging). |
+| `SPRCODE_LOG` | — | Log level, see [Logging](#logging). |
 | `XDG_CONFIG_HOME`, `HOME` | — | Where the user file is. A relative `XDG_CONFIG_HOME` is ignored. |
 | `XDG_STATE_HOME`, `XDG_RUNTIME_DIR` | — | Where the log and saved sessions are, and the server's socket. A relative value is ignored. |
 
-`codeagent` reads its environment once, when it starts (RFC 0026), and every
+`CODEAGENT_MODEL`, `CODEAGENT_THEME` and `CODEAGENT_LOG`, the names before
+1.2.0, are read when the `SPRCODE_` variable of the same name is not set,
+with the warning `CODEAGENT_MODEL is read as SPRCODE_MODEL; rename it` on
+standard error (not from the server, which takes these from its clients).
+
+`sprcode` reads its environment once, when it starts (RFC 0026), and every
 part of it works with that copy; `src/startup.rs` is the only code that
 reads the process, and `ci/check.sh` keeps it so. An empty value counts as
 not set. An invalid value is a load error that
-names the variable, e.g. `CODEAGENT_MODEL: unknown model `gpt``.
+names the variable, e.g. `SPRCODE_MODEL: unknown model `gpt``.
 
 Format: TOML. Unknown keys are an error, not ignored, so typos are found.
 **(assumption)**
@@ -412,7 +428,7 @@ sandbox (open question 5 in [`readme.md`](readme.md)).
 
 ### Built-in rules
 
-`codeagent` ships `deny` rules for secret files and for `.git`, and `ask`
+`sprcode` ships `deny` rules for secret files and for `.git`, and `ask`
 rules for command options that run another command (RFC 0010, RFC 0035).
 
 Three `deny` rules for the `read` group are for files whose content is
@@ -517,7 +533,7 @@ A plain string is the same as `{ path = "...", access = "write" }`. A
 directory that does not exist is skipped with a warning in the log, so one
 configuration can be used on several machines. **(assumption)**
 
-The session's scratch directory is added by `codeagent` as one more
+The session's scratch directory is added by `sprcode` as one more
 directory with `write` access, also before it exists. It is not listed
 among "Other directories" in the prompt, which has a line of its own for
 it.
@@ -570,11 +586,11 @@ Agent files in the workspace follow the same rule: their `allow` rules and
 
 A call that asks opens a question in the session, with everything needed to
 decide; any attached client that can answer may answer it: the TUI,
-`codeagent chat` in a terminal, or later a web UI (see
+`sprcode chat` in a terminal, or later a web UI (see
 [`sessions.md`](sessions.md), "Questions"). A session without such a client
 waits.
 
-In `codeagent run` (one-shot) the question is asked on the terminal when standard
+In `sprcode run` (one-shot) the question is asked on the terminal when standard
 input is one. Without a terminal, or with `--no-ask`, `ask` is treated as
 `deny`. `--yes` turns `ask` into `allow` for that run; `deny` rules and the
 workspace boundary still apply. See [`command.md`](command.md).
@@ -615,7 +631,7 @@ scratch = true   # a scratch directory per session; false: none
 ```
 
 The scratch directory: `spec/sessions.md`, "Scratch directory". With
-`false` there is no directory, no `TMPDIR` or `CODEAGENT_TMP`, no prompt
+`false` there is no directory, no `TMPDIR` or `SPRCODE_TMP`, no prompt
 line and no built-in `allow` rule. User file only; a change applies to
 sessions started or resumed after it.
 
@@ -658,7 +674,9 @@ With `enabled = true` (Linux only; on other systems it is a load error),
   access can be written. So the write boundary of the file tools holds for
   commands too. Caches outside them (`~/.cargo/registry`, `~/.npm`) are
   read-only; add them to `extra_dirs` if commands must write there.
-- These are empty inside: `~/.config/codeagent`, `~/.ssh`, `~/.gnupg`,
+- These are empty inside: `~/.config/sprcode`, `~/.config/codeagent` and
+  `~/.local/state/codeagent` (until the old name goes, see
+  [Files](#files)), `~/.ssh`, `~/.gnupg`,
   `~/.aws`, `~/.netrc`, the state directory (saved sessions, the log), the
   runtime directory (the server's socket; the scratch directory in it
   stays), and each entry of `hide` (absolute or `~/…`). A directory
@@ -668,7 +686,7 @@ With `enabled = true` (Linux only; on other systems it is a load error),
   leaves `fetch_url` out of requests (see [`tools-web.md`](tools-web.md)).
 - The command gets its own PID namespace and session (`--unshare-pid`,
   `--new-session`, so it cannot type into the terminal), and ends with
-  `codeagent`'s process.
+  `sprcode`'s process.
 
 If `bwrap` is not on `PATH`, the call is an error: `sandbox: bwrap not
 found; install bubblewrap or set sandbox.enabled = false`; the command
@@ -679,7 +697,7 @@ non-zero exit. The permission question and the tool's details say
 
 The sandbox limits what an allowed command can do; it replaces no
 question. Language servers, `api_key_cmd`, the clipboard programs and the
-`git` of `codeagent commit` do not run in it: the user configured them,
+`git` of `sprcode commit` do not run in it: the user configured them,
 the model did not ask for them. User file only.
 
 ## Secrets
@@ -698,7 +716,7 @@ What is hidden and where: [`agent-loop.md`](agent-loop.md), "Secrets"
 project file may add `patterns` and `values_env`, which only hide more;
 the other keys there are an error. A pattern that is not a regular
 expression is an error. A change applies to sessions started or resumed
-after it, and to `codeagent commit`.
+after it, and to `sprcode commit`.
 
 ## LSP
 
@@ -762,28 +780,28 @@ question of its own, because a language server runs code of the project
 (build scripts, macros, plugins), as `cargo build` does:
 
 - `start = "ask"` (the default) asks once per server and session (see
-  [`tools-lsp.md`](tools-lsp.md), "lsp"). Where no one can answer (`codeagent run`
+  [`tools-lsp.md`](tools-lsp.md), "lsp"). Where no one can answer (`sprcode run`
   without a terminal, `--no-ask`), the tool is not offered.
-- `"allow"` starts servers without asking; `--yes` in `codeagent run` does too.
+- `"allow"` starts servers without asking; `--yes` in `sprcode run` does too.
 - `"deny"` never starts servers; the tool is not offered.
 
 **Project files.** A server is a command that runs, so a project file may
 set only `enabled = false` and `start = "deny"` in `[lsp]`, and nothing
 else; any other key or value is a load error naming it.
 
-**Processes.** The codeagent server (or the `codeagent run` process) owns one process
+**Processes.** The sprcode server (or the `sprcode run` process) owns one process
 per server and project root, shared by its sessions:
 
 - It starts on the first call that needs it, after the start question,
   in the root, in a process group of its own, with the environment of the
-  codeagent server plus `env`; `initialize` gets the root, the client
-  capabilities `codeagent` handles and `settings`.
+  sprcode server plus `env`; `initialize` gets the root, the client
+  capabilities `sprcode` handles and `settings`.
 - A request waits for the `initialize` answer, up to `start_timeout_s`.
   While the server reports work in progress (indexing), a request without
   an answer within `request_timeout_s` gives the "still indexing" error.
 - A server without requests for 10 minutes is stopped (`shutdown`, `exit`,
-  then its process group is killed after 2 s). All stop when the codeagent
-  server stops, after a `codeagent run` turn, and when `[lsp]` changes on
+  then its process group is killed after 2 s). All stop when the sprcode
+  server stops, after a `sprcode run` turn, and when `[lsp]` changes on
   reload.
 - A crashed or failed server starts again on the next call; after the
   second crash in 5 minutes it stays failed until `/lsp restart` or a
@@ -806,14 +824,14 @@ per server and project root, shared by its sessions:
 
 ## Commit
 
-Settings for commit messages, used by `codeagent commit` and the TUI command
+Settings for commit messages, used by `sprcode commit` and the TUI command
 `/commit` (see [`commit.md`](commit.md)).
 Allowed in the user and the project file.
 
 ```toml
 [commit]
-model   = "local/qwen"   # model for commit messages; default: default_model (codeagent commit), the session model (/commit)
-trailer = "Co-Authored-By: codeagent <codeagent@localhost>"   # added after the body; default: none
+model   = "local/qwen"   # model for commit messages; default: default_model (sprcode commit), the session model (/commit)
+trailer = "Co-Authored-By: sprcode <sprcode@localhost>"   # added after the body; default: none
 ```
 
 ## Skills
@@ -926,7 +944,7 @@ git               = true        # the git state of the workspace in the session 
 | `timestamps` | Prefix entries with `HH:MM`. |
 | `scroll_lines` | Mouse-wheel scroll step. |
 | `max_fps` | Upper limit for redraws per second. |
-| `git` | The git state of the workspace in the session row, the status box and `codeagent ls` (RFC 0050; [`tui-status.md`](tui-status.md), "Token counters"). `false` hides it, and the server then runs no `git` for the session at all. Read from the workspace's configuration when the session starts and when a turn ends. A project file may set `false`, not `true`. |
+| `git` | The git state of the workspace in the session row, the status box and `sprcode ls` (RFC 0050; [`tui-status.md`](tui-status.md), "Token counters"). `false` hides it, and the server then runs no `git` for the session at all. Read from the workspace's configuration when the session starts and when a turn ends. A project file may set `false`, not `true`. |
 | `activity` | The activity line above the input while the session works ([`tui-conversation.md`](tui-conversation.md), "Activity line"). `playful`: a playful verb per turn with a shimmer; `plain`: `Thinking…` and `Writing…`; `off`: no line (tool call spinners still move). |
 
 ### Themes
@@ -938,7 +956,7 @@ A theme gives a colour to each part of the interface.
 | `terminal` | Uses only the terminal's 16-colour palette, so it follows the terminal's own theme. Default. |
 | `dark` | Built-in theme for dark backgrounds, using 256 colours. |
 | `light` | Built-in theme for light backgrounds, using 256 colours. |
-| `atom-one-dark`, `nord`, `gruvbox-dark`, `solarized-light`, `emacs`, `flexoki-dark`, `flexoki-light`, `material-oceanic`, `monokai`, `nightfox`, `one-light`, `solarized-dark`, `textual-dark`, `tokyo-night` | Bundled with `codeagent`, see [Theme files](#theme-files). |
+| `atom-one-dark`, `nord`, `gruvbox-dark`, `solarized-light`, `emacs`, `flexoki-dark`, `flexoki-light`, `material-oceanic`, `monokai`, `nightfox`, `one-light`, `solarized-dark`, `textual-dark`, `tokyo-night` | Bundled with `sprcode`, see [Theme files](#theme-files). |
 | `NAME` | A theme defined as `[themes.NAME]` in the user file, or as a theme file `themes/NAME.toml`. |
 
 `dark` and `light` use the 256 colours:
@@ -999,7 +1017,7 @@ A theme may not set `base` to itself or to another custom theme; without
 built-in theme. An unknown colour key or value is a load error.
 
 The environment variable `NO_COLOR` (any value) turns all colours off,
-whatever the theme. `CODEAGENT_THEME` overrides `tui.theme` for one run.
+whatever the theme. `SPRCODE_THEME` overrides `tui.theme` for one run.
 
 ### Theme files
 
@@ -1007,13 +1025,13 @@ A theme can also be a file of its own, so it can be shared and copied without
 editing the configuration.
 
 - **Directory:** `themes/` next to the user file, so
-  `$XDG_CONFIG_HOME/codeagent/themes/` by default, or next to the `--config` file.
+  `$XDG_CONFIG_HOME/sprcode/themes/` by default, or next to the `--config` file.
   Each `NAME.toml` there is the theme `NAME`; a name has letters, digits, `-`
   and `_`. Other files are ignored, and so is a missing directory.
 - **Content:** the keys of a `[themes.NAME]` table, at the top level:
 
   ```toml
-  # ~/.config/codeagent/themes/nord.toml
+  # ~/.config/sprcode/themes/nord.toml
   base        = "dark"
   background  = "#2e3440"
   text        = "#d8dee9"
@@ -1023,7 +1041,7 @@ editing the configuration.
 - **Bundled:** `atom-one-dark`, `nord`, `gruvbox-dark` and `solarized-light`,
   then `emacs`, `flexoki-dark`, `flexoki-light`, `material-oceanic`, `monokai`,
   `nightfox`, `one-light`, `solarized-dark`, `textual-dark` and `tokyo-night`
-  come with `codeagent`, in this order and in this format (`themes/` in the
+  come with `sprcode`, in this order and in this format (`themes/` in the
   source), so one can be copied into the directory and changed. Each sets every
   colour key, `background` included, and its `code`; the header comment names
   the source and licence of its colours. `emacs` is GNU Emacs without a custom
@@ -1034,10 +1052,10 @@ editing the configuration.
   replaced.
 - `base` is one of `terminal`, `dark`, `light`, as for tables.
 - **Errors** name the theme file and line. A broken theme file is a load error
-  only if it is the theme in use (`tui.theme` or `CODEAGENT_THEME`); otherwise it is
+  only if it is the theme in use (`tui.theme` or `SPRCODE_THEME`); otherwise it is
   left out, and the TUI's theme list shows it with its error. A broken file
   does not fall back to a bundled theme of its name.
-- `codeagent` never writes into the directory.
+- `sprcode` never writes into the directory.
 
 ### Writing the user file
 
@@ -1046,10 +1064,10 @@ on `config_reloaded`, and when `/settings` or `/theme` opens. A change applies
 at once to the running TUI. An invalid change keeps the previous settings and
 shows the error in the status line.
 
-`codeagent` writes the user file only from `/settings` and `/theme` (see
+`sprcode` writes the user file only from `/settings` and `/theme` (see
 [`tui-settings.md`](tui-settings.md), "Settings"), which set or remove keys of `[tui]`, and from
-the model picker's default tick, `/model … --default` (TUI and `codeagent chat`) and
-`codeagent models --set-default`, which set `default_model` (RFC 0021). It keeps the
+the model picker's default tick, `/model … --default` (TUI and `sprcode chat`) and
+`sprcode models --set-default`, which set `default_model` (RFC 0021). It keeps the
 rest of the file, comments and order included; it checks the new text as
 loading would and writes nothing if that fails; for `[tui]` it also writes
 nothing if the file changed since it was read; it replaces the file atomically
@@ -1059,7 +1077,7 @@ with its mode kept, through a link to its target.
   short form was given. An existing key keeps its place and the comment on
   its line; a new one goes before the first table.
 - The project file is never written: it comes with the repository.
-- `CODEAGENT_MODEL` and a project file's `default_model` still win over the saved
+- `SPRCODE_MODEL` and a project file's `default_model` still win over the saved
   value; the clients say so after the save.
 
 ## Providers and models
@@ -1123,7 +1141,7 @@ At most one of `api_key`, `api_key_env` and `api_key_cmd` is set. With none,
 requests are sent without a key. A user file that holds an `api_key` and
 that others may read (any of the mode bits `077`) gives a warning, not an
 error (RFC 0035): `config.toml: api_key is readable by other users (mode
-0644); run chmod 600 config.toml`. `codeagent run` prints it on standard
+0644); run chmod 600 config.toml`. `sprcode run` prints it on standard
 error, the TUI shows it as a notice when it starts. Providers, and so `api_key`, are only allowed
 in the user file, never in a project file. The key is never written to a log
 or shown in the TUI.
@@ -1137,14 +1155,14 @@ or shown in the TUI.
 | `context_window`    | yes      | Maximum context size in tokens; used for the header gauge and history truncation. Not for an image model. |
 | `max_output_tokens` | no       | Maximum tokens per answer. Default: provider default. |
 | `temperature`       | no       | Sampling temperature. Default: provider default. |
-| `kind`              | no       | `chat` (default) or `image` (RFC 0047). An image model makes images for `generate_image` ([Tools](#tools)); it needs no `context_window`, does not read images, is never a session's model (not in `default_model`, `--model`, `/model`, `commit.model`, `CODEAGENT_MODEL` or the model picker) and is listed by `codeagent models` with `image`. On an `anthropic` provider it is a load error. |
+| `kind`              | no       | `chat` (default) or `image` (RFC 0047). An image model makes images for `generate_image` ([Tools](#tools)); it needs no `context_window`, does not read images, is never a session's model (not in `default_model`, `--model`, `/model`, `commit.model`, `SPRCODE_MODEL` or the model picker) and is listed by `sprcode models` with `image`. On an `anthropic` provider it is a load error. |
 | `images`            | no       | `true` or `false`: the model reads images in messages (RFC 0034, [`tui-conversation.md`](tui-conversation.md), "Images"). Default `true` for `anthropic` and `gemini`, `false` for `openai-compatible`, where many local models read only text. A message with images to a model without is refused. A model set to `true` that refuses an image gets text notes instead for the rest of the session ([`agent-loop.md`](agent-loop.md), "Errors"). |
 
 ### Model references
 
 A model is referred to as `<provider>/<model>`, using the names of the config
 tables, e.g. `anthropic/opus` or `local/qwen`. This is the form used by
-`default_model`, `--model`, `/model`, `codeagent ls` and the TUI. If only one
+`default_model`, `--model`, `/model`, `sprcode ls` and the TUI. If only one
 provider defines a model with that name, the provider part may be left out
 (`--model opus`). **(assumption)**
 
@@ -1168,7 +1186,7 @@ It is an error when:
   `context_window` and `max_output_tokens` at least 1, `timeout_s` 1–86400,
   `max_retries` 0–100, `temperature` 0–2, `tui.max_fps` 1–120, `tui.group_tools_min` 2–100,
   `limits.max_requests` and `limits.max_tool_calls` 1–10000;
-- `commit.model`, `tui.theme`, `CODEAGENT_MODEL` or `CODEAGENT_THEME` names something
+- `commit.model`, `tui.theme`, `SPRCODE_MODEL` or `SPRCODE_THEME` names something
   that is not defined;
 - a key in `[permissions.allow]`, `[permissions.ask]` or
   `[permissions.deny]` is not a tool or group, its value is not a list of
@@ -1198,19 +1216,19 @@ A missing API key (variable not set, command fails) is not a load error; it
 is reported when the provider is first used, in the session that uses it, so
 other providers still work.
 
-If there is no user config file at all, `codeagent` explains where to create it
+If there is no user config file at all, `sprcode` explains where to create it
 and prints an example, then exits with code `2`.
 
 ## Logging
 
-`codeagent` writes a log to `$XDG_STATE_HOME/codeagent/codeagent.log` (default
-`~/.local/state/codeagent/codeagent.log`), appending to it. It never logs to the
+`sprcode` writes a log to `$XDG_STATE_HOME/sprcode/sprcode.log` (default
+`~/.local/state/sprcode/sprcode.log`), appending to it. It never logs to the
 terminal. **(assumption)**
 
-- The environment variable `CODEAGENT_LOG` sets the level filter, e.g. `debug`
-  or `codeagent=trace` (syntax of `tracing`'s `EnvFilter`). Default `info`; an
+- The environment variable `SPRCODE_LOG` sets the level filter, e.g. `debug`
+  or `sprcode=trace` (syntax of `tracing`'s `EnvFilter`). Default `info`; an
   invalid value falls back to `info`.
-- If the log file cannot be opened, the server and `codeagent run` print one
+- If the log file cannot be opened, the server and `sprcode run` print one
   warning on standard error and run without a log; other commands run
   without one quietly (RFC 0026).
 - All processes write the same file; each line starts with the process and
@@ -1219,7 +1237,7 @@ terminal. **(assumption)**
   are file contents or command output.
 - The log file is created with mode `0600` and its directory with mode
   `0700`; a wider mode of an existing file or directory is narrowed when
-  `codeagent` starts.
+  `sprcode` starts.
 
 ## Reloading
 
@@ -1232,8 +1250,8 @@ an editor that replaces the file is noticed the same way.
 - An invalid new configuration is rejected; the server keeps the previous one
   and sends the errors to every client (`config_rejected`), which shows
   them. A server never starts with an invalid configuration.
-- `CODEAGENT_MODEL` and `CODEAGENT_THEME` are read by each client, not by the server:
-  `codeagent new` sends its `--model` or `CODEAGENT_MODEL` to the server, which
+- `SPRCODE_MODEL` and `SPRCODE_THEME` are read by each client, not by the server:
+  `sprcode new` sends its `--model` or `SPRCODE_MODEL` to the server, which
   checks it.
 - A running session keeps its provider and model even if they were removed or
   changed in the configuration; its next model change must pick a model that

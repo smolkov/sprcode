@@ -12,6 +12,7 @@ use toml::Spanned;
 
 use super::errors::{ConfigError, FileCtx};
 use super::file::{DetailedRuleFile, PermissionsFile, RuleTable};
+use crate::paths::{OLD_PROJECT_DIR, PROJECT_DIR};
 use crate::permissions::{CommandPattern, HostPattern, PathPattern};
 
 /// What happens with a tool call. Ordered from loose to strict.
@@ -216,7 +217,7 @@ pub enum Source {
         line: Option<usize>,
     },
     Session,
-    /// The rules for secret files that `codeagent` ships (see [`builtin_rules`]).
+    /// The rules for secret files that `sprcode` ships (see [`builtin_rules`]).
     BuiltIn,
     /// The agent of the session (RFC 0036); `file` is `None` for a
     /// built-in agent.
@@ -228,7 +229,7 @@ pub enum Source {
 }
 
 impl fmt::Display for Source {
-    /// `config.toml:31`, `.codeagent/config.toml:3`, `session`, `built-in`.
+    /// `config.toml:31`, `.sprcode/config.toml:3`, `session`, `built-in`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Source::Session => f.write_str("session"),
@@ -246,13 +247,14 @@ impl fmt::Display for Source {
             }
             Source::File { path, line } => {
                 let name = path.file_name().map(|n| n.to_string_lossy());
-                let in_codeagent = path
+                let project = path
                     .parent()
                     .and_then(Path::file_name)
-                    .is_some_and(|d| d == ".codeagent");
-                match (name, in_codeagent) {
-                    (Some(name), true) => write!(f, ".codeagent/{name}")?,
-                    (Some(name), false) => f.write_str(&name)?,
+                    .and_then(|d| d.to_str())
+                    .filter(|d| [PROJECT_DIR, OLD_PROJECT_DIR].contains(d));
+                match (name, project) {
+                    (Some(name), Some(dir)) => write!(f, "{dir}/{name}")?,
+                    (Some(name), None) => f.write_str(&name)?,
                     (None, _) => write!(f, "{}", path.display())?,
                 }
                 match line {
@@ -1162,15 +1164,20 @@ mod tests {
     #[test]
     fn source_display() {
         let user = Source::File {
-            path: PathBuf::from("/home/u/.config/codeagent/config.toml"),
+            path: PathBuf::from("/home/u/.config/sprcode/config.toml"),
             line: Some(31),
         };
         assert_eq!(user.to_string(), "config.toml:31");
         let project = Source::File {
+            path: PathBuf::from("/ws/.sprcode/config.toml"),
+            line: Some(3),
+        };
+        assert_eq!(project.to_string(), ".sprcode/config.toml:3");
+        let old = Source::File {
             path: PathBuf::from("/ws/.codeagent/config.toml"),
             line: Some(3),
         };
-        assert_eq!(project.to_string(), ".codeagent/config.toml:3");
+        assert_eq!(old.to_string(), ".codeagent/config.toml:3");
         assert_eq!(Source::Session.to_string(), "session");
         let agent = Source::Agent {
             name: "analyst".into(),

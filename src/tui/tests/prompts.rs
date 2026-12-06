@@ -459,11 +459,11 @@ fn the_question_box_closes_when_another_client_answers() {
         id: "q3".into(),
         closed: Closed::Answered {
             answer: Answer::Decline,
-            by: "codeagent chat".into(),
+            by: "sprcode chat".into(),
         },
     }));
     assert!(app.prompt.is_none());
-    assert_eq!(notices(&app), ["answered by codeagent chat: decline"]);
+    assert_eq!(notices(&app), ["answered by sprcode chat: decline"]);
     assert!(!screen(&mut app, 80, 24).contains("Question ─"));
 }
 

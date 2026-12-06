@@ -1,4 +1,4 @@
-//! `codeagent chat --questions`: answer the questions of several sessions,
+//! `sprcode chat --questions`: answer the questions of several sessions,
 //! without their conversations.
 
 use std::collections::HashMap;
@@ -164,7 +164,7 @@ impl Interactive {
         self.current = Some((open.session, dialog));
     }
 
-    /// Handles a message from the server; `false` ends `codeagent chat`.
+    /// Handles a message from the server; `false` ends `sprcode chat`.
     async fn message(&mut self, message: ServerMessage) -> Result<bool> {
         match message {
             // The log of an attached session: its open question came with

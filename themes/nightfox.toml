@@ -1,4 +1,4 @@
-# Nightfox, bundled with codeagent. Copy it to ~/.config/codeagent/themes/nightfox.toml
+# Nightfox, bundled with sprcode. Copy it to ~/.config/sprcode/themes/nightfox.toml
 # to change it there; that file then replaces this one.
 # Colours: the nightfox style of nightfox.nvim by EdenEast (MIT).
 base        = "dark"

@@ -1,13 +1,25 @@
 # Changelog
 
-All notable changes to `codeagent`. One section per version, newest first.
+All notable changes to `sprcode`. One section per version, newest first.
 Changes go into "Unreleased" as they are made; a release moves them into a
 section `X.Y.Z - YYYY-MM-DD` (see `readme.md`, "Release"). The release
 notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
-- Fewer tokens: `codeagent run --report` ends the work with the valid
+- `codeagent` is now `sprcode` (RFC 0051): the command, the crate, the
+  Debian package (it replaces `codeagent`), the release files and the
+  GitHub repository `smolkov/sprcode`. The directories are
+  `~/.config/sprcode` and `~/.local/state/sprcode`, the log `sprcode.log`,
+  the project directory `.sprcode/`, the variables `SPRCODE_MODEL`,
+  `SPRCODE_THEME`, `SPRCODE_LOG` and `SPRCODE_TMP`, the agent file key
+  `sprcode:`. On its first start `sprcode` moves `~/.config/codeagent` and
+  `~/.local/state/codeagent`; stop the old server first (`codeagent server
+  stop`). `.codeagent/`, `CODEAGENT_MODEL`, `CODEAGENT_THEME`,
+  `CODEAGENT_LOG` and `codeagent:` are still read, with a warning, until
+  the next release.
+
+- Fewer tokens: `sprcode run --report` ends the work with the valid
   `report` call and sends no request for a closing answer nobody reads.
   The system prompt asks the model to make tool calls that do not depend
   on each other in one answer. The run report's `usage` has
@@ -20,7 +32,7 @@ notes are taken from that section by `ci/notes.sh`.
   work tree, write nothing and run no program from the repository's
   configuration; after the session's file changes and commands, at the end
   of a turn and every 10 s while a client is attached. `/status` has a Git
-  section; `codeagent ls` and `/sessions` have a git column, `ls --json` a
+  section; `sprcode ls` and `/sessions` have a git column, `ls --json` a
   `git` object. `[tui] git = false` turns it off; a project file may do so
   too. The protocol version stays the same.
 

@@ -77,7 +77,7 @@ pub(super) fn models_answer_from(models: Vec<ModelInfo>, default_from: DefaultFr
         request: models_request(),
         result: Ok(Payload::Models {
             models,
-            config: "/home/u/.config/codeagent/config.toml".into(),
+            config: "/home/u/.config/sprcode/config.toml".into(),
             default_from,
         }),
     }
@@ -254,7 +254,7 @@ pub(super) fn default_saves(effects: &[Effect]) -> Vec<(String, String, String)>
         .collect()
 }
 
-pub(super) const USER_FILE: &str = "/home/u/.config/codeagent/config.toml";
+pub(super) const USER_FILE: &str = "/home/u/.config/sprcode/config.toml";
 
 #[test]
 fn space_ticks_the_default_and_leaves_the_filter() {
@@ -374,7 +374,7 @@ fn a_saved_default_is_reported_and_the_marks_asked_again() {
     })));
     assert_eq!(
         notices(&app)[1],
-        "⚠ CODEAGENT_MODEL=anthropic/sonnet still sets the default of new sessions"
+        "⚠ SPRCODE_MODEL=anthropic/sonnet still sets the default of new sessions"
     );
     let mut app = self::app();
     app.update(Input::DefaultSaved(Err("cannot write x".into())));
@@ -425,7 +425,7 @@ fn frame_picker_with_the_default_ticked() {
 }
 
 #[test]
-fn frame_picker_when_codeagent_model_sets_the_default() {
+fn frame_picker_when_sprcode_model_sets_the_default() {
     let mut app = app();
     app.update(ctrl('o'));
     app.update(models_answer_from(default_opus(), DefaultFrom::Env));

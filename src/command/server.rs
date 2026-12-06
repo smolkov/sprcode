@@ -1,4 +1,4 @@
-//! `codeagent server`, `codeagent server stop`, `codeagent server status` (see `spec/command.md`).
+//! `sprcode server`, `sprcode server stop`, `sprcode server status` (see `spec/command.md`).
 
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::PathBuf;
@@ -73,7 +73,7 @@ fn foreground(ctx: &Context, detached: bool) -> Result<()> {
         LoadOptions {
             config_file: ctx.config_file.clone(),
             workspace: PathBuf::new(),
-            // `CODEAGENT_MODEL` and `CODEAGENT_THEME` come from each client, not from
+            // `SPRCODE_MODEL` and `SPRCODE_THEME` come from each client, not from
             // the environment the server happened to start in.
             env: ctx.startup.for_server(),
         },

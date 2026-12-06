@@ -1,11 +1,11 @@
-//! Sessions as text: the table of `codeagent ls`, also `/sessions` in `codeagent chat`,
+//! Sessions as text: the table of `sprcode ls`, also `/sessions` in `sprcode chat`,
 //! state names, ages and the delete question, also in the TUI's session list.
 
 use crate::events::State;
 use crate::output::{Align, columns};
 use crate::protocol::SessionInfo;
 
-/// As `codeagent ls` and the protocol name it.
+/// As `sprcode ls` and the protocol name it.
 pub fn state_name(state: State) -> &'static str {
     match state {
         State::Idle => "idle",
@@ -130,8 +130,8 @@ mod tests {
         SessionInfo {
             id: 1,
             name: name.into(),
-            workspace: "~/ws/codeagent".into(),
-            path: PathBuf::from("/home/u/ws/codeagent"),
+            workspace: "~/ws/sprcode".into(),
+            path: PathBuf::from("/home/u/ws/sprcode"),
             model: "anthropic/sonnet".into(),
             state,
             created,
@@ -191,7 +191,7 @@ mod tests {
             behind: None,
             operation: None,
         };
-        let mut a = info("codeagent", State::Idle, 0);
+        let mut a = info("sprcode", State::Idle, 0);
         a.git = Some(GitInfo {
             ahead: Some(2),
             behind: Some(1),
@@ -215,11 +215,11 @@ mod tests {
         assert_eq!(
             table,
             "\
-codeagent  ~/ws/codeagent  main ↑2 ↓1      anthropic/sonnet  build  idle   2m
-docs       ~/ws/codeagent  draft (rebase)  anthropic/sonnet  build  idle   2m
-detached   ~/ws/codeagent  @a1b2c3d        anthropic/sonnet  build  idle   2m
-evil       ~/ws/codeagent  xy              anthropic/sonnet  build  idle   2m
-old        ~/ws/codeagent                  anthropic/sonnet  build  saved  2m
+sprcode   ~/ws/sprcode  main ↑2 ↓1      anthropic/sonnet  build  idle   2m
+docs      ~/ws/sprcode  draft (rebase)  anthropic/sonnet  build  idle   2m
+detached  ~/ws/sprcode  @a1b2c3d        anthropic/sonnet  build  idle   2m
+evil      ~/ws/sprcode  xy              anthropic/sonnet  build  idle   2m
+old       ~/ws/sprcode                  anthropic/sonnet  build  saved  2m
 "
         );
         // ASCII.
@@ -233,7 +233,7 @@ old        ~/ws/codeagent                  anthropic/sonnet  build  saved  2m
         let plain = super::table(&[info("a", State::Idle, 0)], 0, true);
         assert_eq!(
             plain,
-            "a  ~/ws/codeagent  anthropic/sonnet  build  idle  0s\n"
+            "a  ~/ws/sprcode  anthropic/sonnet  build  idle  0s\n"
         );
     }
 
@@ -258,11 +258,11 @@ old        ~/ws/codeagent                  anthropic/sonnet  build  saved  2m
     fn lines() {
         let mut docs = info("docs-2", State::Idle, 400);
         docs.agent = "analyst".into();
-        let sessions = [info("codeagent", State::Working, 1000), docs];
+        let sessions = [info("sprcode", State::Working, 1000), docs];
         assert_eq!(
             table(&sessions, 1030, true),
-            "codeagent  ~/ws/codeagent  anthropic/sonnet  build    working  30s\n\
-             docs-2     ~/ws/codeagent  anthropic/sonnet  analyst  idle     10m\n"
+            "sprcode  ~/ws/sprcode  anthropic/sonnet  build    working  30s\n\
+             docs-2   ~/ws/sprcode  anthropic/sonnet  analyst  idle     10m\n"
         );
     }
 }

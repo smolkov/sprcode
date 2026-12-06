@@ -13,7 +13,7 @@ use crate::startup::Startup;
 
 use super::Context;
 
-/// The `new` request: `--model` or else this client's `CODEAGENT_MODEL`, which
+/// The `new` request: `--model` or else this client's `SPRCODE_MODEL`, which
 /// the server checks; `DIR` or the current directory; `--agent`, or the
 /// server takes `agents.default`.
 pub fn request(
@@ -143,7 +143,7 @@ pub async fn switch(
     Ok(())
 }
 
-/// The session `codeagent send --continue` goes to; none is an error (exit `1`).
+/// The session `sprcode send --continue` goes to; none is an error (exit `1`).
 pub fn last_session_name(
     sessions: &[SessionInfo],
     workspace: &Path,

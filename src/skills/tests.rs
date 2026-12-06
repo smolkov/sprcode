@@ -46,11 +46,11 @@ fn the_order_of_all_directories() {
     let dirs = [
         a.clone(),
         b.clone(),
-        p.home.join(".config/codeagent/skills"),
+        p.home.join(".config/sprcode/skills"),
         p.home.join(".config/opencode/skills"),
         p.home.join(".claude/skills"),
         p.home.join(".agents/skills"),
-        p.ws.join(".codeagent/skills"),
+        p.ws.join(".sprcode/skills"),
         p.ws.join(".opencode/skills"),
         p.ws.join(".claude/skills"),
         p.ws.join(".agents/skills"),
@@ -114,15 +114,15 @@ fn only_configured_directories() {
 }
 
 #[test]
-fn xdg_config_home_moves_codeagent_and_opencode_only() {
+fn xdg_config_home_moves_sprcode_and_opencode_only() {
     let p = places();
     let xdg = p.home.join("xdg");
     let dirs = search_dirs(&Skills::default(), &p.ws, Some(&p.home), Some(&xdg));
     let paths: Vec<PathBuf> = dirs.into_iter().map(|d| d.path).collect();
-    assert!(paths.contains(&xdg.join("codeagent/skills")));
+    assert!(paths.contains(&xdg.join("sprcode/skills")));
     assert!(paths.contains(&xdg.join("opencode/skills")));
     assert!(paths.contains(&p.home.join(".claude/skills")));
-    assert!(!paths.contains(&p.home.join(".config/codeagent/skills")));
+    assert!(!paths.contains(&p.home.join(".config/sprcode/skills")));
     assert!(!paths.contains(&p.home.join(".config/opencode/skills")));
 }
 
@@ -348,8 +348,8 @@ fn a_link_loop_ends() {
 #[test]
 fn a_user_skill_wins_over_a_project_skill_of_the_same_name() {
     let p = places();
-    let user = skill(&p.home.join(".config/codeagent/skills"), "release", "Mine");
-    let project = skill(&p.ws.join(".codeagent/skills"), "release", "Theirs");
+    let user = skill(&p.home.join(".config/sprcode/skills"), "release", "Mine");
+    let project = skill(&p.ws.join(".sprcode/skills"), "release", "Theirs");
     let found = find_in(&p, &Skills::default());
     let winner = found.get("release").unwrap();
     assert_eq!(
@@ -443,4 +443,15 @@ fn skill_names() {
     for bad in ["", "-a", "a-", "Release", "a_b", "a b", &"x".repeat(65)] {
         assert!(!valid_name(bad), "{bad}");
     }
+}
+
+/// Skills in `.codeagent/skills` are found while there is no `.sprcode/`
+/// (RFC 0051).
+#[test]
+fn skills_in_the_old_project_directory_are_found() {
+    let p = places();
+    skill(&p.ws.join(".codeagent/skills"), "old", "Old");
+    assert_eq!(find_in(&p, &Skills::default()).names(), ["old"]);
+    fs::create_dir(p.ws.join(".sprcode")).unwrap();
+    assert!(find_in(&p, &Skills::default()).names().is_empty());
 }

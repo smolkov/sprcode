@@ -7,7 +7,7 @@ fn write_question_text() {
     let text = render_question(&permission(new_file(2), vec![]), "~/ws", true);
     assert_eq!(
         text,
-        "── codeagent · ~/ws · q1 ──\n\
+        "── sprcode · ~/ws · q1 ──\n\
          write_file: a.txt (2 lines)\n  \
          new file a.txt (2 lines)\n  \
          asks     default for write_file\n    \
@@ -19,7 +19,7 @@ fn write_question_text() {
     let long = render_question(&permission(new_file(45), vec![]), "~/ws", false);
     assert!(long.contains("    line 40\n... 5 more lines\n"), "{long}");
     assert!(!long.contains("line 41"));
-    assert!(long.starts_with("-- codeagent - ~/ws - q1 --\n"));
+    assert!(long.starts_with("-- sprcode - ~/ws - q1 --\n"));
 }
 
 #[test]
@@ -144,7 +144,7 @@ async fn limit_answers_and_rejections() {
     assert_eq!(reply, answered(Answer::Continue));
     assert_eq!(
         out,
-        "── codeagent · ~/ws · q2 ──\n\
+        "── sprcode · ~/ws · q2 ──\n\
          turn limit reached (50 requests, 3 tool calls)\n\
          [y] continue  [n] stop  [c] cancel turn\n> "
     );
@@ -247,7 +247,7 @@ async fn ask_user_on_the_terminal() {
     );
     assert_eq!(
         out,
-        "── codeagent · ~/ws · q1 ──\n\
+        "── sprcode · ~/ws · q1 ──\n\
          \x20 model    \"I need to know.\"\n\
          \x20 Both work.\n\
          ? Question from the model (1/2): Which database?\n\

@@ -22,8 +22,8 @@
 # Every version of tool $1 that the pipelines name equals $2: GitLab's
 # variable $3, and each `$1@VERSION` in the GitHub workflows.
 same_tool() {
-    gitlab=${CODEAGENT_GITLAB_CI:-.gitlab-ci.yml}
-    workflows=${CODEAGENT_WORKFLOWS:-.github/workflows}
+    gitlab=${SPRCODE_GITLAB_CI:-.gitlab-ci.yml}
+    workflows=${SPRCODE_WORKFLOWS:-.github/workflows}
     have=$(sed -n "s/^ *$3: \"\(.*\)\"\$/\1/p" "$gitlab" | head -n 1)
     [ "$have" = "$2" ] || fail "ci/common.sh pins $1 $2, $gitlab uses ${have:-none}"
     found=$(grep -ho "$1@[0-9][0-9.]*" "$workflows"/*.yml | sort -u)
@@ -42,7 +42,7 @@ case "$1" in
         ;;
     toolchain)
         want=$(toolchain_version)
-        file=${CODEAGENT_GITLAB_CI:-.gitlab-ci.yml}
+        file=${SPRCODE_GITLAB_CI:-.gitlab-ci.yml}
         have=$(sed -n 's/^ *RUST_VERSION: "\(.*\)"$/\1/p' "$file" | head -n 1)
         [ "$want" = "$have" ] || fail "rust-toolchain.toml pins $want, $file uses $have"
         ;;
@@ -61,8 +61,8 @@ case "$1" in
     on-main)
         [ $# -ge 2 ] && [ $# -le 3 ] || fail "usage: ci/version.sh on-main COMMIT [BRANCH]"
         branch=${3:-main}
-        # CODEAGENT_REPO: another repository, for tests.
-        repo=${CODEAGENT_REPO:-.}
+        # SPRCODE_REPO: another repository, for tests.
+        repo=${SPRCODE_REPO:-.}
         git -C "$repo" rev-parse --verify --quiet "refs/remotes/origin/$branch" >/dev/null \
             || fail "origin/$branch is not fetched; fetch it before the check"
         git -C "$repo" rev-parse --verify --quiet "$2^{commit}" >/dev/null || fail "$2 is not a commit"

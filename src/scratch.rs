@@ -13,7 +13,7 @@ const TMP: &str = "tmp";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Scratch {
-    /// The runtime directory of the server, or of `codeagent run`.
+    /// The runtime directory of the server, or of `sprcode run`.
     runtime: PathBuf,
     /// The session's key: the name of its saved directory, or a name of its
     /// own for a session that is not saved.
@@ -120,12 +120,12 @@ pub fn sweep(runtime: &Path, keep: impl Fn(&str) -> bool) -> Vec<String> {
     removed
 }
 
-/// The key of a `codeagent run`: `run-<pid>`.
+/// The key of a `sprcode run`: `run-<pid>`.
 pub fn run_key(pid: u32) -> String {
     format!("{RUN}{pid}")
 }
 
-/// Whether `key` is that of a `codeagent run` whose process still runs.
+/// Whether `key` is that of a `sprcode run` whose process still runs.
 pub fn is_running_run(key: &str) -> bool {
     let Some(pid) = key.strip_prefix(RUN).and_then(|p| p.parse::<i32>().ok()) else {
         return false;
@@ -156,7 +156,7 @@ mod tests {
     #[test]
     fn made_private_and_again_when_missing() {
         let tmp = tempfile::tempdir().unwrap();
-        let runtime = tmp.path().join("codeagent");
+        let runtime = tmp.path().join("sprcode");
         let scratch = Scratch::new(&runtime, "abc");
         assert_eq!(scratch.path(), runtime.join("sessions/abc/tmp"));
         assert!(!scratch.exists());
@@ -187,7 +187,7 @@ mod tests {
     #[test]
     fn a_link_on_the_way_is_refused() {
         let tmp = tempfile::tempdir().unwrap();
-        let runtime = tmp.path().join("codeagent");
+        let runtime = tmp.path().join("sprcode");
         let other = tmp.path().join("other");
         fs::create_dir_all(runtime.join("sessions")).unwrap();
         fs::create_dir(&other).unwrap();

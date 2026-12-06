@@ -281,7 +281,7 @@ fn frame_tool_previews() {
     live.summary = Some("cargo build".into());
     live.arguments = json!({"command": "cargo build"});
     events.push(SessionEvent::ToolCall(live.clone()));
-    live.output = Some("   Compiling codeagent v0.1.0\n".into());
+    live.output = Some("   Compiling sprcode v0.1.0\n".into());
     events.push(SessionEvent::ToolCall(live));
     let mut app = previewing(events);
     insta::assert_snapshot!(screen(&mut app, 80, 34));

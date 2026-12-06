@@ -1,4 +1,4 @@
-# Textual Dark, bundled with codeagent. Copy it to ~/.config/codeagent/themes/textual-dark.toml
+# Textual Dark, bundled with sprcode. Copy it to ~/.config/sprcode/themes/textual-dark.toml
 # to change it there; that file then replaces this one.
 # Colours: the textual-dark theme of Textual by Textualize (MIT); syntax
 # colours from its vscode_dark text area theme.

@@ -90,7 +90,7 @@ fn nested_tables_with_quoted_keys() {
            bash:\n    \
              \"git log*\": allow\n    \
              '*': ask # last\n\
-         codeagent:\n  \
+         sprcode:\n  \
            permissions:\n    \
              allow:\n      \
                run_command: [\"cargo test\", 'git log', make]\n\
@@ -101,10 +101,7 @@ fn nested_tables_with_quoted_keys() {
     assert_eq!(text(bash, "git log*"), "allow");
     assert_eq!(text(bash, "*"), "ask");
     assert_eq!(get(bash, "*").unwrap().line, 7);
-    let allow = table(
-        table(table(&f.entries, "codeagent"), "permissions"),
-        "allow",
-    );
+    let allow = table(table(table(&f.entries, "sprcode"), "permissions"), "allow");
     assert_eq!(
         texts(list(allow, "run_command")),
         ["cargo test", "git log", "make"]

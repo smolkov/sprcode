@@ -1,4 +1,4 @@
-//! What `codeagent` reads from its process, read once at startup (RFC 0026).
+//! What `sprcode` reads from its process, read once at startup (RFC 0026).
 //!
 //! [`Startup::from_process`] is the only code that reads the environment
 //! variables, the current directory and the temporary directory; everything
@@ -11,13 +11,20 @@ use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 
 /// Overrides `default_model`.
-pub const MODEL_ENV: &str = "CODEAGENT_MODEL";
+pub const MODEL_ENV: &str = "SPRCODE_MODEL";
 /// Overrides `tui.theme`.
-pub const THEME_ENV: &str = "CODEAGENT_THEME";
+pub const THEME_ENV: &str = "SPRCODE_THEME";
 /// The log filter.
-pub const LOG_ENV: &str = "CODEAGENT_LOG";
+pub const LOG_ENV: &str = "SPRCODE_LOG";
+/// The names before 1.2.0 (RFC 0051), read when the new one is not set;
+/// removed in the release after.
+const OLD_ENV: [(&str, &str); 3] = [
+    ("CODEAGENT_MODEL", MODEL_ENV),
+    ("CODEAGENT_THEME", THEME_ENV),
+    ("CODEAGENT_LOG", LOG_ENV),
+];
 
-/// The environment of the process, as `codeagent` uses it.
+/// The environment of the process, as `sprcode` uses it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Startup {
     /// Every variable, as it was at startup.
@@ -27,9 +34,9 @@ pub struct Startup {
     pub xdg_config_home: Option<PathBuf>,
     pub xdg_state_home: Option<PathBuf>,
     pub xdg_runtime_dir: Option<PathBuf>,
-    /// `CODEAGENT_MODEL`, not empty.
+    /// `SPRCODE_MODEL`, not empty.
     pub model: Option<String>,
-    /// `CODEAGENT_THEME`, not empty.
+    /// `SPRCODE_THEME`, not empty.
     pub theme: Option<String>,
     pub current_dir: Option<PathBuf>,
     /// `TMPDIR`, else `/tmp`.
@@ -37,6 +44,8 @@ pub struct Startup {
     pub uid: u32,
     pub stdin_terminal: bool,
     pub stdout_terminal: bool,
+    /// The old names read in place of the new ones, for a warning.
+    pub old_vars: Vec<&'static str>,
 }
 
 impl Default for Startup {
@@ -66,10 +75,20 @@ impl Startup {
         K: Into<OsString>,
         V: Into<OsString>,
     {
-        let vars: BTreeMap<OsString, OsString> = vars
+        let mut vars: BTreeMap<OsString, OsString> = vars
             .into_iter()
             .map(|(k, v)| (k.into(), v.into()))
             .collect();
+        let mut old_vars = Vec::new();
+        for (old, new) in OLD_ENV {
+            if vars.contains_key(OsStr::new(new)) {
+                continue;
+            }
+            if let Some(value) = vars.get(OsStr::new(old)).cloned() {
+                vars.insert(new.into(), value);
+                old_vars.push(old);
+            }
+        }
         let path = |name: &str| {
             vars.get(OsStr::new(name))
                 .filter(|v| !v.is_empty())
@@ -94,8 +113,18 @@ impl Startup {
             uid: 0,
             stdin_terminal: false,
             stdout_terminal: false,
+            old_vars,
             vars,
         }
+    }
+
+    /// The warnings for old variable names that were read.
+    pub fn old_var_warnings(&self) -> Vec<String> {
+        OLD_ENV
+            .iter()
+            .filter(|(old, _)| self.old_vars.contains(old))
+            .map(|(old, new)| format!("{old} is read as {new}; rename it"))
+            .collect()
     }
 
     /// A variable as text; `None` if it is not set or not UTF-8.
@@ -129,7 +158,7 @@ impl Startup {
         move |name| copy.var(name)
     }
 
-    /// Without `CODEAGENT_MODEL` and `CODEAGENT_THEME`: the server's, which takes them
+    /// Without `SPRCODE_MODEL` and `SPRCODE_THEME`: the server's, which takes them
     /// from each client instead.
     pub fn for_server(&self) -> Startup {
         Startup {
@@ -149,7 +178,7 @@ impl Startup {
     }
 }
 
-/// The path of the running `codeagent`, to start a server with.
+/// The path of the running `sprcode`, to start a server with.
 pub fn current_exe() -> std::io::Result<PathBuf> {
     std::env::current_exe()
 }
@@ -165,8 +194,8 @@ mod tests {
             ("XDG_CONFIG_HOME", "relative/config"),
             ("XDG_STATE_HOME", "/state"),
             ("XDG_RUNTIME_DIR", ""),
-            ("CODEAGENT_MODEL", "  "),
-            ("CODEAGENT_THEME", "nord"),
+            ("SPRCODE_MODEL", "  "),
+            ("SPRCODE_THEME", "nord"),
             ("LANG", "C.UTF-8"),
         ]);
         assert_eq!(s.home.as_deref(), Some(Path::new("/home/u")));
@@ -180,7 +209,7 @@ mod tests {
         assert_eq!((s.getenv())("LANG").as_deref(), Some("C.UTF-8"));
         let server = s.for_server();
         assert_eq!(server.theme, None);
-        assert_eq!(server.var("CODEAGENT_THEME").as_deref(), Some("nord"));
+        assert_eq!(server.var("SPRCODE_THEME").as_deref(), Some("nord"));
     }
 
     #[test]
@@ -190,5 +219,26 @@ mod tests {
         assert_eq!(s.tilde(Path::new("/home/u/ws/x")), "~/ws/x");
         assert_eq!(s.tilde(Path::new("/opt/x")), "/opt/x");
         assert_eq!(Startup::default().tilde(Path::new("/home/u")), "/home/u");
+    }
+
+    #[test]
+    fn old_variable_names_are_read_when_the_new_ones_are_unset() {
+        let s = Startup::from_vars([
+            ("CODEAGENT_MODEL", "a/b"),
+            ("CODEAGENT_THEME", "nord"),
+            ("SPRCODE_THEME", "dark"),
+            ("CODEAGENT_LOG", "debug"),
+        ]);
+        assert_eq!(s.model.as_deref(), Some("a/b"));
+        assert_eq!(s.theme.as_deref(), Some("dark"));
+        assert_eq!(s.var(LOG_ENV).as_deref(), Some("debug"));
+        assert_eq!(
+            s.old_var_warnings(),
+            [
+                "CODEAGENT_MODEL is read as SPRCODE_MODEL; rename it",
+                "CODEAGENT_LOG is read as SPRCODE_LOG; rename it",
+            ]
+        );
+        assert!(Startup::default().old_var_warnings().is_empty());
     }
 }

@@ -1,1 +1,1 @@
-codeagent: CONFIG:15: lsp.servers.pylsp.extensions: `py` is already served by ruff; one server per extension
+sprcode: CONFIG:15: lsp.servers.pylsp.extensions: `py` is already served by ruff; one server per extension

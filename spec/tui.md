@@ -1,10 +1,10 @@
 # TUI
 
 Interactive sessions are shown in a full-screen terminal user interface (TUI).
-The TUI is a client of the `codeagent` server: it attaches to one session at a
+The TUI is a client of the `sprcode` server: it attaches to one session at a
 time, and can detach, switch to another session or start a new one. Sessions
 keep running without a TUI (see `spec/sessions.md`).
-One-shot mode (`codeagent "task"`) and runs where standard output is not a
+One-shot mode (`sprcode "task"`) and runs where standard output is not a
 terminal do not use the TUI; they print plain text (see
 [`command.md`](command.md)).
 
@@ -84,7 +84,7 @@ last row of the conversation area, with an empty row above it:
 ```
 
 The conversation area takes all remaining height. If the terminal is smaller
-than 40 × 10 cells, `codeagent` shows only a "terminal too small" message until it
+than 40 × 10 cells, `sprcode` shows only a "terminal too small" message until it
 is resized.
 
 ### Git in the session row

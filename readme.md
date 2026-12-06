@@ -1,49 +1,68 @@
-# codeagent
+# sprcode
 
-`codeagent` is an AI coding agent for the terminal, written in Rust. You describe
-a task in plain language; `codeagent` sends it to a large language model, runs the
+`sprcode` is an AI coding agent for the terminal, written in Rust. You describe
+a task in plain language; `sprcode` sends it to a large language model, runs the
 tool calls the model asks for (read and edit files, run commands, ask a
 language server) behind permission rules, and shows every change and command.
 
-> Status: in development. The TUI (`codeagent`, `codeagent new`, `codeagent attach`), `codeagent run`
+> Status: in development. The TUI (`sprcode`, `sprcode new`, `sprcode attach`), `sprcode run`
 > (one task, without the TUI), sessions in the background server, saved and
 > resumed (`ls`, `send`, `chat`, `kill`, `export`, `import`, `server`),
-> `codeagent models`, `codeagent skills`, `codeagent agents`, `codeagent commit` and `codeagent completion` work. The TUI `/commit`
+> `sprcode models`, `sprcode skills`, `sprcode agents`, `sprcode commit` and `sprcode completion` work. The TUI `/commit`
 > dialog and context management come next. See [`todo.md`](todo.md).
 
 ## Install
 
 Releases are on the
-[GitHub releases page](https://github.com/smolkov/codeagent/releases): static
+[GitHub releases page](https://github.com/smolkov/sprcode/releases): static
 Linux binaries (x86_64, aarch64), macOS binaries, Debian packages, and
-`SHA256SUMS`. The archives hold `codeagent`, the readme, the licences and the
+`SHA256SUMS`. The archives hold `sprcode`, the readme, the licences and the
 shell completions in `completions/`.
 
 ```sh
 v=1.1.0 t=x86_64-unknown-linux-musl
-curl -LO https://github.com/smolkov/codeagent/releases/download/v$v/codeagent-$v-$t.tar.gz
-curl -LO https://github.com/smolkov/codeagent/releases/download/v$v/SHA256SUMS
+curl -LO https://github.com/smolkov/sprcode/releases/download/v$v/sprcode-$v-$t.tar.gz
+curl -LO https://github.com/smolkov/sprcode/releases/download/v$v/SHA256SUMS
 sha256sum -c --ignore-missing SHA256SUMS
-tar xf codeagent-$v-$t.tar.gz
-install codeagent-$v-$t/codeagent ~/.local/bin/
+tar xf sprcode-$v-$t.tar.gz
+install sprcode-$v-$t/sprcode ~/.local/bin/
 ```
 
 The build provenance of each file can be checked with
-`gh attestation verify FILE --repo smolkov/codeagent`.
+`gh attestation verify FILE --repo smolkov/sprcode`.
 
 On Debian and Ubuntu (the package needs no other package and installs the
 shell completions):
 
 ```sh
-sudo apt install ./codeagent_1.1.0-1_amd64.deb
+sudo apt install ./sprcode_1.1.0-1_amd64.deb
 ```
 
 From crates.io, built from source (needs Rust 1.88 or newer and a C
 compiler, for the crypto library):
 
 ```sh
-cargo install codeagent --locked
+cargo install sprcode --locked
 ```
+
+### Upgrading from codeagent
+
+`sprcode` was called `codeagent` up to 1.1 (the crate `codeagent` on
+crates.io gets no new versions). To upgrade:
+
+1. Stop the old server: `codeagent server stop`. Its sessions stay saved.
+2. Install `sprcode` as above. The Debian package removes the `codeagent`
+   package; after `cargo install sprcode`, remove the old binary with
+   `cargo uninstall codeagent`.
+3. Start `sprcode`. On its first start it moves `~/.config/codeagent` and
+   `~/.local/state/codeagent` (configuration, themes, skills, saved
+   sessions, log) to `~/.config/sprcode` and `~/.local/state/sprcode`, and
+   says so.
+4. Rename what is yours by hand: `.codeagent/` in your projects to
+   `.sprcode/`, the variables `CODEAGENT_MODEL`, `CODEAGENT_THEME` and
+   `CODEAGENT_LOG` to `SPRCODE_…`, and the key `codeagent:` in agent files
+   to `sprcode:`. Until then `sprcode` reads the old names with a warning;
+   the release after 1.2 no longer does.
 
 ## Build
 
@@ -52,7 +71,7 @@ the first build.
 
 ```sh
 cargo build --release
-./target/release/codeagent --help
+./target/release/sprcode --help
 ```
 
 `ci/` holds the scripts the GitHub and GitLab pipelines run; they run
@@ -67,44 +86,44 @@ locally too:
 | `ci/test.sh` | `cargo test`, and the tests of the scripts. |
 | `ci/crate.sh [--allow-dirty]` | Packs the crate as crates.io gets it; builds and tests it. |
 | `ci/build.sh TARGET` | Release build; Linux targets are musl and checked static. Needs `musl-tools`, or `cargo-zigbuild` for another architecture. |
-| `ci/package.sh TARGET` | `dist/codeagent-VERSION-TARGET.tar.gz`. |
-| `ci/deb.sh TARGET` | `dist/codeagent_VERSION-1_ARCH.deb` with `cargo-deb`; `lintian` if installed. |
+| `ci/package.sh TARGET` | `dist/sprcode-VERSION-TARGET.tar.gz`. |
+| `ci/deb.sh TARGET` | `dist/sprcode_VERSION-1_ARCH.deb` with `cargo-deb`; `lintian` if installed. |
 | `ci/deb-test.sh DEB` | Installs, checks and removes the package; only in a throw-away container. |
 
 ## Shell completion
 
 ```sh
-echo 'source <(codeagent completion bash)' >> ~/.bashrc   # bash
-echo 'source <(codeagent completion zsh)'  >> ~/.zshrc    # zsh
-echo 'codeagent completion fish | source'  >> ~/.config/fish/config.fish
+echo 'source <(sprcode completion bash)' >> ~/.bashrc   # bash
+echo 'source <(sprcode completion zsh)'  >> ~/.zshrc    # zsh
+echo 'sprcode completion fish | source'  >> ~/.config/fish/config.fish
 ```
 
 Tab then completes commands, options, and the configured models for
 `--model`. `elvish` and `powershell` work too; see
-[`spec/command.md`](spec/command.md), "codeagent completion".
+[`spec/command.md`](spec/command.md), "sprcode completion".
 
 ## Commands
 
 | Command | Purpose |
 |---------|---------|
-| `codeagent` | New session in the current directory, with the TUI; `codeagent -c` continues the last one there. |
-| `codeagent TASK...`, `codeagent run TASK...` | Run one task without the TUI and exit. |
-| `codeagent new`, `codeagent attach`, `codeagent ls`, `codeagent kill`, `codeagent send` | Manage sessions in the background server. |
-| `codeagent chat` | Chat with a session in the terminal, or answer its questions. |
-| `codeagent models` | List configured providers and models. |
-| `codeagent skills` | List the skills found for the current directory. |
-| `codeagent agents` | List the agents found for the current directory (`-C DIR` for another). |
-| `codeagent commit` | Print a commit message for the staged changes (`-a`: all changes of tracked files): `codeagent commit -a \| git commit -a -F -`. |
-| `codeagent export`, `codeagent import` | Write a session to a file, add one from a file. |
-| `codeagent server` | Run, stop or check the background server. |
-| `codeagent completion [SHELL]` | Print the shell code for Tab completion. |
+| `sprcode` | New session in the current directory, with the TUI; `sprcode -c` continues the last one there. |
+| `sprcode TASK...`, `sprcode run TASK...` | Run one task without the TUI and exit. |
+| `sprcode new`, `sprcode attach`, `sprcode ls`, `sprcode kill`, `sprcode send` | Manage sessions in the background server. |
+| `sprcode chat` | Chat with a session in the terminal, or answer its questions. |
+| `sprcode models` | List configured providers and models. |
+| `sprcode skills` | List the skills found for the current directory. |
+| `sprcode agents` | List the agents found for the current directory (`-C DIR` for another). |
+| `sprcode commit` | Print a commit message for the staged changes (`-a`: all changes of tracked files): `sprcode commit -a \| git commit -a -F -`. |
+| `sprcode export`, `sprcode import` | Write a session to a file, add one from a file. |
+| `sprcode server` | Run, stop or check the background server. |
+| `sprcode completion [SHELL]` | Print the shell code for Tab completion. |
 
-All options and exit codes: [`spec/command.md`](spec/command.md), and for `codeagent chat` [`spec/command-chat.md`](spec/command-chat.md).
+All options and exit codes: [`spec/command.md`](spec/command.md), and for `sprcode chat` [`spec/command-chat.md`](spec/command-chat.md).
 
 ## The TUI
 
-`codeagent` creates a session in the current directory and opens the full-screen
-interface; `codeagent new [DIR]` does the same for `DIR`, and `codeagent attach NAME`
+`sprcode` creates a session in the current directory and opens the full-screen
+interface; `sprcode new [DIR]` does the same for `DIR`, and `sprcode attach NAME`
 returns to a session (without a name and with several sessions, it opens the
 session list). Leaving only detaches: the session keeps running.
 
@@ -162,11 +181,11 @@ with its share of the tokens, and a chart of tokens per day. `R` counts again.
 `Right` and see it at once, `d` sets the default, `s` saves into the config file
 (comments and order stay), `Esc` closes. `/theme` lists the themes and previews
 the selected one; `Enter` takes it and saves it as the default, `/theme NAME`
-does so directly. Besides `terminal`, `dark` and `light`, `codeagent` brings
+does so directly. Besides `terminal`, `dark` and `light`, `sprcode` brings
 `atom-one-dark`, `nord`, `gruvbox-dark`, `solarized-light`, `emacs`,
 `flexoki-dark`, `flexoki-light`, `material-oceanic`, `monokai`, `nightfox`,
 `one-light`, `solarized-dark`, `textual-dark` and `tokyo-night`. Your own themes go
-in the config file as `[themes.NAME]` or as files in `~/.config/codeagent/themes/`,
+in the config file as `[themes.NAME]` or as files in `~/.config/sprcode/themes/`,
 e.g. `themes/mine.toml`:
 
 ```toml
@@ -182,13 +201,13 @@ or rebase in progress (`main ↑2 ↓1`, `main (rebase)`, `@a1b2c3d` on a
 detached head). The server reads it with a few `git` calls that do not
 scan the work tree and run nothing from the repository's configuration;
 `[tui] git = false` turns it off, also in a project file. `/status` has a
-Git section, and `codeagent ls` a git column (`git` in `--json`).
+Git section, and `sprcode ls` a git column (`git` in `--json`).
 The row names the session's agent before the model, and ends with
 the tokens the session has used, `in 45.1k out 3.2k`.
 Input counts the history again with each request, so this is neither the context
 size nor a bill.
 
-Without a terminal the TUI exits with `2`; use `codeagent run` or `codeagent chat`.
+Without a terminal the TUI exits with `2`; use `sprcode run` or `sprcode chat`.
 `[tui]` in the configuration has `symbols`, `mouse` (off: the terminal's own
 text selection works), `tool_output_lines`, `tool_preview` (`changes`: diffs and
 the end of command output under finished calls; `all`; `none`), `group_tools`
@@ -213,14 +232,14 @@ hides the line.
 ## Running a task
 
 ```sh
-codeagent fix the failing test in tests/parse.rs
-codeagent run --model local/qwen "explain src/main.rs"
-codeagent - < task.txt                               # task from standard input
-codeagent --yes -C ~/ws/app "run the tests and fix what fails"
+sprcode fix the failing test in tests/parse.rs
+sprcode run --model local/qwen "explain src/main.rs"
+sprcode - < task.txt                               # task from standard input
+sprcode --yes -C ~/ws/app "run the tests and fix what fails"
 ```
 
 The final answer goes to standard output, one line per tool call to
-standard error. When `codeagent` runs in a terminal it asks before writing files
+standard error. When `sprcode` runs in a terminal it asks before writing files
 or running commands that the rules do not allow; in scripts such calls are
 denied unless `--yes` is given. `deny` rules always apply. Exit codes: `0`
 done, `1` failed or stopped, `2` usage or configuration error, `130`
@@ -232,8 +251,8 @@ tool call. `--report=json` prints it as JSON for scripts. Without words
 the task comes from a pipe:
 
 ```sh
-codeagent run --report "analyse this repository for security problems"
-cat issue.md | codeagent run --report=json > report.json
+sprcode run --report "analyse this repository for security problems"
+cat issue.md | sprcode run --report=json > report.json
 ```
 
 ## Sessions in the background
@@ -245,7 +264,7 @@ a decision: a permission or limit question, or a question from the model.
 
 When a choice is yours (which design, which database), the model can ask
 with the `ask_user` tool: one to four questions with options, answered in
-the TUI in the place of the input (what you typed is kept) or as numbered lines in `codeagent chat` and `codeagent run`; you
+the TUI in the place of the input (what you typed is kept) or as numbered lines in `sprcode chat` and `sprcode run`; you
 can always type your own answer instead. The turn goes on with the answer.
 `ask_user = "deny"` in `[permissions]` turns it off.
 
@@ -257,31 +276,31 @@ a digit stops one.
 
 On work with several steps the model keeps a task list with the `todo`
 tool. The TUI shows it above the activity line while the turn runs and as
-`Tasks 3/5 done` after it, `codeagent chat` shows a line for each change,
-and `codeagent run --report` includes the last list. `todo = "deny"` in
+`Tasks 3/5 done` after it, `sprcode chat` shows a line for each change,
+and `sprcode run --report` includes the last list. `todo = "deny"` in
 `[permissions]` turns it off.
 
 ```sh
-codeagent new -d --name api ~/ws/api       # start a session, print its name
-codeagent attach api                       # open it in the TUI
-codeagent -c                               # go on with this directory's last session
-codeagent send -c "and the docs too"       # send to it without attaching
-codeagent send api "run the tests and fix what fails"
-codeagent new -d --agent plan              # a session with an agent
-codeagent ls                               # name, workspace, model, agent, state, age
-codeagent chat                             # new session here, chat in the terminal
-codeagent chat api                         # chat with a running session
-codeagent chat --questions                 # only answer questions, of all sessions
-codeagent chat --list                      # open questions, one per line
-codeagent chat api allow --id q3           # answer from a script
-codeagent kill api                         # end it and delete its saved files
-codeagent server status                    # running, pid, sessions
-codeagent server stop                      # stop the server; sessions stay saved
-codeagent export api api.json              # write a session to one file
-codeagent import api.json                  # add it again (e.g. on another machine)
+sprcode new -d --name api ~/ws/api       # start a session, print its name
+sprcode attach api                       # open it in the TUI
+sprcode -c                               # go on with this directory's last session
+sprcode send -c "and the docs too"       # send to it without attaching
+sprcode send api "run the tests and fix what fails"
+sprcode new -d --agent plan              # a session with an agent
+sprcode ls                               # name, workspace, model, agent, state, age
+sprcode chat                             # new session here, chat in the terminal
+sprcode chat api                         # chat with a running session
+sprcode chat --questions                 # only answer questions, of all sessions
+sprcode chat --list                      # open questions, one per line
+sprcode chat api allow --id q3           # answer from a script
+sprcode kill api                         # end it and delete its saved files
+sprcode server status                    # running, pid, sessions
+sprcode server stop                      # stop the server; sessions stay saved
+sprcode export api api.json              # write a session to one file
+sprcode import api.json                  # add it again (e.g. on another machine)
 ```
 
-`codeagent chat` is a plain-text chat: lines you type go to the model, its text
+`sprcode chat` is a plain-text chat: lines you type go to the model, its text
 streams back with one line per tool call. `Ctrl-C` cancels the running
 turn, `Ctrl-D` detaches (the session keeps working), `/help` lists the
 commands (`/cancel`, `/model`, `/usage`, `/status [NAME]`, `/stats [RANGE]`, `/sessions`, `/attach NAME`,
@@ -292,25 +311,25 @@ with a message, `c` cancel the turn; for a limit question `y` continue,
 `n` stop; for a question from the model an option's number (`1,3: text`
 for several, with a text), your own text, `s` skip or `c` cancel.
 
-Sessions are saved as they go, in `~/.local/state/codeagent/sessions/`
+Sessions are saved as they go, in `~/.local/state/sprcode/sessions/`
 (`$XDG_STATE_HOME`), so they survive a server stop, a crash or a reboot.
-`codeagent ls` shows them as `saved`, and `codeagent chat NAME` (or `send`) resumes
+`sprcode ls` shows them as `saved`, and `sprcode chat NAME` (or `send`) resumes
 one with its whole conversation and the rules you allowed. A turn that was
 running is interrupted, not continued. If its model is gone from the
-configuration, resume with `codeagent chat NAME --model PROVIDER/MODEL`. The
+configuration, resume with `sprcode chat NAME --model PROVIDER/MODEL`. The
 files hold the conversation, including file contents and command output,
 so they are readable only by you; API keys are never saved. The
 server reloads `config.toml` when it changes; new sessions use the new
 file. Tab completion knows session names.
 
-The socket is `$XDG_RUNTIME_DIR/codeagent/server.sock` (or
-`/tmp/codeagent-$UID/server.sock`), in a directory only you can read. Details:
+The socket is `$XDG_RUNTIME_DIR/sprcode/server.sock` (or
+`/tmp/sprcode-$UID/server.sock`), in a directory only you can read. Details:
 [`spec/sessions.md`](spec/sessions.md).
 
 ## Configuration
 
-Providers and models are defined in `~/.config/codeagent/config.toml`
-(`$XDG_CONFIG_HOME/codeagent/config.toml`); `codeagent` has no built-in list. A
+Providers and models are defined in `~/.config/sprcode/config.toml`
+(`$XDG_CONFIG_HOME/sprcode/config.toml`); `sprcode` has no built-in list. A
 minimal file:
 
 ```toml
@@ -340,18 +359,18 @@ context_window = 1048576
 Other providers with a Chat Completions API (OpenAI, Ollama, vLLM, …) use
 `api = "openai-compatible"` and a `base_url`.
 
-Check it with `codeagent models`, which lists every configured model and marks
+Check it with `sprcode models`, which lists every configured model and marks
 the default and providers whose key variable is not set.
 
 To change the default model of new sessions, tick `Space` "Also make it the
 default" in the model picker (`Ctrl-O`) before `Enter`, use
-`/model NAME --default`, or run `codeagent models --set-default NAME`. All three
-write `default_model` into the user file, comments kept; the next `codeagent` start
+`/model NAME --default`, or run `sprcode models --set-default NAME`. All three
+write `default_model` into the user file, comments kept; the next `sprcode` start
 uses it.
 
-A project can add `.codeagent/config.toml` to set `default_model`, `[commit]`, lower `[limits]` and
-stricter `[permissions]`. `CODEAGENT_MODEL` overrides `default_model` and
-`CODEAGENT_THEME` overrides the theme. All keys: [`spec/config.md`](spec/config.md). Sample files to start from
+A project can add `.sprcode/config.toml` to set `default_model`, `[commit]`, lower `[limits]` and
+stricter `[permissions]`. `SPRCODE_MODEL` overrides `default_model` and
+`SPRCODE_THEME` overrides the theme. All keys: [`spec/config.md`](spec/config.md). Sample files to start from
 (minimal, Ollama, every key, read-only, for scripts) are in
 [`tests/configs/`](tests/configs/readme.md).
 
@@ -388,7 +407,7 @@ as writes. Nothing outside the workspace (and `extra_dirs`) is ever read or
 written. Details, exceptions (`except`) and messages for the model:
 [`spec/config.md`](spec/config.md), "Permissions".
 
-Out of the box, `codeagent` keeps well-known secret files from the model:
+Out of the box, `sprcode` keeps well-known secret files from the model:
 `.env` and `.env.*` (not `.env.example` and the like), key files (`*.pem`,
 `*.key`, `*.p12`, `*.pfx`, `id_rsa`, …), `.netrc` and `.pgpass`. They are
 not read, listed or searched, and an allowed command that names one, such
@@ -439,17 +458,17 @@ hide = ["~/.kube"]       # more places that are empty inside
 
 Then a command can write only in the workspace, the scratch directory and
 `extra_dirs` with write access; `~/.ssh`, `~/.aws`, `~/.gnupg`,
-`~/.netrc` and `codeagent`'s own files are empty inside. Questions say
+`~/.netrc` and `sprcode`'s own files are empty inside. Questions say
 `in sandbox`. Without `bwrap` the command fails rather than run
 unprotected. The threat model, what is guarded and what is not:
 [`spec/security.md`](spec/security.md).
 
 Release binaries carry the list of their dependencies, so you can check
-your installed `codeagent` against advisories published since its release:
+your installed `sprcode` against advisories published since its release:
 
 ```sh
 cargo install cargo-audit
-cargo audit bin "$(command -v codeagent)"
+cargo audit bin "$(command -v sprcode)"
 ```
 
 The dependencies are checked against the RustSec database on every push,
@@ -459,10 +478,10 @@ check locally.
 
 ## Secrets
 
-Before anything goes to the model, `codeagent` replaces API keys, tokens,
+Before anything goes to the model, `sprcode` replaces API keys, tokens,
 passwords and private keys with placeholders like `[secret: github token
 #81c0]`: in your messages, in file contents and command output, in the
-prompt and in the diff for `codeagent commit`. It knows your providers'
+prompt and in the diff for `sprcode commit`. It knows your providers'
 keys and secret-looking environment variables (`*_TOKEN`, `*_KEY`, …),
 the formats of common keys, and random values after names like
 `password =`. The model, the saved session and the log never get the
@@ -484,13 +503,13 @@ allow = ["sk-test-not-a-real-key-000000000"]
 ## Scratch directory
 
 Each session gets a private directory for temporary files, outside the
-workspace: `$XDG_RUNTIME_DIR/codeagent/sessions/<session>/tmp` (else
-`/tmp/codeagent-$UID/…`), mode `0700`. The model may read and write there
+workspace: `$XDG_RUNTIME_DIR/sprcode/sessions/<session>/tmp` (else
+`/tmp/sprcode-$UID/…`), mode `0700`. The model may read and write there
 without asking, so notes, test inputs and scripts to try something stay
-out of your repository. Commands get it as `TMPDIR` and `CODEAGENT_TMP`,
+out of your repository. Commands get it as `TMPDIR` and `SPRCODE_TMP`,
 and `> $TMPDIR/out.txt` does not ask. Secret files stay denied there too.
-It is made at the first turn and deleted with the session (`codeagent
-kill`); `codeagent run` deletes it at the end unless `--keep-tmp` is
+It is made at the first turn and deleted with the session (`sprcode
+kill`); `sprcode run` deletes it at the end unless `--keep-tmp` is
 given. The status view shows it as `scratch`. To turn it off:
 
 ```toml
@@ -511,7 +530,7 @@ result.
 
 These servers are used when their program is on `PATH`: rust-analyzer
 (`.rs`), gopls (`.go`), clangd (C and C++), pyright (`.py`) and
-typescript-language-server (`.ts`, `.js`). `codeagent` installs none; with
+typescript-language-server (`.ts`, `.js`). `sprcode` installs none; with
 rustup, `rustup component add rust-analyzer`. Add or change servers in the
 user file:
 
@@ -533,14 +552,14 @@ roots      = ["pyproject.toml"]
 does, so the first `lsp` call of a session for a server asks:
 
 ```
-Start language server rust-analyzer in ~/ws/codeagent?
+Start language server rust-analyzer in ~/ws/sprcode?
 command: rust-analyzer  It may run build scripts and macros of the project.
 [y] yes  [n] no  [e] explain  [Esc] cancel
 ```
 
 `y` lasts for the session; `n` for the turn. `start = "allow"` (or
-`codeagent run --yes`) skips the question, `start = "deny"` or `enabled = false`
-turns the tool off. A project's `.codeagent/config.toml` can only turn it off.
+`sprcode run --yes`) skips the question, `start = "deny"` or `enabled = false`
+turns the tool off. A project's `.sprcode/config.toml` can only turn it off.
 Sessions on the same project share one server; it stops after 10 minutes
 without use. `/lsp` shows the servers, their state and last error lines,
 and restarts or stops one. Details: [`spec/tools-lsp.md`](spec/tools-lsp.md),
@@ -563,13 +582,13 @@ description: Steps before tagging a release of a Rust crate.
 1. Run `cargo test` and `cargo clippy` …
 ```
 
-`codeagent` finds skills in the directories of your user file's `[skills] dirs`,
-then in `~/.config/codeagent/skills`, `~/.config/opencode/skills`,
-`~/.claude/skills` and `~/.agents/skills`, then in `.codeagent/skills`,
+`sprcode` finds skills in the directories of your user file's `[skills] dirs`,
+then in `~/.config/sprcode/skills`, `~/.config/opencode/skills`,
+`~/.claude/skills` and `~/.agents/skills`, then in `.sprcode/skills`,
 `.opencode/skills`, `.claude/skills` and `.agents/skills` of the workspace,
 also in subdirectories (`synced/<id>/<skill>/`). When
 two skills have the same name, the earlier
-directory wins, so a repository cannot replace one of your skills. `codeagent skills` lists what it finds, and why a file is
+directory wins, so a repository cannot replace one of your skills. `sprcode skills` lists what it finds, and why a file is
 skipped.
 
 ```toml
@@ -580,19 +599,19 @@ default_dirs = true           # false: only dirs
 
 Nothing is used until you turn it on for a session: `/skills` opens a box
 (`Space` ticks, `Enter` applies), `/skills NAME` turns one on or off, and
-`codeagent run --skill NAME` or `codeagent new --skill NAME` start with it. An active
+`sprcode run --skill NAME` or `sprcode new --skill NAME` start with it. An active
 skill's instructions go into the system prompt, and its directory is
 readable (not writable) for the model; its scripts run only as your
 command rules allow. The session keeps the text it read, also after a
 restart; `/skills` marks a skill whose file changed since. A project's
-`.codeagent/config.toml` cannot set `[skills]`. Details:
+`.sprcode/config.toml` cannot set `[skills]`. Details:
 [`spec/skills.md`](spec/skills.md).
 
 ## Agents
 
 An agent is a role for a session: instructions for the model, and maybe a
 model, a temperature, a step limit and permission rules of its own.
-`codeagent` reads OpenCode's agent files, so agents you have for OpenCode
+`sprcode` reads OpenCode's agent files, so agents you have for OpenCode
 work here too. Two are built in: `build`, the default, which changes
 nothing, and `plan`, which reads and plans: it has no tools that write
 files, denies redirections into files, and asks before every command.
@@ -613,12 +632,12 @@ permission:
 Act as a forensic code analyst. Do not modify code.
 ```
 
-`codeagent` finds agents in your user file's `[agents] dirs`, then in
+`sprcode` finds agents in your user file's `[agents] dirs`, then in
 `~/.config/opencode/agents` (and `agent`), then the built-in ones, then
 `.opencode/agents` (and `agent`) of the workspace. The name is the path
 without `.md`: `team/reviewer`. When two agents have the same name, the
 earlier one wins, so a repository cannot replace `build` or one of yours.
-`codeagent agents` lists what it finds, and why a file or key is left out.
+`sprcode agents` lists what it finds, and why a file or key is left out.
 
 ```toml
 [agents]
@@ -629,8 +648,8 @@ default = "plan"              # the agent of new sessions; default "build"
 
 Choose one with `/agent` (a box with the agents, `Enter` sets one),
 `/agent NAME`, or `Shift-Tab` in the input, which goes round them;
-`codeagent new`, `run` and `chat` take `--agent NAME`, and `/agent` works in
-`codeagent chat` too. A change applies from the next turn; the conversation
+`sprcode new`, `run` and `chat` take `--agent NAME`, and `/agent` works in
+`sprcode chat` too. A change applies from the next turn; the conversation
 stays. The agent's model replaces the session's, unless you give one with
 `--model`.
 
@@ -638,12 +657,12 @@ Rules: an agent's `deny` and `ask` always win, as in the config file. Only
 agents from your own directories may also allow more (`allow` rules, a
 looser tool default); lists mark them `widens permissions`, and a notice
 says so when one is set. An agent of the workspace can only make things
-stricter, and so can the agent of an imported session. `codeagent` keys
-OpenCode ignores go under `codeagent.permissions`, with the syntax of
+stricter, and so can the agent of an imported session. `sprcode` keys
+OpenCode ignores go under `sprcode.permissions`, with the syntax of
 `[permissions]`:
 
 ```markdown
-codeagent:
+sprcode:
   permissions:
     allow:
       run_command: ["cargo test", "git diff"]
@@ -703,7 +722,7 @@ A project file may only lower these values. Details:
 
 ## Tokens
 
-Each request sends the whole conversation again, so `codeagent` keeps what
+Each request sends the whole conversation again, so `sprcode` keeps what
 it sends small and cacheable without hiding anything the model needs:
 
 - **Prompt cache.** Requests of a turn start the same, and for
@@ -735,8 +754,8 @@ tasks.
 
 ## Logging
 
-`codeagent` logs to `~/.local/state/codeagent/codeagent.log` (or `$XDG_STATE_HOME/codeagent/codeagent.log`).
-Set `CODEAGENT_LOG=debug` for more detail.
+`sprcode` logs to `~/.local/state/sprcode/sprcode.log` (or `$XDG_STATE_HOME/sprcode/sprcode.log`).
+Set `SPRCODE_LOG=debug` for more detail.
 
 ## Release
 
@@ -766,7 +785,7 @@ crates.io, once:
   `cargo publish --locked` with your crates.io token. Publishing cannot be
   undone; a version can only be yanked.
 - Then, in the crate's settings on crates.io, add a trusted publisher:
-  repository `smolkov/codeagent`, workflow `release.yml`, environment
+  repository `smolkov/sprcode`, workflow `release.yml`, environment
   `crates-io`. Create the `crates-io` environment in the GitHub repository
   (with yourself as required reviewer, if each publish should wait for
   you). Then set the repository variable `CRATES_IO` to `true`

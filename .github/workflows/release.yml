@@ -105,12 +105,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends musl-tools lintian
       - run: cargo install --locked cargo-auditable@0.7.7
-      - run: CODEAGENT_REQUIRE_AUDITABLE=1 sh ci/build.sh "${{ matrix.target }}"
+      - run: SPRCODE_REQUIRE_AUDITABLE=1 sh ci/build.sh "${{ matrix.target }}"
       - run: sh ci/package.sh "${{ matrix.target }}" "$VERSION"
       - if: matrix.deb
         run: |
           cargo install --locked cargo-deb@3.8.0
-          CODEAGENT_REQUIRE_LINTIAN=1 sh ci/deb.sh "${{ matrix.target }}" "$VERSION"
+          SPRCODE_REQUIRE_LINTIAN=1 sh ci/deb.sh "${{ matrix.target }}" "$VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-${{ matrix.target }}
@@ -173,7 +173,7 @@ jobs:
           pre=""
           if [ "$PRERELEASE" = true ]; then pre="--prerelease"; fi
           gh release create "$GITHUB_REF_NAME" $pre --verify-tag \
-            --title "codeagent $VERSION" --notes-file notes.md \
+            --title "sprcode $VERSION" --notes-file notes.md \
             dist/*.tar.gz dist/*.deb dist/SHA256SUMS
 
   # The first version is published by hand (see readme.md, "Release"); then

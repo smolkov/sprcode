@@ -1,4 +1,4 @@
-//! `codeagent chat`: a conversation with a session in the terminal, and
+//! `sprcode chat`: a conversation with a session in the terminal, and
 //! answering questions without the TUI (see `spec/command-chat.md`).
 
 mod questions;
@@ -25,7 +25,7 @@ use crate::protocol::{Request, SessionInfo};
 use crate::runtime::current_thread;
 use crate::text::sessions::age;
 
-/// Words that make `codeagent chat NAME CHOICE` the script form.
+/// Words that make `sprcode chat NAME CHOICE` the script form.
 const CHOICES: [&str; 7] = [
     "allow", "always", "deny", "cancel", "continue", "stop", "decline",
 ];
@@ -57,7 +57,7 @@ pub struct Chat {
     )]
     pub model: Option<String>,
     /// The agent: of a new session (default: `agents.default`), or the
-    /// agent to switch an existing one to. `codeagent agents` lists them.
+    /// agent to switch an existing one to. `sprcode agents` lists them.
     #[arg(
         long,
         value_name = "NAME",
@@ -90,7 +90,7 @@ pub struct Chat {
     pub words: Vec<String>,
 }
 
-/// What `codeagent chat` was asked to do.
+/// What `sprcode chat` was asked to do.
 #[derive(Debug, PartialEq)]
 enum Mode<'a> {
     /// A conversation with an existing session.
@@ -180,16 +180,16 @@ impl Chat {
                 })
             }
             _ if self.id.is_some() => Err(Error::Usage(
-                "--id needs a session and a choice: codeagent chat NAME CHOICE --id ID".to_owned(),
+                "--id needs a session and a choice: sprcode chat NAME CHOICE --id ID".to_owned(),
             )),
             [] => Ok(Mode::New(None)),
             [dir] if self.new => Ok(Mode::New(Some(PathBuf::from(dir)))),
             [name] => Ok(Mode::Attach(name)),
             _ if self.new => Err(Error::Usage(
-                "codeagent chat --new takes at most one DIR".to_owned(),
+                "sprcode chat --new takes at most one DIR".to_owned(),
             )),
             _ => Err(Error::Usage(
-                "codeagent chat talks to one session; use --questions to answer several".to_owned(),
+                "sprcode chat talks to one session; use --questions to answer several".to_owned(),
             )),
         }
     }
@@ -228,7 +228,7 @@ impl Chat {
     }
 }
 
-/// `codeagent chat NAME CHOICE ...` as an answer.
+/// `sprcode chat NAME CHOICE ...` as an answer.
 fn parse_choice(choice: &str, rest: &[String]) -> Result<Answer> {
     let text = rest.join(" ");
     let text = text.trim();
@@ -250,7 +250,7 @@ fn parse_choice(choice: &str, rest: &[String]) -> Result<Answer> {
             text: text.to_owned(),
         }),
         "always" if text.is_empty() => Err(Error::Usage(
-            "`always` needs a rule, e.g. codeagent chat NAME always 'run_command(cargo test)'"
+            "`always` needs a rule, e.g. sprcode chat NAME always 'run_command(cargo test)'"
                 .to_owned(),
         )),
         "always" => Ok(Answer::AllowAlways {
@@ -319,7 +319,7 @@ fn script(ctx: &Context, name: &str, answer: Answer, id: Option<&str>) -> Result
 
 /// Reads lines from standard input on a thread, one per request, so that
 /// nothing reads the terminal while the pager runs. A line is always asked
-/// for otherwise, so that the end of input ends `codeagent chat` at any time.
+/// for otherwise, so that the end of input ends `sprcode chat` at any time.
 pub(crate) struct Lines {
     want: std::sync::mpsc::Sender<()>,
     lines: mpsc::UnboundedReceiver<Option<String>>,

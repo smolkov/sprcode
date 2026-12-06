@@ -15,7 +15,7 @@ pub struct UserInput {
 }
 
 /// A queued message as `session.json` holds it: text alone from an older
-/// `codeagent`, or text and images.
+/// `sprcode`, or text and images.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Saved {
@@ -148,7 +148,7 @@ mod tests {
     }
 
     #[test]
-    fn queued_text_of_an_older_codeagent_reads() {
+    fn queued_text_of_an_older_sprcode_reads() {
         let old: UserInput = serde_json::from_str("\"hi\"").unwrap();
         assert_eq!(old, UserInput::from("hi"));
         let input = UserInput {

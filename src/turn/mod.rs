@@ -56,7 +56,7 @@ pub struct Setup {
     /// The system prompt; see [`system_prompt`].
     pub system: String,
     /// Someone can answer questions from the model (`ask_user`): a session
-    /// on the server, `codeagent run` on a terminal.
+    /// on the server, `sprcode run` on a terminal.
     pub can_ask: bool,
     /// Hides secrets from the model (RFC 0030); `None` with `[secrets]
     /// redact = false`.
@@ -90,7 +90,7 @@ pub struct Runner {
     /// The last question number; shared by all sessions of a server.
     questions: Arc<AtomicU64>,
     journal: Option<Journal>,
-    /// The model gets the `report` tool (`codeagent run --report`).
+    /// The model gets the `report` tool (`sprcode run --report`).
     offers_report: bool,
     /// The last valid `report` call.
     report: Option<Reported>,

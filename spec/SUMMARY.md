@@ -8,7 +8,7 @@
 # User interface
 
 - [Commands](command.md)
-  - [codeagent chat](command-chat.md)
+  - [sprcode chat](command-chat.md)
 - [TUI](tui.md)
   - [Sessions](tui-sessions.md)
   - [Conversation](tui-conversation.md)

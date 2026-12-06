@@ -1,4 +1,4 @@
-//! `codeagent import` (see `spec/command.md`).
+//! `sprcode import` (see `spec/command.md`).
 
 use std::path::PathBuf;
 
@@ -12,7 +12,7 @@ use crate::protocol::{Payload, Request};
 
 #[derive(Debug, Args)]
 pub struct Import {
-    /// File written by `codeagent export`.
+    /// File written by `sprcode export`.
     #[arg(value_hint = ValueHint::FilePath)]
     pub file: PathBuf,
     /// Session name. Default: the name in the file, made unique.

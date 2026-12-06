@@ -1,4 +1,4 @@
-# Solarized (dark), bundled with codeagent. Copy it to ~/.config/codeagent/themes/solarized-dark.toml
+# Solarized (dark), bundled with sprcode. Copy it to ~/.config/sprcode/themes/solarized-dark.toml
 # to change it there; that file then replaces this one.
 # Colours: Solarized by Ethan Schoonover (MIT).
 base        = "dark"

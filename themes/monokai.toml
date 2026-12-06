@@ -1,4 +1,4 @@
-# Monokai, bundled with codeagent. Copy it to ~/.config/codeagent/themes/monokai.toml
+# Monokai, bundled with sprcode. Copy it to ~/.config/sprcode/themes/monokai.toml
 # to change it there; that file then replaces this one.
 # Colours: Monokai by Wimer Hazenberg, the classic Sublime Text palette.
 base        = "dark"

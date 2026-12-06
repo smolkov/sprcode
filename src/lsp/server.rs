@@ -139,7 +139,7 @@ impl Drop for Server {
 
 impl Server {
     /// Starts the process of `setup` and initializes it. The process gets
-    /// its own process group and the environment of `codeagent` plus
+    /// its own process group and the environment of `sprcode` plus
     /// `setup.env`, less `setup.remove_env`.
     pub async fn start(setup: &Setup) -> Result<Server> {
         let Some((program, args)) = setup.command.split_first() else {
@@ -467,7 +467,7 @@ fn initialize_params(setup: &Setup) -> Value {
         .unwrap_or_else(|| "root".into());
     let mut params = json!({
         "processId": std::process::id(),
-        "clientInfo": {"name": "codeagent", "version": env!("CARGO_PKG_VERSION")},
+        "clientInfo": {"name": "sprcode", "version": env!("CARGO_PKG_VERSION")},
         "rootUri": uri,
         "workspaceFolders": [{"uri": uri, "name": name}],
         "capabilities": client_capabilities(),
@@ -481,7 +481,7 @@ fn initialize_params(setup: &Setup) -> Value {
     params
 }
 
-/// What `codeagent` handles of the protocol.
+/// What `sprcode` handles of the protocol.
 fn client_capabilities() -> Value {
     json!({
         "general": {"positionEncodings": ["utf-8", "utf-16"]},
@@ -625,7 +625,7 @@ fn server_request(
         | "window/showMessageRequest" => Ok(Value::Null),
         "workspace/applyEdit" => Ok(json!({
             "applied": false,
-            "failureReason": "codeagent does not apply edits of a language server",
+            "failureReason": "sprcode does not apply edits of a language server",
         })),
         _ => Err((METHOD_NOT_FOUND, format!("method not found: {method}"))),
     }

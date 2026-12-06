@@ -43,7 +43,7 @@ pub enum Source {
     Config,
     /// OpenCode's directories in the home directory.
     User,
-    /// Shipped with `codeagent`.
+    /// Shipped with `sprcode`.
     BuiltIn,
     /// The workspace's directories, or a file whose real path is in the
     /// workspace.
@@ -391,7 +391,7 @@ pub fn search_dirs(
 }
 
 /// Finds the agents for `workspace` with the configuration and environment
-/// `codeagent` loaded.
+/// `sprcode` loaded.
 pub fn find_for(config: &Config, workspace: &Path, env: &Environment) -> Found {
     let models = models(config);
     find(&Context {

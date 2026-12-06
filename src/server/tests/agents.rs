@@ -257,7 +257,7 @@ async fn a_widening_agent_says_so_and_an_import_drops_its_allow_rules() {
         "agent dev widens permissions: allow run_command(cargo test)"
     );
 
-    let file = fx.tmp.path().join("s.codeagent.json");
+    let file = fx.tmp.path().join("s.sprcode.json");
     c.request(Request::Export {
         session: "s".into(),
         path: file.clone(),
@@ -301,7 +301,7 @@ async fn a_widening_agent_says_so_and_an_import_drops_its_allow_rules() {
     fx.stop().await;
 }
 
-/// `codeagent new --agent analyst --model …`: the model given wins over
+/// `sprcode new --agent analyst --model …`: the model given wins over
 /// the agent's; without one, the agent's is used.
 #[tokio::test]
 async fn a_model_given_wins_over_the_agent_model() {

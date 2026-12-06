@@ -119,7 +119,7 @@ pub fn result_text(tasks: &[Task]) -> String {
 }
 
 /// `tasks 2/5 done · now: Fix the parser`: one line for a change of the
-/// list, in `codeagent chat`.
+/// list, in `sprcode chat`.
 pub fn change_line(tasks: &[Task], separator: &str) -> String {
     match active(tasks) {
         Some(task) => format!("tasks {} {separator} now: {}", summary(tasks), task.text),

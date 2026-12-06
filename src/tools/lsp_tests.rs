@@ -547,14 +547,14 @@ fn details_on_the_wire() {
     let start = Details::LspStart {
         server: "rust-analyzer".into(),
         command: vec!["rust-analyzer".into()],
-        root: "~/ws/codeagent".into(),
+        root: "~/ws/sprcode".into(),
         env: vec![("RA_LOG".into(), "info".into())],
     };
     let wire = serde_json::to_value(&start).unwrap();
     assert_eq!(
         wire,
         json!({"tool": "lsp_start", "server": "rust-analyzer", "command": ["rust-analyzer"],
-               "root": "~/ws/codeagent", "env": [["RA_LOG", "info"]]})
+               "root": "~/ws/sprcode", "env": [["RA_LOG", "info"]]})
     );
     assert_eq!(serde_json::from_value::<Details>(wire).unwrap(), start);
     let ask = Details::Lsp {

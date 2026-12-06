@@ -33,7 +33,7 @@ Each task is a directory:
 | File | Content |
 |------|---------|
 | `repo/` | The workspace. It is copied and committed to a fresh git repository for each run, so `check.sh` can use `git diff`. |
-| `task.md` | The task, given to `codeagent run` on standard input. |
+| `task.md` | The task, given to `sprcode run` on standard input. |
 | `check.sh` | Run with `sh` in the workspace after the run; exit 0 means done. |
 
 | Task | What it needs |
@@ -49,5 +49,5 @@ exercise reading, searching, editing or commands.
 
 ## Results
 
-Write results below with the date, the model, the `codeagent` commit and the
+Write results below with the date, the model, the `sprcode` commit and the
 sums per task, so later changes have a baseline.

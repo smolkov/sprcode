@@ -350,7 +350,7 @@ fn exit_lines_and_codes() {
     };
     assert_eq!(
         exit_line(&detached).unwrap(),
-        "codeagent: detached from docs; \"codeagent attach docs\" to return"
+        "sprcode: detached from docs; \"sprcode attach docs\" to return"
     );
     assert!(exit_result(&detached).is_ok());
     let ended = Exit::Ended {
@@ -359,7 +359,7 @@ fn exit_lines_and_codes() {
     };
     assert_eq!(
         exit_line(&ended).unwrap(),
-        "codeagent: session docs ended: killed"
+        "sprcode: session docs ended: killed"
     );
     assert!(exit_result(&ended).is_ok());
     assert_eq!(exit_line(&Exit::Lost), None);

@@ -2,21 +2,21 @@
 //!
 //! ```sh
 //! ANTHROPIC_API_KEY=... cargo test --test live -- --ignored
-//! CODEAGENT_LIVE_OPENAI_URL=http://localhost:11434/v1 CODEAGENT_LIVE_OPENAI_MODEL=qwen3-coder:30b \
+//! SPRCODE_LIVE_OPENAI_URL=http://localhost:11434/v1 SPRCODE_LIVE_OPENAI_MODEL=qwen3-coder:30b \
 //!     cargo test --test live -- --ignored
 //! GEMINI_API_KEY=... cargo test --test live gemini -- --ignored
 //! ```
 //!
-//! `CODEAGENT_LIVE_ANTHROPIC_MODEL` picks the Anthropic model (default
-//! `claude-haiku-5-5`), `CODEAGENT_LIVE_GEMINI_MODEL` the Gemini model
-//! (default `gemini-3.8-flash`); `CODEAGENT_LIVE_OPENAI_KEY_ENV` names the variable with
+//! `SPRCODE_LIVE_ANTHROPIC_MODEL` picks the Anthropic model (default
+//! `claude-haiku-5-5`), `SPRCODE_LIVE_GEMINI_MODEL` the Gemini model
+//! (default `gemini-3.8-flash`); `SPRCODE_LIVE_OPENAI_KEY_ENV` names the variable with
 //! the key for the openai-compatible server, if it needs one. A test whose
 //! variables are not set prints why and passes.
 //!
-//! `rust_analyzer` runs `codeagent run` with a scripted model against
+//! `rust_analyzer` runs `sprcode run` with a scripted model against
 //! rust-analyzer on a small crate (RFC 0019); it needs `rust-analyzer` on
 //! `PATH` (`rustup component add rust-analyzer`), or its path in
-//! `CODEAGENT_LIVE_RUST_ANALYZER`:
+//! `SPRCODE_LIVE_RUST_ANALYZER`:
 //!
 //! ```sh
 //! cargo test --test live rust_analyzer -- --ignored
@@ -39,8 +39,8 @@ use tokio_util::sync::CancellationToken;
 
 mod support;
 
-use codeagent::config::{self, Api, KeySource};
-use codeagent::provider::{
+use sprcode::config::{self, Api, KeySource};
+use sprcode::provider::{
     Block, Event, Message, Provider, Request, Role, StopReason, ToolSpec, from_config,
 };
 
@@ -56,7 +56,7 @@ fn provider(api: Api, base_url: String, key: KeySource) -> Arc<dyn Provider> {
             cache: true,
             models: IndexMap::new(),
         },
-        &codeagent::startup::Startup::from_process(),
+        &sprcode::startup::Startup::from_process(),
     )
     .unwrap()
 }
@@ -66,8 +66,7 @@ fn anthropic() -> Option<(Arc<dyn Provider>, String)> {
         eprintln!("skipped: ANTHROPIC_API_KEY is not set");
         return None;
     }
-    let model =
-        std::env::var("CODEAGENT_LIVE_ANTHROPIC_MODEL").unwrap_or("claude-haiku-5-5".into());
+    let model = std::env::var("SPRCODE_LIVE_ANTHROPIC_MODEL").unwrap_or("claude-haiku-5-5".into());
     let key = KeySource::Env("ANTHROPIC_API_KEY".into());
     Some((
         provider(Api::Anthropic, "https://api.anthropic.com".into(), key),
@@ -77,14 +76,13 @@ fn anthropic() -> Option<(Arc<dyn Provider>, String)> {
 
 fn openai() -> Option<(Arc<dyn Provider>, String)> {
     let (Ok(url), Ok(model)) = (
-        std::env::var("CODEAGENT_LIVE_OPENAI_URL"),
-        std::env::var("CODEAGENT_LIVE_OPENAI_MODEL"),
+        std::env::var("SPRCODE_LIVE_OPENAI_URL"),
+        std::env::var("SPRCODE_LIVE_OPENAI_MODEL"),
     ) else {
-        eprintln!("skipped: CODEAGENT_LIVE_OPENAI_URL or CODEAGENT_LIVE_OPENAI_MODEL is not set");
+        eprintln!("skipped: SPRCODE_LIVE_OPENAI_URL or SPRCODE_LIVE_OPENAI_MODEL is not set");
         return None;
     };
-    let key =
-        std::env::var("CODEAGENT_LIVE_OPENAI_KEY_ENV").map_or(KeySource::None, KeySource::Env);
+    let key = std::env::var("SPRCODE_LIVE_OPENAI_KEY_ENV").map_or(KeySource::None, KeySource::Env);
     Some((provider(Api::OpenAiCompatible, url, key), model))
 }
 
@@ -93,7 +91,7 @@ fn gemini() -> Option<(Arc<dyn Provider>, String)> {
         eprintln!("skipped: GEMINI_API_KEY is not set");
         return None;
     }
-    let model = std::env::var("CODEAGENT_LIVE_GEMINI_MODEL").unwrap_or("gemini-3.8-flash".into());
+    let model = std::env::var("SPRCODE_LIVE_GEMINI_MODEL").unwrap_or("gemini-3.8-flash".into());
     let key = KeySource::Env("GEMINI_API_KEY".into());
     Some((
         provider(
@@ -235,7 +233,7 @@ async fn anthropic_tools() {
 }
 
 #[tokio::test]
-#[ignore = "needs CODEAGENT_LIVE_OPENAI_URL and CODEAGENT_LIVE_OPENAI_MODEL"]
+#[ignore = "needs SPRCODE_LIVE_OPENAI_URL and SPRCODE_LIVE_OPENAI_MODEL"]
 async fn openai_text() {
     if let Some((p, m)) = openai() {
         text_answer(p, m).await;
@@ -243,7 +241,7 @@ async fn openai_text() {
 }
 
 #[tokio::test]
-#[ignore = "needs CODEAGENT_LIVE_OPENAI_URL and CODEAGENT_LIVE_OPENAI_MODEL"]
+#[ignore = "needs SPRCODE_LIVE_OPENAI_URL and SPRCODE_LIVE_OPENAI_MODEL"]
 async fn openai_tools() {
     if let Some((p, m)) = openai() {
         tool_round_trip(p, m).await;
@@ -284,19 +282,14 @@ async fn tls_reaches_anthropic() {
         .collect()
         .await;
     match events.as_slice() {
-        [Err(e)] => assert_eq!(
-            e.kind,
-            codeagent::provider::ErrorKind::Auth,
-            "{}",
-            e.message
-        ),
+        [Err(e)] => assert_eq!(e.kind, sprcode::provider::ErrorKind::Auth, "{}", e.message),
         other => panic!("{other:?}"),
     }
 }
 
 /// The program that runs rust-analyzer, if it runs.
 fn rust_analyzer() -> Option<String> {
-    let program = std::env::var("CODEAGENT_LIVE_RUST_ANALYZER").unwrap_or("rust-analyzer".into());
+    let program = std::env::var("SPRCODE_LIVE_RUST_ANALYZER").unwrap_or("rust-analyzer".into());
     let works = std::process::Command::new(&program)
         .arg("--version")
         .output()
@@ -322,10 +315,10 @@ fn tool_result(requests: &[serde_json::Value], id: &str) -> String {
 }
 
 /// Definition, references, and the errors after a broken edit, from a real
-/// rust-analyzer, through `codeagent run`.
+/// rust-analyzer, through `sprcode run`.
 #[test]
 #[ignore = "needs rust-analyzer"]
-fn rust_analyzer_through_codeagent_run() {
+fn rust_analyzer_through_sprcode_run() {
     use support::{Server, call, say, stderr};
 
     let Some(program) = rust_analyzer() else {

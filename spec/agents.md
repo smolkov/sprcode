@@ -2,13 +2,13 @@
 
 An agent is a named role for a session: a description, instructions for
 the model, and optionally a model, a temperature, a step limit and
-permissions of its own. `codeagent` reads OpenCode's agent files, so files a
+permissions of its own. `sprcode` reads OpenCode's agent files, so files a
 user already has for OpenCode work unchanged, and ships two agents of its
 own: `build` and `plan`. Decided in RFC 0036.
 
 Each session runs one agent. It is chosen with `--agent NAME` of
-`codeagent new`, `run` and `chat`, and switched with `/agent NAME` in
-`codeagent chat`; `codeagent agents` lists the agents found
+`sprcode new`, `run` and `chat`, and switched with `/agent NAME` in
+`sprcode chat`; `sprcode agents` lists the agents found
 ([`command.md`](command.md)). In the TUI, `/agent` opens the agent box,
 `/agent NAME` sets one and `Shift-Tab` in the input goes round them
 ([`tui-boxes.md`](tui-boxes.md), "Agents"). Clients use the protocol requests `agents` and `set_agent`
@@ -52,7 +52,7 @@ or more `-`.
 | `model` | `provider/model` | A model of the user file: `<provider>/<name>` as in the config file (`anthropic/sonnet`), `<provider>/<id>` as OpenCode writes it (`anthropic/claude-sonnet-5-5`), or a name only one provider has. A `#variant` suffix is ignored. A model that is not in the user file is a warning, and the agent runs on the session's model. |
 | `temperature` | number 0–2 | Replaces the model's `temperature` while the agent runs. |
 | `steps`, `maxSteps` | whole number ≥ 1 | Model requests per turn; `steps` wins when both are set. |
-| `tools`, `permission`, `permissions`, `codeagent` | tables, a list | See [Permissions](#permissions). |
+| `tools`, `permission`, `permissions`, `sprcode` | tables, a list | See [Permissions](#permissions). |
 | `hidden` | `true` / `false` | Not listed and not part of the round of agents; it can still be named. |
 | `disable`, `disabled` | `true` / `false` | `true`: the file is passed over, as if it were not there. |
 | `color` | `#rrggbb` | The agent's name in the TUI. Another value is a warning. |
@@ -116,7 +116,7 @@ Highest priority first:
 
 `agents.default` names the agent of a new session; it is `build` if not
 set. A name that cannot be chosen is a notice in the new session's log,
-and `build` is used. A session saved by an older `codeagent` has no agent
+and `build` is used. A session saved by an older `sprcode` has no agent
 and runs as `build`.
 
 ## Permissions
@@ -145,28 +145,28 @@ them depends on where its file was found:
 
 ### OpenCode keys
 
-| Agent file | `codeagent` |
+| Agent file | `sprcode` |
 |------------|-------------|
-| `tools: { NAME: false }` | The tools are not offered: `write` → `write_file`; `edit`, `patch` → `edit_file`, `move_file`, `delete_file`; `bash` → `run_command`; `read` → `read_file`; `glob`, `grep` → `search_files`; `list` → `list_files`; `webfetch` → `fetch_url`; `todowrite` → `todo`. A `codeagent` tool name works too. `true` and unknown names are ignored. |
+| `tools: { NAME: false }` | The tools are not offered: `write` → `write_file`; `edit`, `patch` → `edit_file`, `move_file`, `delete_file`; `bash` → `run_command`; `read` → `read_file`; `glob`, `grep` → `search_files`; `list` → `list_files`; `webfetch` → `fetch_url`; `todowrite` → `todo`. A `sprcode` tool name works too. `true` and unknown names are ignored. |
 | `permission.edit` | `allow` / `ask` / `deny`: a rule for the `edit` group. A table of pattern → action: one rule per path pattern. |
 | `permission.bash` | The same for `run_command`; a pattern is read as a command pattern (`git log*`). |
 | `permission.webfetch` | The same for `fetch_url`, with host patterns. |
-| `permission.*` other keys (`websearch`, `skill`, `external_directory`, `doom_loop`, …) | Ignored: `codeagent` has no such tool, or a boundary of its own. |
+| `permission.*` other keys (`websearch`, `skill`, `external_directory`, `doom_loop`, …) | Ignored: `sprcode` has no such tool, or a boundary of its own. |
 | `permissions: [{action, resource, effect}]` | One rule each: `shell`, `bash` → `run_command`; `edit` → `edit`; `read`, `glob`, `grep`, `list` → `read`; `webfetch` → `fetch_url`; `subagent`, `task` ignored; another action is a warning. `effect` is the rule's action; `resource` its pattern. |
 
 The pattern `*`, or no pattern, is every call of the tool. A pattern that
 cannot be read is a warning naming the file and line, and that rule is left
 out; it never becomes a wider rule.
 
-OpenCode's "the last matching rule wins" is not kept: in `codeagent` a
+OpenCode's "the last matching rule wins" is not kept: in `sprcode` a
 `deny` always wins over an `ask`, and both over an `allow`. An `allow` that a
 `deny` or `ask` of every call of its tool always comes before is listed
 among the agent's warnings: `allow run_command(git log*) never applies: ask
 run_command comes first`.
 
-### `codeagent` keys
+### `sprcode` keys
 
-`codeagent.permissions` has the syntax of `[permissions]` in the config
+`sprcode.permissions` has the syntax of `[permissions]` in the config
 file (`config.md`, "Permissions"): tool defaults, and the tables `allow`,
 `ask` and `deny` with a tool or a group as key and a list of patterns (or
 one pattern) as value. OpenCode ignores the key.
@@ -174,7 +174,7 @@ one pattern) as value. OpenCode ignores the key.
 ```markdown
 ---
 description: Implements changes in Rust, runs the tests
-codeagent:
+sprcode:
   permissions:
     run_command: ask
     edit_file: allow
@@ -192,10 +192,13 @@ codeagent:
   out.
 - `ask_user`, `todo`, `extra_dirs`, `builtin_except`, `lsp` and detailed
   `rules` are not read here: a warning says they belong to the config file.
-  Another key under `codeagent` is a warning too.
+  Another key under `sprcode` is a warning too.
 - A `project` agent's `allow` table and `allow` tool defaults are left out
   with the warning above.
 - Both kinds of keys may be in one file; their rules add up.
+- `codeagent:`, the key before 1.2.0, is read as `sprcode:` with the
+  warning `codeagent: is read as sprcode:; rename it`, until the old name
+  goes ([`config.md`](config.md), "Files").
 
 ### Source of the rules
 
@@ -250,8 +253,8 @@ Act as a forensic code analyst …
   anthropic/sonnet`. An agent without a `model` keeps the current one. A
   model the user picks with `/model` afterwards stays until the next agent
   change. A model given with the agent wins over the agent's: the
-  `model` of the `new` request (`--model`, or `CODEAGENT_MODEL`), and
-  `--model` of `codeagent run` and `codeagent chat`.
+  `model` of the `new` request (`--model`, or `SPRCODE_MODEL`), and
+  `--model` of `sprcode run` and `sprcode chat`.
 - `temperature` replaces the model's while the agent runs.
 - `steps` lowers `limits.max_requests` while the agent runs; when the
   lower limit is reached, the usual limit question asks
@@ -281,7 +284,7 @@ Act as a forensic code analyst …
   tool defaults and rules with their lines, colour. A resumed session replays the
   last one and runs on that agent, `allow` rules too, even when the file
   changed or is gone; `agents` then says `changed on disk` or `missing`.
-- `codeagent export` carries the event. `codeagent import` keeps the
+- `sprcode export` carries the event. `sprcode import` keeps the
   agent's `deny` and `ask` rules, leaves out its `allow` rules and `allow`
   tool defaults, and marks it imported, so it can only make permissions
   stricter. A notice in the log and on standard error says how many were

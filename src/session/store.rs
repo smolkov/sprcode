@@ -21,7 +21,7 @@ use crate::protocol::{SessionInfo, Stats, TokenTotals};
 use crate::provider::Block;
 use crate::turn::{INTERRUPTED, Record, UserInput};
 
-/// The version of the files; a later `codeagent` reads older ones, never newer.
+/// The version of the files; a later `sprcode` reads older ones, never newer.
 pub const FORMAT: u32 = 1;
 
 const META: &str = "session.json";
@@ -34,11 +34,11 @@ const IMAGES: &str = "images";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Meta {
     pub format: u32,
-    /// The `codeagent` version that wrote it.
+    /// The `sprcode` version that wrote it.
     pub version: String,
     pub name: String,
     pub workspace: PathBuf,
-    /// The workspace as shown: `~/ws/rust/codeagent`.
+    /// The workspace as shown: `~/ws/rust/sprcode`.
     pub place: String,
     /// `provider/model`.
     pub model: String,
@@ -47,14 +47,14 @@ pub struct Meta {
     pub updated: u64,
     /// Turns started so far.
     pub turns: u64,
-    /// Messages waiting for a turn; text alone from an older `codeagent`.
+    /// Messages waiting for a turn; text alone from an older `sprcode`.
     #[serde(default)]
     pub queued: Vec<UserInput>,
-    /// Tokens used so far. A file of an older `codeagent` has none; the log is
+    /// Tokens used so far. A file of an older `sprcode` has none; the log is
     /// summed when the session resumes.
     #[serde(default)]
     pub usage: TokenTotals,
-    /// The agent's name (RFC 0036); empty from an older `codeagent`, which
+    /// The agent's name (RFC 0036); empty from an older `sprcode`, which
     /// is `build`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub agent: String,
@@ -112,7 +112,7 @@ impl Meta {
 }
 
 /// A line of `events.jsonl`: the event's fields and `at`, the time it was
-/// logged in milliseconds since 1970. A line of an older `codeagent` has no
+/// logged in milliseconds since 1970. A line of an older `sprcode` has no
 /// `at`; the format stays the same.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stamped {
@@ -142,7 +142,7 @@ impl<'de> Deserialize<'de> for Stamped {
     }
 }
 
-/// A saved session as one file, for `codeagent export` and `codeagent import`.
+/// A saved session as one file, for `sprcode export` and `sprcode import`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Bundle {
     pub format: u32,
@@ -556,7 +556,7 @@ fn write_private(dir: &Path, path: &Path, bytes: &[u8]) -> Result<(), String> {
     fs::rename(&temp, path).map_err(|e| io_err(path, &e))
 }
 
-/// Reads a bundle file written by `codeagent export`.
+/// Reads a bundle file written by `sprcode export`.
 pub fn read_bundle(path: &Path) -> Result<Bundle, String> {
     let text = fs::read_to_string(path).map_err(|e| io_err(path, &e))?;
     match serde_json::from_str::<Bundle>(&text) {
@@ -603,7 +603,7 @@ pub fn list(root: &Path) -> Vec<(Store, Meta)> {
 }
 
 fn too_new(format: u32) -> String {
-    format!("saved by a newer codeagent (format {format}, this codeagent reads up to {FORMAT})")
+    format!("saved by a newer sprcode (format {format}, this sprcode reads up to {FORMAT})")
 }
 
 /// The error for a file of a newer format, if it is one.
@@ -881,7 +881,7 @@ mod tests {
         newer["extra"] = json!({"new": true});
         fs::write(store.dir().join(META), newer.to_string()).unwrap();
         let e = store.load().unwrap_err();
-        assert!(e.contains("saved by a newer codeagent"), "{e}");
+        assert!(e.contains("saved by a newer sprcode"), "{e}");
     }
 
     #[test]
@@ -968,7 +968,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let store = Store::create(&tmp.path().join("sessions")).unwrap();
         store.write_meta(&meta()).unwrap();
-        // A line of an older `codeagent`, without `at`, then lines with it.
+        // A line of an older `sprcode`, without `at`, then lines with it.
         fs::write(
             store.dir().join(EVENTS),
             "{\"event\":\"state\",\"state\":\"working\"}\n",

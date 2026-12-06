@@ -108,7 +108,17 @@ fn hidden(
 ) -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Some(home) = home {
-        for rel in [".config/codeagent", ".ssh", ".gnupg", ".aws", ".netrc"] {
+        // The old directories until the move is removed (RFC 0051): a move
+        // that failed leaves the keys there.
+        for rel in [
+            ".config/sprcode",
+            ".config/codeagent",
+            ".local/state/codeagent",
+            ".ssh",
+            ".gnupg",
+            ".aws",
+            ".netrc",
+        ] {
             out.push(home.join(rel));
         }
     }

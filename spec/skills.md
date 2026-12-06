@@ -3,7 +3,7 @@
 A skill is a directory with a `SKILL.md` file: a name, a description, and
 instructions for the model, maybe with scripts and reference files next to
 it. The format is the one OpenCode, Claude Code and other agents use, so
-skills a user has for them work in `codeagent` too. The user turns skills on for
+skills a user has for them work in `sprcode` too. The user turns skills on for
 a session; an active skill's instructions go into the system prompt, and its
 directory becomes readable for the file tools. Decided in RFC 0023.
 
@@ -75,7 +75,7 @@ helps, when:
 - its name breaks the rule above.
 
 A skipped file is not an error: the other skills still load. Warnings show
-in `codeagent skills`, `/skills` of `codeagent chat`, and the `/skills` box.
+in `sprcode skills`, `/skills` of `sprcode chat`, and the `/skills` box.
 
 ## Where skills are found
 
@@ -84,24 +84,26 @@ Directories, highest priority first:
 | Order | Directory | Source |
 |-------|-----------|--------|
 | 1 | each entry of `skills.dirs`, in the order written | `config` |
-| 2 | `~/.config/codeagent/skills` | `user` |
+| 2 | `~/.config/sprcode/skills` | `user` |
 | 3 | `~/.config/opencode/skills` | `user` |
 | 4 | `~/.claude/skills` | `user` |
 | 5 | `~/.agents/skills` | `user` |
-| 6 | `<workspace>/.codeagent/skills` | `project` |
+| 6 | `<workspace>/.sprcode/skills` | `project` |
 | 7 | `<workspace>/.opencode/skills` | `project` |
 | 8 | `<workspace>/.claude/skills` | `project` |
 | 9 | `<workspace>/.agents/skills` | `project` |
 
 - Rows 2 to 9 are the default directories; `skills.default_dirs = false`
   leaves them out ([`config.md`](config.md), "Skills").
+- Row 6 is `<workspace>/.codeagent/skills` in a workspace with
+  `.codeagent/` and no `.sprcode/` ([`config.md`](config.md), "Files").
 - The user's directories come before the workspace's: a repository cannot
   replace a skill of the user by one of the same name, which `--skill NAME`
   would then load as the user's instructions (RFC 0048).
-- `codeagent`'s own directories come first in each group, so its skills
+- `sprcode`'s own directories come first in each group, so its skills
   win over skills of the same name for other agents.
 - `~/.config` is `$XDG_CONFIG_HOME` when it is set to an absolute path.
-  That applies to `codeagent` and `opencode` only; `~/.claude` and
+  That applies to `sprcode` and `opencode` only; `~/.claude` and
   `~/.agents` are always in the home directory.
 - The workspace directories are those of the workspace itself; parent
   directories are not searched.
@@ -117,7 +119,7 @@ Directories, highest priority first:
   warning; a configured one that does not exist gets a warning, because the
   user named it. A directory that cannot be read gets a warning.
 - The server finds the skills for a session, with its configuration and
-  home directory; `codeagent skills` finds them itself, the same way.
+  home directory; `sprcode skills` finds them itself, the same way.
 
 ## Active skills
 
@@ -183,11 +185,11 @@ A change is the event `skills_changed` in the session log
 ([`sessions.md`](sessions.md), "Persistence"), with the skills turned on and
 their text, and the names turned off. A resumed session replays these
 events and continues with the prompt it had, from the saved text; the
-directory of a skill that is gone is no longer readable. `codeagent
-export` carries the events; `codeagent import` leaves them out, because the
+directory of a skill that is gone is no longer readable. `sprcode
+export` carries the events; `sprcode import` leaves them out, because the
 text of a skill is trusted as the user's and its directory becomes
 readable, and a file from someone else must not bring either (RFC 0048). A
-log of an older `codeagent` has none, so no active skills.
+log of an older `sprcode` has none, so no active skills.
 
 ## Clients
 
@@ -195,8 +197,8 @@ log of an older `codeagent` has none, so no active skills.
   or off, and after `/skills ` the value list offers the found skills
   ([`tui-boxes.md`](tui-boxes.md), "Skills"). A change shows the notice
   `skills: + release-check, − pdf`.
-- `codeagent chat`: `/skills` prints the skills, `/skills NAME` turns one on or
+- `sprcode chat`: `/skills` prints the skills, `/skills NAME` turns one on or
   off ([`command-chat.md`](command-chat.md)).
-- `codeagent run --skill NAME` and `codeagent new --skill NAME` start with those
-  skills; `codeagent skills [--json]` lists what the current workspace finds
+- `sprcode run --skill NAME` and `sprcode new --skill NAME` start with those
+  skills; `sprcode skills [--json]` lists what the current workspace finds
   ([`command.md`](command.md)).

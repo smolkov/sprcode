@@ -169,7 +169,7 @@ Rejected: the text as the tool result (see "Alternatives").
 - TUI notice: `skills: + release-check (model)`. The `/skills` box marks
   a skill the model turned on with `model`; the user can turn it off
   there as any other.
-- `codeagent chat` prints the notice; `codeagent run --report` lists the
+- `sprcode chat` prints the notice; `sprcode run --report` lists the
   skills the model turned on.
 
 ### Security checklist

@@ -1,4 +1,4 @@
-# A colour value codeagent does not know.
+# A colour value sprcode does not know.
 default_model = "anthropic/sonnet"
 
 [providers.anthropic]

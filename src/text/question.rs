@@ -18,9 +18,9 @@ const LABEL: usize = 9;
 /// How a question is shown.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Style {
-    /// First word of the header: `codeagent`, or the session name.
+    /// First word of the header: `sprcode`, or the session name.
     pub name: String,
-    /// The workspace as shown (`~/ws/rust/codeagent`).
+    /// The workspace as shown (`~/ws/rust/sprcode`).
     pub place: String,
     pub unicode: bool,
     /// ANSI colours for diffs.
@@ -30,12 +30,12 @@ pub struct Style {
 }
 
 /// The question and its choices; `place` is the workspace as shown
-/// (`~/ws/rust/codeagent`).
+/// (`~/ws/rust/sprcode`).
 pub fn render_question(question: &Question, place: &str, unicode: bool) -> String {
     render_question_styled(
         question,
         &Style {
-            name: "codeagent".to_owned(),
+            name: "sprcode".to_owned(),
             place: place.to_owned(),
             unicode,
             colour: false,

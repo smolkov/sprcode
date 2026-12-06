@@ -293,7 +293,7 @@ impl Checker<'_> {
         }
     }
 
-    /// `vars`: `$TMPDIR` and `$CODEAGENT_TMP` in redirections may be
+    /// `vars`: `$TMPDIR` and `$SPRCODE_TMP` in redirections may be
     /// taken as the scratch directory, as nothing in the command line sets
     /// them.
     fn check_line(
@@ -523,7 +523,7 @@ impl Checker<'_> {
         }
     }
 
-    /// The path of a redirection target `$TMPDIR/…` or `$CODEAGENT_TMP/…`
+    /// The path of a redirection target `$TMPDIR/…` or `$SPRCODE_TMP/…`
     /// (also `${…}`), which `run_command` sets to the scratch directory.
     fn scratch_target(&self, target: &Word, vars: bool) -> Option<String> {
         let scratch = self.workspace.scratch()?;
@@ -549,7 +549,7 @@ impl Checker<'_> {
 }
 
 /// The variables `run_command` sets to the scratch directory (RFC 0029).
-const SCRATCH_VARS: [&str; 2] = ["TMPDIR", "CODEAGENT_TMP"];
+const SCRATCH_VARS: [&str; 2] = ["TMPDIR", "SPRCODE_TMP"];
 
 /// Whether each of `names` appears in `line` only as `$NAME` or `${NAME}`:
 /// nothing in it assigns, exports or reads into them.

@@ -230,7 +230,7 @@ it is there again after an attach or a resume.
 
   | Tool | Text |
   |------|------|
-  | `edit_file`, `write_file` | The diff as a unified diff with `a/PATH` and `b/PATH` headers, so it applies with `git apply`; a new file is its content. Without details (a log of an older `codeagent`), the old and new text as `-` and `+` lines. |
+  | `edit_file`, `write_file` | The diff as a unified diff with `a/PATH` and `b/PATH` headers, so it applies with `git apply`; a new file is its content. Without details (a log of an older `sprcode`), the old and new text as `-` and `+` lines. |
   | `run_command` | `$ command`, then the output with its exit code. |
   | others, and failed calls | The result. |
   | a closed tool group | The commands, or the main arguments, of its calls, one per line. |

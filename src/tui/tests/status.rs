@@ -124,7 +124,7 @@ pub(super) fn status_of(state: State) -> crate::protocol::SessionStatus {
                 answers: true,
             },
         ],
-        dir: Some("~/.local/state/codeagent/sessions/1".into()),
+        dir: Some("~/.local/state/sprcode/sessions/1".into()),
         size: Some(1_234_567),
         extra_dirs: vec![DirInfo {
             path: "~/ws/shared-lib".into(),

@@ -1,4 +1,4 @@
-//! The `report` tool ends the work (`codeagent run --report`).
+//! The `report` tool ends the work (`sprcode run --report`).
 
 use super::*;
 

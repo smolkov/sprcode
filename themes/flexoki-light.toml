@@ -1,4 +1,4 @@
-# Flexoki (light), bundled with codeagent. Copy it to ~/.config/codeagent/themes/flexoki-light.toml
+# Flexoki (light), bundled with sprcode. Copy it to ~/.config/sprcode/themes/flexoki-light.toml
 # to change it there; that file then replaces this one.
 # Colours: Flexoki by Steph Ango, https://stephango.com/flexoki (MIT).
 base        = "light"

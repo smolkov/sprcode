@@ -7,11 +7,11 @@
 #
 # Needs `gh`, logged in with a token that can read the repository's
 # settings (the pipelines' token cannot). The repository defaults to the
-# GitHub remote `origin`. $CODEAGENT_GH replaces `gh` (tests).
+# GitHub remote `origin`. $SPRCODE_GH replaces `gh` (tests).
 
 . "$(dirname -- "$0")/common.sh"
 
-gh=${CODEAGENT_GH:-gh}
+gh=${SPRCODE_GH:-gh}
 repo=${1:-$(git remote get-url origin 2>/dev/null |
     sed -n 's#^\(git@github\.com:\|https://github\.com/\)\([^/]*/[^/]*\)$#\2#p' | sed 's/\.git$//')}
 [ -n "$repo" ] || fail "no GitHub repository: give OWNER/REPO"

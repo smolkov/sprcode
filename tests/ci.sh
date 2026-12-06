@@ -75,10 +75,10 @@ refuse "notes of an empty section" "no notes for 0.1.0" sh ci/notes.sh 0.1.0 "$t
 refuse "notes of a missing version" "no notes for 9.9.9" sh ci/notes.sh 9.9.9 "$tmp/CHANGELOG.md"
 refuse "a version is not a prefix" "no notes for 0.2" sh ci/notes.sh 0.2 "$tmp/CHANGELOG.md"
 
-printf '[package]\nname = "codeagent"\nversion = "0.2.0"\n\n[dependencies]\nversion = "1"\n' >"$tmp/Cargo.toml"
-expect "tag matches" "0.2.0" env CODEAGENT_CARGO_TOML="$tmp/Cargo.toml" sh ci/version.sh tag v0.2.0
-refuse "tag without v" "expected v0.2.0" env CODEAGENT_CARGO_TOML="$tmp/Cargo.toml" sh ci/version.sh tag 0.2.0
-refuse "tag of another version" "does not match" env CODEAGENT_CARGO_TOML="$tmp/Cargo.toml" sh ci/version.sh tag v0.2.1
+printf '[package]\nname = "sprcode"\nversion = "0.2.0"\n\n[dependencies]\nversion = "1"\n' >"$tmp/Cargo.toml"
+expect "tag matches" "0.2.0" env SPRCODE_CARGO_TOML="$tmp/Cargo.toml" sh ci/version.sh tag v0.2.0
+refuse "tag without v" "expected v0.2.0" env SPRCODE_CARGO_TOML="$tmp/Cargo.toml" sh ci/version.sh tag 0.2.0
+refuse "tag of another version" "does not match" env SPRCODE_CARGO_TOML="$tmp/Cargo.toml" sh ci/version.sh tag v0.2.1
 
 expect "deb version of a release" "0.2.0" sh ci/version.sh deb 0.2.0
 expect "deb version of a pre-release" "0.2.0~rc.1" sh ci/version.sh deb 0.2.0-rc.1
@@ -93,10 +93,10 @@ if sh ci/version.sh prerelease 0.2.0; then bad "0.2.0 is a release"; else ok "0.
 printf '[toolchain]\nchannel = "1.99.1"\n' >"$tmp/rust-toolchain.toml"
 printf 'variables:\n  RUST_VERSION: "1.99.1"\n' >"$tmp/same.yml"
 printf 'variables:\n  RUST_VERSION: "1.98.0"\n' >"$tmp/other.yml"
-expect "toolchain matches GitLab" "" env CODEAGENT_TOOLCHAIN_TOML="$tmp/rust-toolchain.toml" \
-    CODEAGENT_GITLAB_CI="$tmp/same.yml" sh ci/version.sh toolchain
-refuse "toolchain differs from GitLab" "uses 1.98.0" env CODEAGENT_TOOLCHAIN_TOML="$tmp/rust-toolchain.toml" \
-    CODEAGENT_GITLAB_CI="$tmp/other.yml" sh ci/version.sh toolchain
+expect "toolchain matches GitLab" "" env SPRCODE_TOOLCHAIN_TOML="$tmp/rust-toolchain.toml" \
+    SPRCODE_GITLAB_CI="$tmp/same.yml" sh ci/version.sh toolchain
+refuse "toolchain differs from GitLab" "uses 1.98.0" env SPRCODE_TOOLCHAIN_TOML="$tmp/rust-toolchain.toml" \
+    SPRCODE_GITLAB_CI="$tmp/other.yml" sh ci/version.sh toolchain
 expect "the repository's toolchain matches GitLab" "" sh ci/version.sh toolchain
 
 mkdir -p "$tmp/src/a/tests"
@@ -107,7 +107,7 @@ expect "no environment reads outside startup" "" sh ci/env-check.sh "$tmp/src"
 printf '// std::env::var("HOME") in a comment\nfn f() { let _ = std::env::current_dir(); }\n' >"$tmp/src/a/bad.rs"
 refuse "an environment read outside startup" "bad.rs:2:" sh ci/env-check.sh "$tmp/src"
 
-# The bench, with a stub for codeagent: it does task "fix" and leaves "skip".
+# The bench, with a stub for sprcode: it does task "fix" and leaves "skip".
 mkdir -p "$tmp/bench/fix/repo" "$tmp/bench/skip/repo"
 for t in fix skip; do
     printf 'x\n' >"$tmp/bench/$t/repo/file"
@@ -124,7 +124,7 @@ STUB
 chmod +x "$tmp/stub"
 tab=$(printf '\t')
 bench() {
-    CODEAGENT=$tmp/stub CODEAGENT_BENCH_TASKS=$tmp/bench sh ci/bench.sh "$@"
+    SPRCODE=$tmp/stub SPRCODE_BENCH_TASKS=$tmp/bench sh ci/bench.sh "$@"
 }
 expect "bench output" "task${tab}run${tab}ok${tab}requests${tab}input${tab}cached${tab}output
 fix${tab}1${tab}yes${tab}3${tab}1200${tab}900${tab}30
@@ -141,9 +141,9 @@ deny() {
     printf '[graph]\ntargets = []\n\n[advisories]\nignore = [\n  %s\n]\n\n[bans]\n' "$1" >"$tmp/deny.toml"
 }
 deny '{ id = "RUSTSEC-2025-0001", reason = "not reachable; review 2027-01-31" },'
-expect "a review date ahead" "" env CODEAGENT_TODAY=2026-11-17 sh ci/audit.sh dates "$tmp/deny.toml"
+expect "a review date ahead" "" env SPRCODE_TODAY=2026-11-17 sh ci/audit.sh dates "$tmp/deny.toml"
 refuse "a review date passed" "RUSTSEC-2025-0001: review date 2027-01-31 has passed" \
-    env CODEAGENT_TODAY=2027-02-01 sh ci/audit.sh dates "$tmp/deny.toml"
+    env SPRCODE_TODAY=2027-02-01 sh ci/audit.sh dates "$tmp/deny.toml"
 deny '{ id = "RUSTSEC-2025-0002", reason = "not reachable" },'
 refuse "an ignore without a review date" "RUSTSEC-2025-0002: the reason has no review date" \
     sh ci/audit.sh dates "$tmp/deny.toml"
@@ -161,11 +161,11 @@ refuse "audit without cargo-deny" "cargo install --locked cargo-deny@" \
 expect "the repository's tool versions" "" sh ci/version.sh tools
 sed 's/^\( *CARGO_DENY_VERSION: \)".*"/\1"0.0.1"/' .gitlab-ci.yml >"$tmp/gitlab.yml"
 refuse "GitLab with another cargo-deny" "ci/common.sh pins cargo-deny" \
-    env CODEAGENT_GITLAB_CI="$tmp/gitlab.yml" sh ci/version.sh tools
+    env SPRCODE_GITLAB_CI="$tmp/gitlab.yml" sh ci/version.sh tools
 mkdir -p "$tmp/workflows"
 sed 's/cargo-deny@[0-9.]*/cargo-deny@0.0.1/' .github/workflows/ci.yml >"$tmp/workflows/ci.yml"
 refuse "a workflow with another cargo-deny" "uses cargo-deny@0.0.1" \
-    env CODEAGENT_WORKFLOWS="$tmp/workflows" sh ci/version.sh tools
+    env SPRCODE_WORKFLOWS="$tmp/workflows" sh ci/version.sh tools
 
 # The pipeline files keep their hardening (RFC 0049).
 expect "the repository's pipeline files" "" sh ci/workflows.sh
@@ -212,11 +212,11 @@ git -C "$repo/clone" switch -q -c side
 git -C "$repo/clone" -c user.name=t -c user.email=t@t commit -q --allow-empty -m side
 on_main=$(git -C "$repo/clone" rev-parse main)
 side=$(git -C "$repo/clone" rev-parse side)
-expect "a commit of main" "" env CODEAGENT_REPO="$repo/clone" sh ci/version.sh on-main "$on_main"
+expect "a commit of main" "" env SPRCODE_REPO="$repo/clone" sh ci/version.sh on-main "$on_main"
 refuse "a commit outside main" "is not on main: a release is built only from a commit of main" \
-    env CODEAGENT_REPO="$repo/clone" sh ci/version.sh on-main "$side"
+    env SPRCODE_REPO="$repo/clone" sh ci/version.sh on-main "$side"
 refuse "another branch not fetched" "origin/trunk is not fetched" \
-    env CODEAGENT_REPO="$repo/clone" sh ci/version.sh on-main "$on_main" trunk
+    env SPRCODE_REPO="$repo/clone" sh ci/version.sh on-main "$on_main" trunk
 
 # The settings check reads the answers of `gh api` (RFC 0049); a stub gives
 # them, already filtered as the check's --jq asks.
@@ -239,17 +239,38 @@ STUB
     chmod +x "$tmp/gh"
 }
 gh_stub "refs/tags/v* creation,update,deletion"
-if out=$(env CODEAGENT_GH="$tmp/gh" sh ci/settings.sh o/r 2>&1); then
+if out=$(env SPRCODE_GH="$tmp/gh" sh ci/settings.sh o/r 2>&1); then
     if printf '%s\n' "$out" | grep -q FAIL; then bad "settings all set: $out"; else ok "settings all set"; fi
 else
     bad "settings all set: failed: $out"
 fi
 gh_stub "refs/heads/* creation,update,deletion"
-refuse "settings without a tag ruleset" "differ from readme.md" env CODEAGENT_GH="$tmp/gh" sh ci/settings.sh o/r
-if env CODEAGENT_GH="$tmp/gh" sh ci/settings.sh o/r 2>/dev/null | grep -q '^FAIL tags v\*'; then
+refuse "settings without a tag ruleset" "differ from readme.md" env SPRCODE_GH="$tmp/gh" sh ci/settings.sh o/r
+if env SPRCODE_GH="$tmp/gh" sh ci/settings.sh o/r 2>/dev/null | grep -q '^FAIL tags v\*'; then
     ok "settings name the tag ruleset"
 else
     bad "settings name the tag ruleset"
+fi
+
+# The old name (RFC 0051) is left only in history, the upgrade notes and the
+# fallbacks that read it; they go in the release after 1.2.0.
+old_name_allowed="CHANGELOG.md Cargo.toml ci/deb-test.sh readme.md
+spec/agents.md spec/config.md spec/skills.md
+src/agents/permissions.rs src/agents/tests.rs src/child.rs src/child/tests.rs
+src/config/permissions.rs src/config/tests.rs src/main.rs src/paths.rs
+src/skills/tests.rs src/startup.rs todo.md
+tests/ci.sh tests/cli.rs tests/completion.rs tests/configs.rs tests/models.rs
+tests/run.rs tests/server.rs tests/support/mod.rs"
+if git rev-parse --git-dir >/dev/null 2>&1; then
+    stray=$(git ls-files -- . ':!rfcs/0*' ':!rfcs/readme.md' |
+        while IFS= read -r f; do
+            [ -f "$f" ] || continue
+            case " $(echo $old_name_allowed) " in *" $f "*) continue ;; esac
+            grep -Iqi codeagent -- "$f" && echo "$f"
+        done) || true
+    if [ -z "$stray" ]; then ok "no codeagent outside the allowed files"; else
+        bad "codeagent in: $(echo $stray)"
+    fi
 fi
 
 if [ "$failures" -gt 0 ]; then

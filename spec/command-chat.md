@@ -1,18 +1,18 @@
-# codeagent chat
+# sprcode chat
 
-The `codeagent chat` command, split from [`command.md`](command.md), which
+The `sprcode chat` command, split from [`command.md`](command.md), which
 holds the other commands, the conventions, the terminal output rules and the
 exit codes. The tool lines, notices and question keys are those of
-[`codeagent run`](command.md#codeagent-run).
+[`sprcode run`](command.md#sprcode-run).
 
 ```sh
-codeagent chat [NAME]
-codeagent chat [--model PROVIDER/MODEL] [--agent NAME] NAME
-codeagent chat --new [--name NAME] [--model PROVIDER/MODEL] [--agent NAME] [DIR]
-codeagent chat --continue [--model PROVIDER/MODEL] [--agent NAME]
-codeagent chat --questions [NAME...]
-codeagent chat --list [--json] [NAME...]
-codeagent chat NAME CHOICE [--id ID]
+sprcode chat [NAME]
+sprcode chat [--model PROVIDER/MODEL] [--agent NAME] NAME
+sprcode chat --new [--name NAME] [--model PROVIDER/MODEL] [--agent NAME] [DIR]
+sprcode chat --continue [--model PROVIDER/MODEL] [--agent NAME]
+sprcode chat --questions [NAME...]
+sprcode chat --list [--json] [NAME...]
+sprcode chat NAME CHOICE [--id ID]
 ```
 
 Talks to sessions in the terminal with lines of text, without the TUI:
@@ -20,23 +20,23 @@ a conversation with one session, or only its questions (see
 [`sessions.md`](sessions.md), "Questions"). Useful over a plain SSH
 connection, in a second terminal, or from a script.
 
-**Conversation** (`codeagent chat [NAME]`): attaches to session `NAME` as an
-answering client named `codeagent chat`. Without `NAME`, or with `--new`, it
-first creates a session like `codeagent new -d` (workspace `DIR` or the current
-directory, `--name`, `--model` or `CODEAGENT_MODEL`), then attaches. With
+**Conversation** (`sprcode chat [NAME]`): attaches to session `NAME` as an
+answering client named `sprcode chat`. Without `NAME`, or with `--new`, it
+first creates a session like `sprcode new -d` (workspace `DIR` or the current
+directory, `--name`, `--model` or `SPRCODE_MODEL`), then attaches. With
 `--continue` (`-c`) it attaches to the last session of the current
-directory, as `codeagent --continue` does, or creates one with the same note;
+directory, as `sprcode --continue` does, or creates one with the same note;
 `--continue` with a `NAME`, `--new`, `--name`, `--questions`, `--list` or
 `--id` is an error (exit `2`).
 
 ```
-codeagent: attached to codeagent (~/ws/rust/codeagent, anthropic/sonnet); /help lists commands, Ctrl-D detaches
+sprcode: attached to sprcode (~/ws/rust/sprcode, anthropic/sonnet); /help lists commands, Ctrl-D detaches
 > fix the failing test in tests/parse.rs
 Let me look at the test first.
 ✓ read_file tests/parse.rs (lines 1–80) — 80 lines
-── codeagent · ~/ws/rust/codeagent · q4 ──
+── sprcode · ~/ws/rust/sprcode · q4 ──
 run_command: cargo test parse
-  in       ~/ws/rust/codeagent, timeout 120 s
+  in       ~/ws/rust/sprcode, timeout 120 s
   part 1   cargo test parse  ask    default for run_command
 [y] allow  [a] always  [n] deny  [e] deny with message  [c] cancel turn
 ? y
@@ -51,14 +51,14 @@ The test passes now.
 - The prompt `> ` shows that the session waits for a message. A line typed
   is sent as a message; while a turn runs it is queued by the session. The
   user's own messages are not shown again; messages from other clients are.
-- Tool lines, notices and errors are those of `codeagent run`, on standard
+- Tool lines, notices and errors are those of `sprcode run`, on standard
   output, coloured when it is a terminal and `NO_COLOR` is not set.
 - A change of the model's task list is one dim line in place of the
   `todo` tool line: `tasks 2/5 done · now: Fix the parser`, `tasks 5/5
   done`, `tasks cleared` (see [`tools-model.md`](tools-model.md), "todo").
 - A question of the session (permission or limit) is shown like below, in
   "Questions", with the prompt `? `; the next line answers it, with the
-  keys of `codeagent run` and `v` for the pager. An answer the server does not
+  keys of `sprcode run` and `v` for the pager. An answer the server does not
   accept is shown as `not accepted: …` and asked again. A question answered
   elsewhere closes with `answered in tui pts/3: allow`.
 - Commands: `/cancel` cancels the running turn, `/model [PROVIDER/MODEL]`
@@ -78,11 +78,11 @@ The test passes now.
   line: `*` before an active one, its name, its directory, and its
   description, `shadowed by …`, `changed on disk; …` or `not found any
   more`, then the warnings; `/skills NAME` turns that skill on or off, and
-  the change prints as `codeagent: skills: + NAME` (see [`skills.md`](skills.md)),
-  `/agent` (alias `/agents`) prints the agents as `codeagent agents` does,
+  the change prints as `sprcode: skills: + NAME` (see [`skills.md`](skills.md)),
+  `/agent` (alias `/agents`) prints the agents as `sprcode agents` does,
   `*` before the session's, with `changed on disk; …`, or the session's
   agent first with `not found any more`, then the warnings; `/agent NAME`
-  sets that agent, and the change prints as `codeagent: agent: plan (was
+  sets that agent, and the change prints as `sprcode: agent: plan (was
   build)` (see [`agents.md`](agents.md), "Switching"); `/agents running`
   prints the running sessions once, as the TUI's Running tab shows them
   (see [`tui-boxes.md`](tui-boxes.md), "Running tab"): name, with `*`
@@ -90,33 +90,33 @@ The test passes now.
   …` for an open question, `-` when idle), how long its turn has run and
   its tokens,
   `/detach` leaves, `/kill` ends the session and leaves, `/help` lists them.
-  A `retry` event prints `codeagent: retrying (1/3): …`.
-- Sessions: `/sessions` prints the table of `codeagent ls`, with its git
+  A `retry` event prints `sprcode: retrying (1/3): …`.
+- Sessions: `/sessions` prints the table of `sprcode ls`, with its git
   column (RFC 0050), the attached session marked `*`. `/attach NAME` attaches to another session and shows its history.
   `/new [NAME] [PROVIDER/MODEL]` creates a session in the attached session's
-  workspace, with the note of `codeagent new`, and attaches to it; a word with a `/`
+  workspace, with the note of `sprcode new`, and attaches to it; a word with a `/`
   is the model, and without one it is `default_model`. `/models` lists the
-  server's models as `codeagent models` does. The session left keeps running, and a
+  server's models as `sprcode models` does. The session left keeps running, and a
   question open there stays open for other clients; the line on leaving names
   the session attached last.
 - `Ctrl-C` cancels the running turn. With no running turn it prints a hint;
   a second `Ctrl-C` within 1 s detaches.
-- `Ctrl-D` (end of input) detaches; the session keeps running and `codeagent
-  chat NAME` returns to it. When the session ends, `codeagent chat` ends too.
+- `Ctrl-D` (end of input) detaches; the session keeps running and `sprcode
+  chat NAME` returns to it. When the session ends, `sprcode chat` ends too.
   Exit `0`; `1` if `NAME` is not a session; `2` for more than one `NAME`.
 
-**Questions** (`codeagent chat --questions [NAME...]`): attaches as an answering client
-(named `codeagent chat`) to the named sessions, or to all sessions, including
+**Questions** (`sprcode chat --questions [NAME...]`): attaches as an answering client
+(named `sprcode chat`) to the named sessions, or to all sessions, including
 ones created later. It prints each open question and each new one as it
 opens, on standard output, reads the answer as a line on standard input,
 and keeps running until `Ctrl-C` or end of input (exit `0`). It does not
-show the conversation. The keys are those of `codeagent run`; an answer the
+show the conversation. The keys are those of `sprcode run`; an answer the
 server does not accept is shown as `not accepted: …` and asked again.
 
 ```
-── codeagent · ~/ws/rust/codeagent · q17 · 12:04 ──────────────────────────────────
+── sprcode · ~/ws/rust/sprcode · q17 · 12:04 ──────────────────────────────────
 run_command: cargo build && ./deploy.sh staging
-  in       ~/ws/rust/codeagent, timeout 120 s
+  in       ~/ws/rust/sprcode, timeout 120 s
   part 1   cargo build          allow  allow run_command(cargo build)  config.toml:28
   part 2   ./deploy.sh staging  ask    default for run_command
   model    "Build passes; deploying to staging now."
@@ -132,16 +132,16 @@ rule [1]>
   then `… N more lines, [v] view all`. `v` shows everything through
   `$PAGER` (default `less`), then asks again.
 - With several sessions, questions are shown one at a time, oldest first.
-- A question answered elsewhere (TUI, other `codeagent chat`) while shown is
+- A question answered elsewhere (TUI, other `sprcode chat`) while shown is
   replaced by `answered in tui pts/3: allow`.
 - With no open question, it prints `waiting for questions (Ctrl-C to stop)`
   on standard error.
 
 **Questions from the model** (`ask_user`), in the conversation, with
-`--questions` and in `codeagent run`, one question after another:
+`--questions` and in `sprcode run`, one question after another:
 
 ```
-── codeagent · ~/ws/rust/codeagent · q18 ──
+── sprcode · ~/ws/rust/sprcode · q18 ──
   Both work with the current code; the choice decides the migration.
 ? Question from the model (1/2): Which database should the cache use?
   1) SQLite (recommended) — One file next to the binary, no server.
@@ -162,7 +162,7 @@ Answer: a number, or text of your own; "s" skips, "c" cancels the turn
 age, summary. `--json` prints the full questions, with all fields of
 [`sessions.md`](sessions.md), "Content". Exit `0`, also when there are none.
 
-**Script** (`codeagent chat NAME CHOICE`): answers the open question of
+**Script** (`sprcode chat NAME CHOICE`): answers the open question of
 session `NAME` and exits. The form is chosen by the second word: if it is
 one of the choices below, this is the script form, otherwise the words are
 session names.
@@ -179,7 +179,7 @@ session names.
 | Option | Meaning |
 |--------|---------|
 | `--new` | Start a new session and chat with it; takes `DIR` instead of `NAME`. |
-| `--name` | With `--new`: as for `codeagent new`. |
+| `--name` | With `--new`: as for `sprcode new`. |
 | `--model` | The model of a new session; with `NAME`, switch the session to it first. This also resumes a saved session whose model is no longer configured. |
 | `--agent` | The agent of a new session (default: `agents.default`); with `NAME` or `--continue`, switch the session to it first. With `--model` too, the model is set first and wins over the agent's. |
 | `--questions` | Only answer questions, of the named sessions or all, without their conversations. |

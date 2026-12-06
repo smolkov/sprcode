@@ -1,8 +1,8 @@
 # Tools
 
-Tools are the actions the model may ask `codeagent` to run: read, list and
+Tools are the actions the model may ask `sprcode` to run: read, list and
 search files, change files, run commands, ask a language server. The model sends a tool call with
-JSON arguments; `codeagent` checks the permission (see [`config.md`](config.md),
+JSON arguments; `sprcode` checks the permission (see [`config.md`](config.md),
 "Permissions"), runs the tool, and sends the result back to the model.
 
 | Tool | Does | Default permission |
@@ -21,7 +21,7 @@ JSON arguments; `codeagent` checks the permission (see [`config.md`](config.md),
 | [`lsp`](tools-lsp.md#lsp) | Ask a language server: definitions, references, types, callers, symbols, errors. | `allow`; starting a server asks; only offered when a server is configured or found |
 | [`ask_user`](tools-model.md#ask_user) | Ask the user questions with options. | `allow`; only offered when someone can answer |
 | [`todo`](tools-model.md#todo) | Keep a task list the user sees. | not checked; `[permissions] todo = "deny"` leaves it out |
-| [`report`](tools-model.md#report) | Hand in the result of `codeagent run --report`. | not checked; only offered in `codeagent run --report` |
+| [`report`](tools-model.md#report) | Hand in the result of `sprcode run --report`. | not checked; only offered in `sprcode run --report` |
 
 Statements marked **(assumption)** need a decision from the user.
 
@@ -156,8 +156,8 @@ A call that asks opens a permission question in the session (see below).
 
 When a call asks, the tool prepares the `details` of the permission question
 (see [`sessions.md`](sessions.md), "Questions") before anything is changed or
-run. The details are the same for every client: the TUI, `codeagent chat`,
-`codeagent run` on a terminal, or a web UI.
+run. The details are the same for every client: the TUI, `sprcode chat`,
+`sprcode run` on a terminal, or a web UI.
 
 Every question about a file tool has, for each path: the path as the model
 wrote it, the resolved path (relative to the workspace, or absolute), and
@@ -170,7 +170,7 @@ whether it is in the workspace or in an `extra_dirs` entry.
 | `search_files` | Regular expression, `ignore_case`, start path, glob. |
 | `edit_file` | Unified diff with 3 lines of context, changed line range, number of occurrences replaced; file size and modification time, used to check again before writing. |
 | `write_file` | Whether the file exists; for a new file the full content and its line count, for `overwrite` a unified diff against the old content; directories that will be created. |
-| `run_command` | The command line exactly as it will run; working directory; `timeout_s`; the environment variables `codeagent` adds; the parts of the command, each with its own decision (`allow`, `ask`, `deny`) and the rule that decided; redirection targets with their resolved paths. |
+| `run_command` | The command line exactly as it will run; working directory; `timeout_s`; the environment variables `sprcode` adds; the parts of the command, each with its own decision (`allow`, `ask`, `deny`) and the rule that decided; redirection targets with their resolved paths. |
 | `lsp` | The path (none for `workspace_symbols` without one), the operation, the server's name and its project root. |
 | `lsp_start` (starting a language server, see [lsp](tools-lsp.md#lsp)) | The server's name, its command, its project root (the working directory, with `~`), and its extra environment variables. |
 
@@ -195,7 +195,7 @@ line range instead. **(assumption)**
 | Write into a read-only extra directory | `denied: ~/ws/docs is read-only` |
 | Denied by the user (`n`) | `denied by the user` |
 | Denied with a message (`e`) | `denied by the user: <message>` |
-| `ask` without a client that can answer (`codeagent run` without a terminal) | `denied: needs permission, and no one can answer` |
+| `ask` without a client that can answer (`sprcode run` without a terminal) | `denied: needs permission, and no one can answer` |
 | Turn cancelled before or while the call ran | `cancelled by the user` (with the output so far, for `run_command`, `list_files` and `search_files`) |
 
 ### Cancellation
@@ -229,7 +229,7 @@ The short name is used on the call's summary line, in the prompt bar of a
 permission question and in the title of the details view. The rule text of
 a question (`asks: default for edit_file`), the rules `a` proposes
 (`edit_file(src/**)`), the status box, the settings, configuration errors
-and the output of `codeagent chat` and `codeagent run` keep the real name.
+and the output of `sprcode chat` and `sprcode run` keep the real name.
 
 ## Open questions
 

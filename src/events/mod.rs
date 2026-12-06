@@ -106,7 +106,7 @@ pub struct TurnEnd {
     pub input_tokens: u64,
     pub output_tokens: u64,
     /// The part of `input_tokens` read from the prompt cache; missing in a
-    /// log of an older `codeagent`.
+    /// log of an older `sprcode`.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub cache_read_tokens: u64,
 }
@@ -149,7 +149,7 @@ pub enum SessionEvent {
         input_tokens: u64,
         output_tokens: u64,
         /// The part of the input read from the prompt cache; missing in a
-        /// log of an older `codeagent`.
+        /// log of an older `sprcode`.
         #[serde(default, skip_serializing_if = "is_zero")]
         cache_read_tokens: u64,
         /// The part of the input written to the prompt cache.
@@ -158,7 +158,7 @@ pub enum SessionEvent {
         /// Input plus output tokens of the last request.
         context_tokens: u64,
         /// The `provider/model` of the request; empty in a log of an older
-        /// `codeagent`.
+        /// `sprcode`.
         #[serde(default, skip_serializing_if = "String::is_empty")]
         model: String,
     },
@@ -185,7 +185,7 @@ pub enum SessionEvent {
     TurnEnd(TurnEnd),
     /// The session's model changed; applies from the next request.
     ModelChanged {
-        /// The old `provider/model`; empty in a log of an older `codeagent`.
+        /// The old `provider/model`; empty in a log of an older `sprcode`.
         #[serde(default, skip_serializing_if = "String::is_empty")]
         from: String,
         /// `provider/model`.
@@ -234,7 +234,7 @@ pub struct EventSink(Target);
 enum Target {
     Channel(mpsc::UnboundedSender<SessionEvent>),
     /// Called at once, in the loop's task: for output that must stay in
-    /// order with what an asker writes (`codeagent run`).
+    /// order with what an asker writes (`sprcode run`).
     Call(Arc<dyn Fn(SessionEvent) + Send + Sync>),
 }
 
@@ -280,7 +280,7 @@ pub fn active_skills(log: &[SessionEvent]) -> Vec<crate::skills::Active> {
 }
 
 /// The agent a session log leaves: the last `agent_changed`; `None` for
-/// `build`, also for a session of an older `codeagent`.
+/// `build`, also for a session of an older `sprcode`.
 pub fn current_agent(log: &[SessionEvent]) -> Option<crate::agents::Chosen> {
     log.iter().rev().find_map(|event| match event {
         SessionEvent::AgentChanged { agent, .. } => Some((**agent).clone()),

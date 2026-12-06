@@ -1,4 +1,4 @@
-//! `codeagent kill` (see `spec/command.md`).
+//! `sprcode kill` (see `spec/command.md`).
 
 use clap::Args;
 use clap_complete::ArgValueCompleter;

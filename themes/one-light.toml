@@ -1,4 +1,4 @@
-# Atom One Light, bundled with codeagent. Copy it to ~/.config/codeagent/themes/one-light.toml
+# Atom One Light, bundled with sprcode. Copy it to ~/.config/sprcode/themes/one-light.toml
 # to change it there; that file then replaces this one.
 # Colours: Atom's One Light theme (MIT).
 base        = "light"

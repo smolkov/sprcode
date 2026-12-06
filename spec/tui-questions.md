@@ -8,7 +8,7 @@ When a tool call needs permission, the session sends a permission question
 with the call's details, the reason and the proposed rules (see
 [`sessions.md`](sessions.md), "Questions", and [`tools.md`](tools.md),
 "Questions"). The same question may be answered in another TUI or with
-`codeagent chat`; the TUI then closes its prompt and shows who answered.
+`sprcode chat`; the TUI then closes its prompt and shows who answered.
 
 The TUI:
 
@@ -149,4 +149,4 @@ Up Down choose ─ Enter next ─ Tab question ─ Esc skip ─ Ctrl-C cancel tu
   stays on the session; switching to another session drops it.
 - A rejected answer shows `not accepted: …` at the top of the question.
 - When another client answers, the question closes and the conversation shows
-  `answered by codeagent chat: reply`.
+  `answered by sprcode chat: reply`.

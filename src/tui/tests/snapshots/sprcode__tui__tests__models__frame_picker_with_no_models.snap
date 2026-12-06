@@ -12,7 +12,7 @@ expression: "screen(&mut app, 80, 24)"
                                                                                 
 ── Model for "project" ─────────────────────────────────────────────────────────
 No model is configured. Add one to                                              
-/home/u/.config/codeagent/config.toml                                           
+/home/u/.config/sprcode/config.toml                                             
                                                                                 
 [providers.local]                                                               
 api      = "openai-compatible"                                                  

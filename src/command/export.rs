@@ -1,4 +1,4 @@
-//! `codeagent export` (see `spec/command.md`).
+//! `sprcode export` (see `spec/command.md`).
 
 use std::path::PathBuf;
 

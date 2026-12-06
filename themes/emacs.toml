@@ -1,4 +1,4 @@
-# GNU Emacs (default light faces), bundled with codeagent. Copy it to ~/.config/codeagent/themes/emacs.toml
+# GNU Emacs (default light faces), bundled with sprcode. Copy it to ~/.config/sprcode/themes/emacs.toml
 # to change it there; that file then replaces this one.
 # Colours: the default faces of GNU Emacs (GPL-3.0-or-later); colour values only.
 base        = "light"

@@ -137,8 +137,8 @@ async fn outside_a_repository_there_is_no_state() {
 async fn a_project_file_turns_it_off() {
     let fx = Fixture::start(Vec::new()).await;
     repository(&fx.ws);
-    fs::create_dir_all(fx.ws.join(".codeagent")).unwrap();
-    fs::write(fx.ws.join(".codeagent/config.toml"), "[tui]\ngit = false\n").unwrap();
+    fs::create_dir_all(fx.ws.join(".sprcode")).unwrap();
+    fs::write(fx.ws.join(".sprcode/config.toml"), "[tui]\ngit = false\n").unwrap();
     let mut c = fx.client("tui", true).await;
     new_session(&mut c, &fx.ws, Some("s")).await;
     let status = status_until(&mut c, |s| {

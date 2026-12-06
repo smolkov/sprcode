@@ -71,7 +71,7 @@ pub struct TurnInfo {
 pub struct Question {
     /// `q1`, `q2`, …; unique in the server (see `share_question_ids` of the loop).
     pub id: String,
-    /// The session that asks; filled in by the session, empty in `codeagent run`.
+    /// The session that asks; filled in by the session, empty in `sprcode run`.
     #[serde(default)]
     pub session: SessionRef,
     /// Seconds since 1970 when it opened.
@@ -96,7 +96,7 @@ pub enum QuestionKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SessionRef {
     pub name: String,
-    /// As shown: `~/ws/rust/codeagent`.
+    /// As shown: `~/ws/rust/sprcode`.
     pub workspace: String,
 }
 
@@ -200,7 +200,7 @@ impl Answer {
 /// What an `Asker` of the loop gives back.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Reply {
-    /// An answer, and who gave it (`tui pts/3`, `codeagent chat`, `--yes`).
+    /// An answer, and who gave it (`tui pts/3`, `sprcode chat`, `--yes`).
     Answer { answer: Answer, by: String },
     /// No one can answer: a permission question counts as denied, a limit
     /// question as "stop".

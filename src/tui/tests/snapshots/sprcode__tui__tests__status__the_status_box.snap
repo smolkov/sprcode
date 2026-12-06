@@ -23,7 +23,7 @@ Session
   last active  2h 08m ago                                                       
   clients      2: chat pts/5 (watching), tui pts/3 (this)                       
   queued       1 message                                                        
-  saved in     ~/.local/state/codeagent/sessions/1  (1.2 MB)                    
+  saved in     ~/.local/state/sprcode/sessions/1  (1.2 MB)                      
                                                                                 
 Model                                                                           
   model        anthropic/sonnet  (claude-sonnet-5-5)                            

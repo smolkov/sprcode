@@ -1,6 +1,6 @@
 //! Plain-text output of a session for terminals and scripts: tool lines,
-//! notices, questions and answers read as lines. Used by `codeagent run` and
-//! `codeagent chat`.
+//! notices, questions and answers read as lines. Used by `sprcode run` and
+//! `sprcode chat`.
 
 pub mod agents;
 pub mod ansi;
@@ -87,7 +87,7 @@ pub fn input_tokens(input: u64, cached: u64) -> String {
     }
 }
 
-/// What `/usage` in `codeagent chat` prints.
+/// What `/usage` in `sprcode chat` prints.
 pub fn usage_line(usage: TokenTotals, context: u64) -> String {
     format!(
         "tokens: in {}, out {}; context {}",

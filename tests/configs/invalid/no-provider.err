@@ -1,2 +1,2 @@
-codeagent: CONFIG: no provider is defined
-codeagent: CONFIG:2: default_model: unknown model `anthropic/sonnet`; no models are configured
+sprcode: CONFIG: no provider is defined
+sprcode: CONFIG:2: default_model: unknown model `anthropic/sonnet`; no models are configured

@@ -9,7 +9,7 @@ running on the server; the session row counts the ones waiting for an answer to 
 question (see [`sessions.md`](sessions.md), "Background work"), so the user
 knows to switch to them.
 
-The session list opens with `Ctrl-S`, `/sessions`, or `codeagent attach` without a
+The session list opens with `Ctrl-S`, `/sessions`, or `sprcode attach` without a
 name:
 
 ```
@@ -53,7 +53,7 @@ name:
 | `/`         | Filter: edit the filter text in the line above the keys. |
 | `n`         | New session: asks for the workspace (default: the attached session's; `~` is the home directory, a relative path starts there) and the name (empty: the default name), then opens the model picker on `default_model`; `Enter` there creates the session and attaches. `Esc` goes back one step; in the picker it creates nothing. |
 | `r`         | Rename the selected session, in place; `Enter` renames, `Esc` goes back. A refused name is shown in the list. |
-| `Esc`       | Clear the marks if any; else clear the filter if set; else close the list, stay on the current session. Where the list stands for a choice not yet made (after the attached session ended, or for `codeagent attach` without a name), `Esc` exits the TUI. |
+| `Esc`       | Clear the marks if any; else clear the filter if set; else close the list, stay on the current session. Where the list stands for a choice not yet made (after the attached session ended, or for `sprcode attach` without a name), `Esc` exits the TUI. |
 
 Marks belong to sessions, not to rows: they stay through the refresh and a
 change of the filter. A session the server no longer lists loses its mark.
@@ -105,7 +105,7 @@ the list stays open.
 `/new [NAME]` creates a session in the attached session's workspace the same
 way: the model picker opens on `default_model`, so `Enter` alone starts the new
 session with it. If other sessions work in that workspace, the new session's
-conversation starts with the note `codeagent new` prints.
+conversation starts with the note `sprcode new` prints.
 
 ## Switching sessions
 
@@ -124,7 +124,7 @@ conversation starts with the note `codeagent new` prints.
 - If the attached session is killed (by this or another client), the TUI
   shows a notice and opens the session list. If no session is left, the list
   says `no sessions` and offers `n` new or `Esc` exit. `Esc` exits with `0`.
-  Until the list is there, any key exits. For `codeagent server stop` the TUI
+  Until the list is there, any key exits. For `sprcode server stop` the TUI
   opens no list: the notice, the input is disabled, and any key exits with
   `0`; it does not start the server again.
 - If the connection to the server is lost, the TUI shows "server

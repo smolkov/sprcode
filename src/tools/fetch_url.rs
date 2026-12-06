@@ -416,7 +416,7 @@ fn client(env: &Env) -> Result<reqwest::Client, Stop> {
         .dns_resolver(Arc::new(Guard { env: env.clone() }))
         .connect_timeout(TIMEOUT)
         .tls_certs_merge(bundled)
-        .user_agent(concat!("codeagent/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("sprcode/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| Stop(format!("HTTP client: {e}")))
 }

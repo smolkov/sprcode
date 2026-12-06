@@ -1,5 +1,5 @@
-//! `codeagent agents`: list the agents a workspace would find (see
-//! `spec/command.md`, "codeagent agents", and `spec/agents.md`).
+//! `sprcode agents`: list the agents a workspace would find (see
+//! `spec/command.md`, "sprcode agents", and `spec/agents.md`).
 
 use std::path::PathBuf;
 

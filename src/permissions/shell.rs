@@ -873,10 +873,10 @@ mod tests {
             (t.lead_var.as_deref(), t.text.as_str(), t.dynamic),
             (Some("TMPDIR"), "/a.txt", true)
         );
-        let t = target("echo > \"${CODEAGENT_TMP}/b c\"");
+        let t = target("echo > \"${SPRCODE_TMP}/b c\"");
         assert_eq!(
             (t.lead_var.as_deref(), t.text.as_str()),
-            (Some("CODEAGENT_TMP"), "/b c")
+            (Some("SPRCODE_TMP"), "/b c")
         );
         assert_eq!(target("echo > $TMPDIR/$X").lead_var, None);
         assert_eq!(target("echo > $TMPDIR/`x`").lead_var, None);

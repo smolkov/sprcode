@@ -1,4 +1,4 @@
-//! `report`: the model hands in the result of `codeagent run --report` (see
+//! `report`: the model hands in the result of `sprcode run --report` (see
 //! `spec/tools-model.md`, "report", and RFC 0027). Pure: the agent keeps the
 //! report; this checks the arguments and makes the spec.
 

@@ -72,7 +72,7 @@ fn settings(unicode: bool, colour: bool) -> Settings {
             unicode_locale: unicode,
             theme_env: None,
             offset: 3600,
-            user_file: "/home/u/.config/codeagent/config.toml".into(),
+            user_file: "/home/u/.config/sprcode/config.toml".into(),
             home: Some("/home/u".into()),
         },
         warnings: Vec::new(),

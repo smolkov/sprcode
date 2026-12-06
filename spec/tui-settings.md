@@ -10,7 +10,7 @@ two footer rows (RFC 0024); the conversation and the input are not drawn
 while it is open, and the input's text is kept:
 
 ```
-── Settings ─ ~/.config/codeagent/config.toml ──────────────────────────────────────
+── Settings ─ ~/.config/sprcode/config.toml ──────────────────────────────────────
   theme              terminal  Colour theme
   symbols            auto      Unicode or ASCII symbols
 ▶ mouse             *on        Capture the mouse: wheel, drag copies
@@ -39,7 +39,7 @@ Enter change ─ Left/Right value ─ d default ─ s save ─ Esc close
 - One row per key, with the value and a description; the line under the list
   explains the selected key. A key the file does not set shows its default,
   dim. `*` marks a value changed and not saved.
-- The `theme` row says when something else decides it: `⚠ CODEAGENT_THEME=nord for
+- The `theme` row says when something else decides it: `⚠ SPRCODE_THEME=nord for
   this run`, or `⚠ colours are off (NO_COLOR)`. `symbols = unicode` in a locale
   that is not UTF-8 is marked too, and still applied.
 - **Preview:** a change applies to this TUI at once; other TUIs see it only once
@@ -121,7 +121,7 @@ picker.
 - `/theme NAME` does the same without the list; an unknown name is a notice
   that names `/theme`, and the input stays. After `/theme ` the argument list
   offers the theme names.
-- With `CODEAGENT_THEME` set, the title says so. A theme taken in the list wins over
+- With `SPRCODE_THEME` set, the title says so. A theme taken in the list wins over
   it for the rest of the run, and is saved for later runs.
 - With `NO_COLOR` the title says that colours are off.
 
@@ -161,14 +161,14 @@ language:
   themes use the syntax colours of the same scheme: `atom-one-dark`, `nord`,
   `gruvbox-dark`, `emacs`, `flexoki-dark`, `flexoki-light`,
   `material-oceanic`, `monokai`, `nightfox`, `one-light`, `textual-dark` and
-  `tokyo-night` are `codeagent`'s own, made from each scheme's palette
+  `tokyo-night` are `sprcode`'s own, made from each scheme's palette
   (keywords, strings, numbers, functions, types, variables, operators, tags,
   comments in italic); `solarized-light` uses `Solarized (light)` and
   `solarized-dark` `Solarized (dark)`. In
   them, as in the published schemes, every word the grammar calls storage
   (`let`, `fn`, `struct`, also `i32`) has the keyword colour, and type
   names (`P` in `struct P`, `String`) the type colour. `ansi`
-  is `codeagent`'s own too, on the terminal's 16 colours: keywords magenta, strings
+  is `sprcode`'s own too, on the terminal's 16 colours: keywords magenta, strings
   green, numbers and constants yellow, functions blue, types cyan, comments
   bright black and italic. There the words that start a definition (`fn`,
   `struct`, `enum`, `impl`, `class`) are keywords; other storage words

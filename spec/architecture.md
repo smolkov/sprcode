@@ -1,6 +1,6 @@
 # Architecture
 
-How `codeagent` is divided into parts, what each part owns, and how the parts talk
+How `sprcode` is divided into parts, what each part owns, and how the parts talk
 to each other. This file describes structure and data flow. Behaviour is
 described in the topic files it links to. If this file and a topic file
 disagree, the topic file wins.
@@ -9,19 +9,19 @@ Statements marked **(assumption)** need a decision from the user.
 
 ## Overview
 
-`codeagent` is one binary that runs in one of three roles:
+`sprcode` is one binary that runs in one of three roles:
 
 | Role | Started by | Lives | Does |
 |------|------------|-------|------|
-| Client | `codeagent`, `codeagent attach`, `codeagent chat`, `codeagent ls`, … | As long as the command | Talks to the server; shows sessions and questions; sends user input and answers. |
-| Server | The first client that needs one, or `codeagent server` | Until idle for 60 s | Owns all sessions, runs their agent loops and tools, saves them and resumes saved ones. |
-| One-shot | `codeagent run`, `codeagent TASK...` | One task | Runs one temporary session in its own process, without a server. |
+| Client | `sprcode`, `sprcode attach`, `sprcode chat`, `sprcode ls`, … | As long as the command | Talks to the server; shows sessions and questions; sends user input and answers. |
+| Server | The first client that needs one, or `sprcode server` | Until idle for 60 s | Owns all sessions, runs their agent loops and tools, saves them and resumes saved ones. |
+| One-shot | `sprcode run`, `sprcode TASK...` | One task | Runs one temporary session in its own process, without a server. |
 
 ```
   clients (one process each)                      server (one per user)
  ┌──────────────────────────┐                  ┌──────────────────────────────────────┐
- │ TUI            codeagent chat │                  │ session registry                     │
- │ codeagent ls/send/kill/new    │   Unix socket    │   ┌─ session "codeagent" ───────────────┐ │
+ │ TUI            sprcode chat │                  │ session registry                     │
+ │ sprcode ls/send/kill/new    │   Unix socket    │   ┌─ session "sprcode" ───────────────┐ │
  │ web UI bridge (later)    │◀────────────────▶│   │ state, history, session rules  │ │
  └──────────────────────────┘  versioned JSON  │   │ agent loop                     │ │
                                commands ▶      │   │   ├─ context                   │ │
@@ -35,7 +35,7 @@ Statements marked **(assumption)** need a decision from the user.
                                                │ config (loaded, watched, reloaded)   │
                                                └──────────────────────────────────────┘
 
-  one-shot: codeagent run = client output + one session + agent loop, in one process
+  one-shot: sprcode run = client output + one session + agent loop, in one process
 ```
 
 ## Components
@@ -64,7 +64,7 @@ Statements marked **(assumption)** need a decision from the user.
 Each component uses only components below it; nothing calls upwards.
 
 ```
- commands · TUI · codeagent chat             (clients: show and send)
+ commands · TUI · sprcode chat             (clients: show and send)
  client · protocol                      (transport)
  server · session                       (state and lifetime)
  agent loop                             (one turn)
@@ -90,8 +90,8 @@ exist yet; they are added when the work on them starts. When files are added,
 moved or removed, this tree is updated in the same change.
 
 ```
-codeagent/
-├── Cargo.toml, Cargo.lock      one crate, one binary `codeagent`
+sprcode/
+├── Cargo.toml, Cargo.lock      one crate, one binary `sprcode`
 ├── clippy.toml                 lint settings (never-crash rules)
 ├── readme.md                   user-facing overview and status
 ├── AGENTS.md                   rules for the coding agent on this repository
@@ -115,7 +115,7 @@ codeagent/
 │   │   ├── mod.rs              `Command`: name, run
 │   │   └── run.rs, new.rs, attach.rs, ls.rs, kill.rs, send.rs, export.rs, import.rs,
 │   │       models.rs, skills.rs, commit.rs, server.rs, completion.rs
-│   │   └── chat/               codeagent chat: mod.rs (options, --list, script form),
+│   │   └── chat/               sprcode chat: mod.rs (options, --list, script form),
 │   │                           talk.rs (conversation), questions.rs (--questions)
 │   ├── lsp/                    language servers (config.md, "LSP")
 │   │   ├── mod.rs              `lsp::Error`
@@ -171,12 +171,12 @@ codeagent/
 │   │   ├── html.rs             HTML as text for fetch_url, linear, on html5ever's tokenizer
 │   │   ├── todo.rs             the `todo` tool: spec, check
 │   │   ├── lsp.rs              the `lsp` tool, the start question, errors after edits
-│   │   ├── report.rs           the `report` tool of `codeagent run --report`: spec, check
+│   │   ├── report.rs           the `report` tool of `sprcode run --report`: spec, check
 │   │   ├── question.rs         details of permission questions
 │   │   ├── walk.rs             directory walking for list and search
 │   │   ├── text.rs             binary files, safe writing, similar names
 │   │   └── output.rs           results and their size limits
-│   ├── report/                 reports of `codeagent run --report` (command.md, "Reports")
+│   ├── report/                 reports of `sprcode run --report` (command.md, "Reports")
 │   │   ├── mod.rs              facts from events, the report, Markdown and JSON
 │   │   ├── work.md             the frame of the task
 │   │   └── tests.rs
@@ -239,10 +239,10 @@ codeagent/
 │   │   │                       status and session rows, popups, model picker
 │   │   ├── snapshots/          expected frames (insta)
 │   │   └── tests.rs            state tests and frames with TestBackend
-│   ├── text/                   plain-text output for codeagent run and codeagent chat
+│   ├── text/                   plain-text output for sprcode run and sprcode chat
 │   │   ├── events.rs           tool lines, notices, the final answer
 │   │   ├── ansi.rs             colours, used when the terminal has them
-│   │   ├── conversation.rs     a conversation as streamed text (codeagent chat)
+│   │   ├── conversation.rs     a conversation as streamed text (sprcode chat)
 │   │   ├── question.rs         questions as text, colour, pager hint
 │   │   ├── dialog.rs           answering a question line by line
 │   │   ├── asker.rs            `LineAsker`: answers read as lines
@@ -256,7 +256,7 @@ codeagent/
 └── tests/                      tests of the binary and live tests
     ├── cli.rs, completion.rs, models.rs
     ├── live.rs                 against real APIs, ignored by default
-    ├── run.rs                  codeagent run against a local server
+    ├── run.rs                  sprcode run against a local server
     ├── server.rs               the server and session commands as processes
     ├── configs.rs              the sample configurations load or fail as expected
     ├── configs/                sample configurations: valid/, invalid/ (with .err), project/
@@ -266,7 +266,7 @@ codeagent/
 ```
 
 Unit tests live next to their code (`#[cfg(test)]`, `config/tests.rs`,
-`provider/tests_http.rs`); `tests/` holds tests that run the `codeagent` binary or
+`provider/tests_http.rs`); `tests/` holds tests that run the `sprcode` binary or
 need the network. Build output goes to `target/`, the spec book to
 `target/spec-book/`.
 
@@ -275,8 +275,8 @@ need the network. Build output goes to `target/`, the spec book to
 | State | Owner | Others see |
 |-------|-------|------------|
 | Configuration | Server (one-shot: its process) | A snapshot, taken by each session when it is created and replaced on reload for new requests. |
-| History, model, session rules, open question, limits | The session | Events; the full event log on attach. Saved to `$XDG_STATE_HOME/codeagent/sessions/` as it changes (see [`sessions.md`](sessions.md), "Persistence"). |
-| Session list and names | Server registry | `codeagent ls`, the TUI session list. |
+| History, model, session rules, open question, limits | The session | Events; the full event log on attach. Saved to `$XDG_STATE_HOME/sprcode/sessions/` as it changes (see [`sessions.md`](sessions.md), "Persistence"). |
+| Session list and names | Server registry | `sprcode ls`, the TUI session list. |
 | Language server processes | The server's LSP pool (one-shot: its process) | `/lsp` (`lsp_status`). Which servers a session may use is the session's: the start question is asked per session. |
 | Scroll position, expanded entries, unsent input, theme | Each TUI | Nobody. |
 | API keys | Provider, in memory, after first use | Nobody; never logged or sent to clients. |
@@ -297,14 +297,14 @@ message per line (at most 16 MiB). Every message is an object with a
 `type`. The first message in each direction is `hello` with the protocol
 version (now `17`; RFC 0036 made it `17` with the `agents` and `set_agent` requests and the `agent_changed` event; RFC 0046 made it `12` with the `todo_changed` event, `13` with the question details of `move_file` and `delete_file`, `14` with those of `fetch_url`, and `15` with `stop_command`; RFC 0047 made it `16` with the `images_made` event, the question details of `generate_image` and the `generate_image` request); on a mismatch the server sends `error` and closes the
 connection, and the message tells the user to restart the server with
-`codeagent server stop` (see [`sessions.md`](sessions.md), "Server"). The code
+`sprcode server stop` (see [`sessions.md`](sessions.md), "Server"). The code
 is in `src/protocol/`.
 
 Message kinds:
 
 | Direction | Kind | Content |
 |-----------|------|---------|
-| client → server | `hello` | Protocol version; client kind (`tui`, `chat`, `cli`, `bridge`) and name (e.g. `tui pts/3`, `codeagent chat`), which is shown as who answered; whether it answers questions. |
+| client → server | `hello` | Protocol version; client kind (`tui`, `chat`, `cli`, `bridge`) and name (e.g. `tui pts/3`, `sprcode chat`), which is shown as who answered; whether it answers questions. |
 | client → server | `request` | An id and a command: `new`, `list`, `kill`, `rename`, `attach`, `detach`, `send` (message, with images in base64, RFC 0034), `set_model`, `skills`, `set_skills`, `agents`, `set_agent`, `cancel`, `answer`, `export`, `import` (answered with the session and the session rules it left out, RFC 0035, and the names of the active skills and the number of queued messages it left out, RFC 0048; both optional on the wire, so the protocol version stays the same), `status`, `session_status`, `global_stats`, `models`, `lsp_status`, `lsp_restart`, `lsp_stop`, `stop_command` (a session and the id of a background command, RFC 0046), `generate_image` (a session, a path and a prompt: `/image-gen`, RFC 0047), `stop`. Each gets exactly one `response`. Sessions are named by their current name; `attach`, `send`, `set_model`, `set_skills` and `set_agent` resume a saved session. |
 | server → client | `hello` | Protocol version and the server's PID. |
 | server → client | `response` | The request's id and its `result`: `ok` with a payload (`done`, a session, the session list, the status, a session's status, the global statistics, the models; a session is its id, name, workspace, model, state, created and last updated time, turns, queued messages, open question, token totals, agent, and for a session in a turn what it does now and when the turn started, RFC 0036) or `error` with a message, marked `usage` when the request itself was wrong (the command then exits `2`). |
@@ -331,7 +331,7 @@ Session events, in the order they happen:
 | `text_delta`, `text_done` | Streamed model text. |
 | `tool_call` | A tool call and its state: `pending`, `waiting`, `running`, `done`, `error`, `denied`, `cancelled`; with output as it arrives, and once its `details` (as a permission question shows them: the diff of an edit, the command and its directory). |
 | `question`, `question_closed` | A question with all its details, and its answer with the client that gave it (see [`sessions.md`](sessions.md), "Questions"). |
-| `usage` | Tokens of a request, context size, and the request's `provider/model` (none in a log of an older `codeagent`). The session sums them; the session info has the totals as `usage`. |
+| `usage` | Tokens of a request, context size, and the request's `provider/model` (none in a log of an older `sprcode`). The session sums them; the session info has the totals as `usage`. |
 | `images_made` | An image model made images (RFC 0047): its `provider/model`, `images`, and the `input_tokens` and `output_tokens` it reported (left out when `0`). Not a `usage`: it is no request of the chat model and does not change the context (see [`tools-images.md`](tools-images.md)). |
 | `error` | A provider or session error that ended a request or turn. |
 | `retry` | A model request failed and is tried again: the attempt (from 1), `max_retries` and the reason. |
@@ -339,11 +339,11 @@ Session events, in the order they happen:
 | `agent_changed` | The session's agent changed: `from`, the agent before, and `agent`, as read from its file then: name, source, file, instructions, model, temperature, steps, tools left out, tool defaults and rules with their lines, colour (see [`agents.md`](agents.md), "Saving"). |
 | `skills_changed` | The active skills changed: `added`, the skills turned on with their directory and text, and `removed`, the names turned off (see [`skills.md`](skills.md)). |
 | `todo_changed` | The model's task list, whole, as `items` with `text` and `state` (`pending`, `active`, `done`); it replaces the last one, and an empty list clears it (see [`tools-model.md`](tools-model.md), "todo"). |
-| `model_changed`, `renamed`, `ended` | Session settings and lifetime; `model_changed` has the new model and, as `from`, the old one (none in a log of an older `codeagent`); `ended` has a reason: `killed`, `failed`, `server stopped`. |
+| `model_changed`, `renamed`, `ended` | Session settings and lifetime; `model_changed` has the new model and, as `from`, the old one (none in a log of an older `sprcode`); `ended` has a reason: `killed`, `failed`, `server stopped`. |
 
 The `models` request answers with the models of the server's configuration, in
 config order (`model`, `provider`, `name`, `id`, `context_window`, `default`,
-`key` as in `codeagent models --json`, without running `api_key_cmd`), the path of
+`key` as in `sprcode models --json`, without running `api_key_cmd`), the path of
 the user config file, and `default_from` (`user`, `project`, `env`): what sets
 the default. It may name a `workspace`; then the default is the one new
 sessions there get, with that workspace's project file. Both fields are
@@ -362,7 +362,7 @@ the upstream as last fetched (absent without one), and `operation` (`merge`,
 for a saved session, outside a repository, when it cannot be read and with
 `[tui] git = false`. It is optional on the wire, so the protocol version
 stays the same, and no event carries it, so it never goes into the session
-log. The server reads it with the safe runner of `codeagent commit`
+log. The server reads it with the safe runner of `sprcode commit`
 ([`commit.md`](commit.md), "Git"), in calls that do not look at the work
 tree or the index, at most 2 s and 64 KiB of output each time, on a task of
 its own: when the session starts or is resumed; after each final
@@ -501,7 +501,7 @@ version is a bug, not an expected case; a new kind needs a new version.
 
 ## Trust boundaries
 
-What is trusted, from whom `codeagent` protects what, and the guard for each
+What is trusted, from whom `sprcode` protects what, and the guard for each
 entry point: [`security.md`](security.md). In short: the user file and the
 clients are trusted; the project file, model output, tool output, language
 servers, child processes, imported files and the provider's answers are

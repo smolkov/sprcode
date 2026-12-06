@@ -7,7 +7,7 @@
 #   ci/audit.sh dates [FILE]  only the review dates (FILE: deny.toml)
 #
 # Run it when Cargo.lock or deny.toml changes; the pipelines run it daily
-# and before every release. CODEAGENT_TODAY (YYYY-MM-DD) replaces today's
+# and before every release. SPRCODE_TODAY (YYYY-MM-DD) replaces today's
 # date, for tests.
 
 . "$(dirname -- "$0")/common.sh"
@@ -17,7 +17,7 @@
 review_dates() {
     file=$1
     [ -f "$file" ] || fail "$file not found"
-    today=${CODEAGENT_TODAY:-$(date +%F)}
+    today=${SPRCODE_TODAY:-$(date +%F)}
     problems=$(awk -v today="$today" '
         /^\[/ { in_adv = ($0 == "[advisories]") }
         in_adv && /id *= *"/ {

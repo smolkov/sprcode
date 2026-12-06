@@ -23,8 +23,8 @@ fn permission(details: Details) -> Question {
     Question {
         id: "q7".into(),
         session: SessionRef {
-            name: "codeagent".into(),
-            workspace: "~/ws/codeagent".into(),
+            name: "sprcode".into(),
+            workspace: "~/ws/sprcode".into(),
         },
         opened: 1_793_491_200,
         turn: TurnInfo {
@@ -72,7 +72,7 @@ fn questions_round_trip() {
 
     let command = permission(Details::RunCommand {
         command: "cargo test > out.txt".into(),
-        cwd: "~/ws/codeagent".into(),
+        cwd: "~/ws/sprcode".into(),
         timeout_s: 120,
         env: vec![("A".into(), "1".into())],
         parts: vec![PartDecision {
@@ -185,7 +185,7 @@ fn events_round_trip() {
                 answer: Answer::AllowAlways {
                     rules: vec!["run_command(ls)".into()],
                 },
-                by: "codeagent chat".into(),
+                by: "sprcode chat".into(),
             },
         },
         SessionEvent::QuestionClosed {
@@ -223,7 +223,7 @@ fn wire_format() {
     let request = ClientMessage::Request {
         id: 4,
         request: Request::Answer {
-            session: "codeagent".into(),
+            session: "sprcode".into(),
             question: "q3".into(),
             answer: Answer::DenyMessage { text: "no".into() },
         },
@@ -231,23 +231,23 @@ fn wire_format() {
     assert_eq!(
         serde_json::to_value(&request).unwrap(),
         json!({"type": "request", "id": 4, "request": {
-            "command": "answer", "session": "codeagent", "question": "q3",
+            "command": "answer", "session": "sprcode", "question": "q3",
             "answer": {"choice": "deny_message", "text": "no"}}})
     );
     let response = ServerMessage::Response {
         id: 4,
-        result: Outcome::Error(ErrorReply::failed("already answered by codeagent chat")),
+        result: Outcome::Error(ErrorReply::failed("already answered by sprcode chat")),
     };
     assert_eq!(
         serde_json::to_value(&response).unwrap(),
         json!({"type": "response", "id": 4,
-               "result": {"error": {"message": "already answered by codeagent chat"}}})
+               "result": {"error": {"message": "already answered by sprcode chat"}}})
     );
     assert_eq!(round_trip(&response), response);
     let hello = ClientMessage::Hello(ClientHello {
         version: VERSION,
         kind: ClientKind::Chat,
-        name: "codeagent chat".into(),
+        name: "sprcode chat".into(),
         answers: true,
     });
     assert_eq!(round_trip(&hello), hello);
@@ -337,7 +337,7 @@ fn models_round_trip() {
                 default: true,
                 key: "missing".into(),
             }],
-            config: PathBuf::from("/home/u/.config/codeagent/config.toml"),
+            config: PathBuf::from("/home/u/.config/sprcode/config.toml"),
             default_from: DefaultFrom::Env,
         }),
     };
@@ -352,7 +352,7 @@ fn models_round_trip() {
 
 #[test]
 fn model_changed_without_from() {
-    // A log of an older `codeagent` has no `from`, and none is written when empty.
+    // A log of an older `sprcode` has no `from`, and none is written when empty.
     let old: SessionEvent =
         serde_json::from_value(json!({"event": "model_changed", "model": "a/b"})).unwrap();
     assert_eq!(
@@ -419,11 +419,11 @@ fn session_info_of_an_older_server() {
 fn lsp_requests_and_answers() {
     let restart = Request::LspRestart {
         name: "rust-analyzer".into(),
-        root: "/ws/codeagent".into(),
+        root: "/ws/sprcode".into(),
     };
     assert_eq!(
         serde_json::to_value(&restart).unwrap(),
-        json!({"command": "lsp_restart", "name": "rust-analyzer", "root": "/ws/codeagent"})
+        json!({"command": "lsp_restart", "name": "rust-analyzer", "root": "/ws/sprcode"})
     );
     assert_eq!(round_trip(&restart), restart);
     assert_eq!(
@@ -457,7 +457,7 @@ fn lsp_requests_and_answers() {
 
 #[test]
 fn totals_count_cached_input_and_read_old_logs() {
-    // A log of an older codeagent has no cache fields.
+    // A log of an older sprcode has no cache fields.
     let old: SessionEvent = serde_json::from_str(
         r#"{"event":"usage","input_tokens":10,"output_tokens":1,"context_tokens":11}"#,
     )

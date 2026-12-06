@@ -49,7 +49,7 @@ const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 pub struct Options {
     /// The runtime directory with the socket.
     pub dir: PathBuf,
-    /// Where sessions are saved: `$XDG_STATE_HOME/codeagent/sessions`.
+    /// Where sessions are saved: `$XDG_STATE_HOME/sprcode/sessions`.
     pub sessions_dir: PathBuf,
     /// Exit after this long without sessions and clients.
     pub idle: Duration,
@@ -231,7 +231,7 @@ pub async fn serve(options: Options) -> Result<()> {
 }
 
 /// Removes the scratch directories of sessions that no longer exist: not
-/// saved, and not a `codeagent run` that still runs (RFC 0029).
+/// saved, and not a `sprcode run` that still runs (RFC 0029).
 fn sweep_scratch(shared: &Shared) {
     let saved: std::collections::HashSet<String> = std::fs::read_dir(&shared.sessions_dir)
         .map(|entries| {
@@ -493,7 +493,7 @@ async fn hello(
 pub fn version_mismatch(server: u32, client: &str) -> String {
     format!(
         "the server speaks protocol version {server} and this client version {client}; \
-         restart the server with `codeagent server stop`"
+         restart the server with `sprcode server stop`"
     )
 }
 

@@ -1,1 +1,1 @@
-codeagent: CONFIG:2: default_model: unknown model `anthropic/opus`; configured: anthropic/sonnet
+sprcode: CONFIG:2: default_model: unknown model `anthropic/opus`; configured: anthropic/sonnet

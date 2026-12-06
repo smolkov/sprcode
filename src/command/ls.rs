@@ -1,4 +1,4 @@
-//! `codeagent ls` (see `spec/command.md`).
+//! `sprcode ls` (see `spec/command.md`).
 
 use clap::Args;
 use serde_json::{Value, json};

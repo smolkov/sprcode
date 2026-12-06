@@ -353,42 +353,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "codeagent"
-version = "1.1.0"
-dependencies = [
- "clap",
- "clap_complete",
- "crossterm",
- "futures-util",
- "globset",
- "html5ever",
- "ignore",
- "indexmap",
- "insta",
- "lsp-types",
- "nix 0.31.3",
- "pulldown-cmark",
- "ratatui",
- "regex",
- "reqwest",
- "serde",
- "serde_json",
- "similar 3.2.1",
- "syntect",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "toml",
- "toml_edit",
- "tracing",
- "tracing-subscriber",
- "unicode-width",
- "url",
- "webpki-root-certs",
-]
-
-[[package]]
 name = "colorchoice"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2586,6 +2550,42 @@ checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "sprcode"
+version = "1.1.0"
+dependencies = [
+ "clap",
+ "clap_complete",
+ "crossterm",
+ "futures-util",
+ "globset",
+ "html5ever",
+ "ignore",
+ "indexmap",
+ "insta",
+ "lsp-types",
+ "nix 0.31.3",
+ "pulldown-cmark",
+ "ratatui",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "similar 3.2.1",
+ "syntect",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "toml",
+ "toml_edit",
+ "tracing",
+ "tracing-subscriber",
+ "unicode-width",
+ "url",
+ "webpki-root-certs",
 ]
 
 [[package]]

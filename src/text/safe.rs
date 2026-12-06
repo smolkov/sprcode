@@ -1,4 +1,4 @@
-//! Text from outside `codeagent` made safe for a terminal (RFC 0035).
+//! Text from outside `sprcode` made safe for a terminal (RFC 0035).
 //!
 //! Model text, tool output and questions may hold escape sequences (OSC 52
 //! writes the clipboard, `ESC [ 2K` erases a line) or characters that

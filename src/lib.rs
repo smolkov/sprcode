@@ -1,4 +1,4 @@
-//! `codeagent`: AI coding agent for the terminal. Behaviour: `spec/`.
+//! `sprcode`: AI coding agent for the terminal. Behaviour: `spec/`.
 
 pub mod agents;
 pub mod child;

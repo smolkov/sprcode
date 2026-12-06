@@ -1,5 +1,5 @@
-//! Agents as text: `codeagent agents` and `/agent` in `codeagent chat` (see
-//! `spec/command.md`, "codeagent agents").
+//! Agents as text: `sprcode agents` and `/agent` in `sprcode chat` (see
+//! `spec/command.md`, "sprcode agents").
 
 use std::path::Path;
 
@@ -142,7 +142,7 @@ fn about(agent: &AgentInfo, changed: bool) -> String {
     parts.join("; ")
 }
 
-/// The running sessions as `/agents running` in `codeagent chat` prints
+/// The running sessions as `/agents running` in `sprcode chat` prints
 /// them: the session attached marked `*`, its agent, model, state, what it
 /// does now, how long its turn has run and its tokens. `now_ms`:
 /// milliseconds since 1970.

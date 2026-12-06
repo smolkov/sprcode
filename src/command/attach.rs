@@ -1,4 +1,4 @@
-//! `codeagent attach` (see `spec/command.md`).
+//! `sprcode attach` (see `spec/command.md`).
 
 use clap::Args;
 use clap_complete::ArgValueCompleter;

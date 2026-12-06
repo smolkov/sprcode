@@ -27,7 +27,7 @@ ignore = [
 ]
 
 [licenses]
-# codeagent is MIT OR Apache-2.0; these licences of dependencies are compatible.
+# sprcode is MIT OR Apache-2.0; these licences of dependencies are compatible.
 allow = [
   "MIT",
   "MIT-0",

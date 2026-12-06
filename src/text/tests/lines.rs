@@ -1,4 +1,4 @@
-//! Tool lines, the final answer and token counts of `codeagent run`.
+//! Tool lines, the final answer and token counts of `sprcode run`.
 
 use super::*;
 
@@ -62,7 +62,7 @@ fn tool_lines_and_final_answer() {
          ✓ read_file src/main.rs (lines 1–3) — 3 lines\n\
          ✗ run_command cargo test — exit code 101\n\
          ⊘ run_command rm -rf / — denied by permission rule: deny run_command(rm)\n\
-         codeagent: rules added: allow run_command(cargo test)\n"
+         sprcode: rules added: allow run_command(cargo test)\n"
     );
     assert_eq!(answer.as_deref(), Some("The test fails.\nFix it?"));
 
@@ -87,7 +87,7 @@ fn text_of_a_turn_that_did_not_finish_goes_to_stderr() {
         end(EndReason::Failed),
     ];
     let (text, answer) = render(&events, true);
-    assert_eq!(text, "codeagent: error: connection reset\nHalf\n");
+    assert_eq!(text, "sprcode: error: connection reset\nHalf\n");
     assert_eq!(answer, None);
 }
 

@@ -28,7 +28,7 @@ false` turns it off.
 
 - Almost every repository that is worked on with coding agents has an
   `AGENTS.md` (or a `CLAUDE.md`). OpenCode, Claude Code, Codex and others
-  read it on their own. `codeagent` does not: today only `codeagent
+  read it on their own. `sprcode` does not: today only `sprcode
   commit` reads it (RFC 0013). In a session the model does not know the
   project's rules until it happens to read the file, and often it does
   not.
@@ -52,9 +52,9 @@ In:
 - The section in the system prompt, its place and its effect on the
   stable prefix and the prompt cache.
 - Reading again per turn, the event when the text changes, the notice.
-- `/status` in the TUI and in `codeagent chat`; `codeagent run`.
+- `/status` in the TUI and in `sprcode chat`; `sprcode run`.
 - `[context] instructions`.
-- `codeagent commit` using the same search.
+- `sprcode commit` using the same search.
 - The security row and the accepted risk.
 
 Out:
@@ -75,7 +75,7 @@ Two files, each optional, in this order: **(proposal)**
 
 | Source | Where | Names, the first found counts |
 |--------|-------|-------------------------------|
-| User | The directory of the user config file: `~/.config/codeagent/` (with `--config`, the directory of that file) | `AGENTS.md` |
+| User | The directory of the user config file: `~/.config/sprcode/` (with `--config`, the directory of that file) | `AGENTS.md` |
 | Project | The workspace root | `AGENTS.md`, `AGENT.md`, `agent.md`, then `CLAUDE.md` |
 
 - `CLAUDE.md` is read only when none of the three is there, so a
@@ -84,7 +84,7 @@ Two files, each optional, in this order: **(proposal)**
 - The workspace root is the session's workspace (`-C`, `DIR`), not the
   repository root: a session in a subdirectory of a repository reads the
   file of that directory. **(proposal; open question 2)**
-- The checks are those of `codeagent commit` (`spec/commit.md`, "Agent
+- The checks are those of `sprcode commit` (`spec/commit.md`, "Agent
   file"), so both read the same file:
   - a regular file, or a link to one inside the workspace; a link that
     leaves the workspace is not followed;
@@ -105,7 +105,7 @@ section ([`skills.md`](../spec/skills.md), "System prompt"): **(proposal)**
 Instructions for this project, from the user and from the workspace.
 Follow them; what the user says in the conversation wins over them.
 
-<instructions source="user" file="~/.config/codeagent/AGENTS.md">
+<instructions source="user" file="~/.config/sprcode/AGENTS.md">
 …
 </instructions>
 
@@ -164,21 +164,21 @@ session (also at the first turn), the session writes the event
   - later: `instructions changed: AGENTS.md`, or
     `instructions removed: AGENTS.md`;
   - with a cut file: `… (cut at 32000 characters)`.
-  The notice is a line like `model: …` in the TUI, in `codeagent chat` and
-  on standard error of `codeagent run`.
+  The notice is a line like `model: …` in the TUI, in `sprcode chat` and
+  on standard error of `sprcode run`.
 - An older client ignores the unknown event; it is a new protocol version
   (the next free one, `12` unless another RFC takes it first).
-- `codeagent export` and `codeagent import` carry the event; a log of an
-  older `codeagent` has none, and its sessions read the files from their
+- `sprcode export` and `sprcode import` carry the event; a log of an
+  older `sprcode` has none, and its sessions read the files from their
   next turn on.
 
 ### Status
 
-`/status` (TUI and `codeagent chat`) gets an **Instructions** line, after
+`/status` (TUI and `sprcode chat`) gets an **Instructions** line, after
 the skills:
 
 ```
-Instructions  AGENTS.md  1.1k tokens · ~/.config/codeagent/AGENTS.md  0.2k tokens
+Instructions  AGENTS.md  1.1k tokens · ~/.config/sprcode/AGENTS.md  0.2k tokens
 ```
 
 - The estimate is the characters divided by four, rounded up, as for
@@ -204,9 +204,9 @@ instructions = true   # read AGENTS.md and the user file; false: neither
 - A change applies from the next turn, because the files are read per
   turn.
 
-### codeagent commit
+### sprcode commit
 
-`codeagent commit` keeps its own prompt (`spec/commit.md`) and keeps
+`sprcode commit` keeps its own prompt (`spec/commit.md`) and keeps
 sending only the project file, at the repository root. The search moves
 from `src/commit/prompt.rs` to `src/context/instructions.rs` and both use
 it, so the names and checks cannot drift apart. `CLAUDE.md` as a fallback
@@ -301,10 +301,10 @@ New accepted risk:
 - Protocol: the event and the `session_status` field round trip; an
   unknown event is ignored by the client of the old version.
 - Persistence: resume, export and import with the event; a log without it.
-- `codeagent commit`: the existing tests pass with the moved search; one
+- `sprcode commit`: the existing tests pass with the moved search; one
   for `CLAUDE.md`.
 - Clients: the notice texts and the status line in the TUI and in
-  `codeagent chat` (unit tests on the renderers); a `codeagent run` end to
+  `sprcode chat` (unit tests on the renderers); a `sprcode run` end to
   end test against the local model server, checking that the request's
   system prompt has the file.
 
@@ -314,7 +314,7 @@ New accepted risk:
    - Status: todo
    - Files: `src/context/mod.rs`, `src/context/instructions.rs`,
      `src/lib.rs`, `src/commit/prompt.rs`
-   - Result: one search for both sources; `codeagent commit` uses it.
+   - Result: one search for both sources; `sprcode commit` uses it.
    - Tests: the `context::instructions` tests; the commit tests.
 2. **Configuration**
    - Status: todo
@@ -325,7 +325,7 @@ New accepted risk:
    - Status: todo
    - Files: `src/agent/prompt.rs`, `src/agent/mod.rs`,
      `spec/context.md`, `spec/agent-loop.md`
-   - Result: sessions and `codeagent run` send the instructions, read per
+   - Result: sessions and `sprcode run` send the instructions, read per
      turn.
    - Tests: the prompt and agent loop tests, without the event.
 4. **Event, protocol and status**
@@ -341,7 +341,7 @@ New accepted risk:
    - Files: `src/tui/`, `src/command/chat/`, `src/command/run/`,
      `src/text/status.rs`, `spec/tui.md`
    - Result: notices and the status line.
-   - Tests: the client tests and the `codeagent run` end to end test.
+   - Tests: the client tests and the `sprcode run` end to end test.
 6. **Spec, security, readme**
    - Status: todo
    - Files: `spec/readme.md`, `spec/SUMMARY.md`, `spec/commit.md`,
@@ -362,7 +362,7 @@ New accepted risk:
   prompt.** It would be trimmed and summarized with the history, and a
   change in the middle of a session would have nowhere to go.
 - **Read every instruction file from the workspace root down to the
-  current directory, as some agents do.** `codeagent` has no current
+  current directory, as some agents do.** `sprcode` has no current
   directory inside the workspace; the model moves around with paths.
   Files in subdirectories are open question 2.
 

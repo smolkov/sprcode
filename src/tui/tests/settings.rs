@@ -159,7 +159,7 @@ fn enter_takes_the_theme_and_saves_it_as_the_default() {
     };
     assert_eq!(
         path,
-        std::path::Path::new("/home/u/.config/codeagent/config.toml")
+        std::path::Path::new("/home/u/.config/sprcode/config.toml")
     );
     assert!(app.theme_list.is_none());
     assert_eq!(app.settings.tui.theme, "gruvbox-dark");
@@ -222,7 +222,7 @@ fn theme_names_in_the_argument_list() {
 }
 
 #[test]
-fn codeagent_theme_wins_until_a_theme_is_taken() {
+fn sprcode_theme_wins_until_a_theme_is_taken() {
     let mut app = app();
     app.settings.theming.theme_env = Some("light".into());
     let reloaded = || crate::tui::app::Reloaded {
@@ -385,7 +385,7 @@ fn frame_settings_ascii_editing_a_number() {
 }
 
 #[test]
-fn frame_settings_with_codeagent_theme() {
+fn frame_settings_with_sprcode_theme() {
     let mut app = settings_open();
     app.settings.theming.theme_env = Some("nord".into());
     insta::assert_snapshot!(screen(&mut app, 80, 24));

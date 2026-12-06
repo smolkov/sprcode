@@ -50,7 +50,7 @@ impl Http {
             // headers reqwest drops) and the conversation elsewhere
             // (RFC 0035).
             .redirect(reqwest::redirect::Policy::none())
-            .user_agent(concat!("codeagent/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("sprcode/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| ProviderError::new(ErrorKind::Network, format!("HTTP client: {e}")))?;
         Ok(Http { client, timeout })

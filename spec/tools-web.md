@@ -18,7 +18,7 @@ text (RFC 0046).
 
 - One `GET`, with `Accept-Encoding: identity`: nothing is decompressed.
   No cookies, no `Authorization`, no `Referer`; the user agent is
-  `codeagent/VERSION`. Never through a proxy, also when the environment
+  `sprcode/VERSION`. Never through a proxy, also when the environment
   names one: a proxy would resolve the host itself, out of reach of the
   address check below.
 - Refused before anything is sent: another scheme (`fetch_url reads http

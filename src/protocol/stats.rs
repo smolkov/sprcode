@@ -145,7 +145,7 @@ pub struct Stats {
     #[serde(default)]
     pub secrets_hidden: u64,
     /// Images made, by image model (RFC 0047); a log of an older
-    /// `codeagent` has none.
+    /// `sprcode` has none.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub images: BTreeMap<String, ImageCounts>,
 }
@@ -327,7 +327,7 @@ impl Stats {
 /// A client attached to the session.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClientInfo {
-    /// `tui pts/3`, `codeagent chat`.
+    /// `tui pts/3`, `sprcode chat`.
     pub name: String,
     /// Whether it answers questions; a client that only watches does not.
     pub answers: bool,

@@ -2,7 +2,7 @@
 source: src/tui/tests/settings.rs
 expression: text
 ---
--- Settings - /home/u/.config/codeagent/config.toml ----------------------------
+-- Settings - /home/u/.config/sprcode/config.toml ------------------------------
   theme              terminal  Colour theme                                     
   symbols            auto      Unicode or ASCII symbols                         
   mouse              on        Capture the mouse: wheel, drag copies            

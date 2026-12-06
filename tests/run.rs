@@ -1,4 +1,4 @@
-//! `codeagent run` as a process, against a local server that speaks the
+//! `sprcode run` as a process, against a local server that speaks the
 //! `openai-compatible` streaming format (`support`).
 
 #![allow(
@@ -178,8 +178,7 @@ fn secret_files_are_denied_with_yes() {
     );
     assert!(!content.contains("hunter2"));
     // Nothing of the file reached the log either.
-    let log =
-        fs::read_to_string(env.root.join("state/codeagent/codeagent.log")).unwrap_or_default();
+    let log = fs::read_to_string(env.root.join("state/sprcode/sprcode.log")).unwrap_or_default();
     assert!(!log.contains("hunter2"));
 }
 
@@ -194,7 +193,7 @@ fn task_from_stdin() {
 
     let out = env.run_with_input(&["run", "-"], " \n");
     assert_eq!(out.status.code(), Some(2));
-    assert_eq!(stderr(&out), "codeagent: the task is empty\n");
+    assert_eq!(stderr(&out), "sprcode: the task is empty\n");
 }
 
 #[test]
@@ -230,7 +229,7 @@ fn provider_error_exits_1() {
     let out = env.run(&["hi"]);
     assert_eq!(out.status.code(), Some(1));
     assert!(
-        stderr(&out).starts_with("codeagent: error: "),
+        stderr(&out).starts_with("sprcode: error: "),
         "{}",
         stderr(&out)
     );
@@ -245,7 +244,7 @@ fn limit_reached_exits_1() {
     let out = env.run(&["list"]);
     assert_eq!(out.status.code(), Some(1));
     assert!(
-        stderr(&out).ends_with("codeagent: limit reached\n"),
+        stderr(&out).ends_with("sprcode: limit reached\n"),
         "{}",
         stderr(&out)
     );
@@ -272,7 +271,7 @@ fn interrupt_exits_130() {
     let out = child.wait_with_output().unwrap();
     assert!(started.elapsed() < Duration::from_secs(5));
     assert_eq!(out.status.code(), Some(130), "{}", stderr(&out));
-    assert_eq!(stderr(&out), "codeagent: turn cancelled\n");
+    assert_eq!(stderr(&out), "sprcode: turn cancelled\n");
 }
 
 // Reports (RFC 0027).
@@ -431,7 +430,7 @@ fn report_is_asked_for_once_more() {
     assert_eq!(r["status"], "unknown");
     assert_eq!(r["summary"], "All fine.");
     assert!(
-        stderr(&out).contains("codeagent: the model gave no report; its status is unknown\n"),
+        stderr(&out).contains("sprcode: the model gave no report; its status is unknown\n"),
         "{}",
         stderr(&out)
     );
@@ -525,28 +524,28 @@ fn task_from_a_pipe_without_a_dash() {
     // Standard input closed and empty: an empty task.
     let out = env.run(&["run"]);
     assert_eq!(out.status.code(), Some(2));
-    assert_eq!(stderr(&out), "codeagent: the task is empty\n");
+    assert_eq!(stderr(&out), "sprcode: the task is empty\n");
     let out = env.run(&["run", "--report=xml", "x"]);
     assert_eq!(out.status.code(), Some(2));
 }
 
 #[test]
 fn old_directories_move_on_first_start() {
-    // `codeagent` was `clai`: its config moves once, with a note.
+    // `sprcode` was `codeagent`: its config moves once, with a note.
     let server = Server::start(vec![say("Hi."), say("Again.")]);
     let env = Env::new("old-dirs", &server, "");
     fs::rename(
+        env.root.join("config/sprcode"),
         env.root.join("config/codeagent"),
-        env.root.join("config/clai"),
     )
     .unwrap();
     let out = env.run(&["run", "hi"]);
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     assert_eq!(
         stderr(&out),
-        "codeagent: moved ~/config/clai to ~/config/codeagent\n"
+        "sprcode: moved ~/config/codeagent to ~/config/sprcode\n"
     );
-    assert!(env.root.join("config/codeagent/config.toml").is_file());
+    assert!(env.root.join("config/sprcode/config.toml").is_file());
     let out = env.run(&["run", "hi"]);
     assert_eq!(stderr(&out), "", "only once");
 }
@@ -557,13 +556,13 @@ fn the_scratch_directory_goes_unless_kept() {
         call(
             "c1",
             "run_command",
-            json!({"command": "echo \"$TMPDIR\"; echo note > $CODEAGENT_TMP/a.txt"}),
+            json!({"command": "echo \"$TMPDIR\"; echo note > $SPRCODE_TMP/a.txt"}),
         )
     };
     let server = Server::start(vec![command(), say("Done."), command(), say("Done.")]);
     let env = Env::new("scratch", &server, "");
     let runtime = env.root.join("rt");
-    let sessions = runtime.join("codeagent/sessions");
+    let sessions = runtime.join("sprcode/sessions");
     let run = |args: &[&str]| env.run(args);
 
     let out = run(&["run", "--yes", "note it"]);
@@ -623,7 +622,7 @@ fn no_scratch_directory_when_turned_off() {
         call(
             "c1",
             "run_command",
-            json!({"command": "echo \"[$CODEAGENT_TMP]\""}),
+            json!({"command": "echo \"[$SPRCODE_TMP]\""}),
         ),
         say("Done."),
     ]);
@@ -636,6 +635,24 @@ fn no_scratch_directory_when_turned_off() {
     assert!(!system.contains("Scratch directory"), "{system}");
     let second = requests[1].to_string();
     assert!(second.contains("[]"), "{second}");
-    assert!(!runtime.join("codeagent/sessions").exists());
+    assert!(!runtime.join("sprcode/sessions").exists());
     assert!(!stderr(&out).contains("kept"));
+}
+
+#[test]
+fn old_variable_names_are_read_with_a_warning() {
+    // `CODEAGENT_*` still works for one release (RFC 0051).
+    let server = Server::start(vec![say("Hi.")]);
+    let env = Env::new("old-vars", &server, "");
+    let out = env
+        .command(&["run", "hi"])
+        .env_remove("SPRCODE_LOG")
+        .env("CODEAGENT_LOG", "info")
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(
+        stderr(&out),
+        "sprcode: warning: CODEAGENT_LOG is read as SPRCODE_LOG; rename it\n"
+    );
 }

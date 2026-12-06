@@ -1,6 +1,6 @@
 # Tools: questions, tasks and reports
 
-The tools that talk to the user or to `codeagent` itself instead of the workspace: questions, the task list, reports. Part of the [Tools](tools.md) specification; the rules for all tools are in its "Common rules".
+The tools that talk to the user or to `sprcode` itself instead of the workspace: questions, the task list, reports. Part of the [Tools](tools.md) specification; the rules for all tools are in its "Common rules".
 
 ## ask_user
 
@@ -47,7 +47,7 @@ option it recommends first.
 
 **When it is offered.** The tool is in the request only when someone can
 answer: in a session on the server (clients may attach later), and in
-`codeagent run` when standard input is a terminal and neither `--yes` nor
+`sprcode run` when standard input is a terminal and neither `--yes` nor
 `--no-ask` is given. `ask_user = "deny"` in `[permissions]` leaves it out
 too (see [`config.md`](config.md), "Permissions"). A call where it is not
 offered (e.g. from history), or a question no one can answer, gives the
@@ -115,7 +115,7 @@ the list belongs to the session and is shown to the user.
   session log, so a client that attaches late, and a resumed session, show
   the last one. The model sees its own calls in the history; the list is
   not put into the system prompt, which would break its stable prefix.
-- Offered in every request, also in `codeagent run`, unless `todo =
+- Offered in every request, also in `sprcode run`, unless `todo =
   "deny"` in `[permissions]` (see [`config.md`](config.md), "Tool
   defaults"). A call then, e.g. from history, is denied with `todo is not
   available; keep track of the steps yourself`.
@@ -123,14 +123,14 @@ the list belongs to the session and is shown to the user.
 Shown: `todo` with the count, `todo 2/5 done` (`todo cleared` for an
 empty list). The TUI shows the list itself (see
 [`tui-conversation.md`](tui-conversation.md), "Task list");
-`codeagent chat` shows one line for each change, `tasks 2/5 done · now:
-Fix the off-by-one`, in place of the tool line; `codeagent run` shows no
-line for it, only for a failed call. `codeagent run --report` has the last
+`sprcode chat` shows one line for each change, `tasks 2/5 done · now:
+Fix the off-by-one`, in place of the tool line; `sprcode run` shows no
+line for it, only for a failed call. `sprcode run --report` has the last
 list (see [`command.md`](command.md), "Reports").
 
 ## report
 
-Hands in the result of a run with `codeagent run --report` (RFC 0027; see
+Hands in the result of a run with `sprcode run --report` (RFC 0027; see
 [`command.md`](command.md), "Reports"). It is not permission-checked and
 changes nothing: the agent keeps the report, and the command prints it.
 

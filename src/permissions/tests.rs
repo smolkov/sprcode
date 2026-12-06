@@ -596,7 +596,7 @@ fn redirections_into_the_scratch_directory() {
     let (f, dir) = with_scratch(CONFIG);
     assert_eq!(f.action("echo x > $TMPDIR/out.txt"), Action::Allow);
     assert_eq!(
-        f.action("echo x > \"${CODEAGENT_TMP}/out.txt\""),
+        f.action("echo x > \"${SPRCODE_TMP}/out.txt\""),
         Action::Allow
     );
     assert_eq!(

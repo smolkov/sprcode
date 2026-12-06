@@ -540,7 +540,7 @@ fn opencode_permission_table() {
         ]
     );
     assert_eq!(a.rules[1].source.to_string(), "agent a, a.md:6");
-    // `"*": ask` comes first in `codeagent`, so the allow never applies.
+    // `"*": ask` comes first in `sprcode`, so the allow never applies.
     assert_eq!(
         a.warnings,
         [
@@ -588,12 +588,12 @@ fn a_bad_command_pattern_is_left_out_with_a_warning() {
 }
 
 #[test]
-fn codeagent_permissions() {
+fn sprcode_permissions() {
     let p = places();
     agent_file(
         &p.user_dir(),
         "dev",
-        "description: D\ncodeagent:\n  permissions:\n    run_command: ask\n    edit_file: allow\n    allow:\n      run_command: [\"cargo build\", \"cargo test\"]\n    deny:\n      run_command: [\"git push\"]\n      edit: [\".git/**\", \"Cargo.lock\"]\npermission:\n  edit: ask",
+        "description: D\nsprcode:\n  permissions:\n    run_command: ask\n    edit_file: allow\n    allow:\n      run_command: [\"cargo build\", \"cargo test\"]\n    deny:\n      run_command: [\"git push\"]\n      edit: [\".git/**\", \"Cargo.lock\"]\npermission:\n  edit: ask",
         "",
     );
     let found = p.find();
@@ -623,12 +623,12 @@ fn codeagent_permissions() {
 }
 
 #[test]
-fn codeagent_permissions_bad_keys() {
+fn sprcode_permissions_bad_keys() {
     let p = places();
     agent_file(
         &p.user_dir(),
         "a",
-        "description: D\ncodeagent:\n  colour: red\n  permissions:\n    rm: deny\n    run_command: sometimes\n    extra_dirs: [\"/\"]\n    ask_user: allow\n    lsp: allow\n    deny:\n      shell: [\"rm\"]\n      run_command: [\"git push\"]",
+        "description: D\nsprcode:\n  colour: red\n  permissions:\n    rm: deny\n    run_command: sometimes\n    extra_dirs: [\"/\"]\n    ask_user: allow\n    lsp: allow\n    deny:\n      shell: [\"rm\"]\n      run_command: [\"git push\"]",
         "",
     );
     let found = p.find();
@@ -639,18 +639,18 @@ fn codeagent_permissions_bad_keys() {
     assert_eq!(a.warnings.len(), 7, "{:?}", a.warnings);
     assert_eq!(
         w(0),
-        "~/.config/opencode/agents/a.md:4: codeagent.colour: unknown key"
+        "~/.config/opencode/agents/a.md:4: sprcode.colour: unknown key"
     );
     assert!(w(1).starts_with(
-        "~/.config/opencode/agents/a.md:6: codeagent.permissions.rm: unknown tool or group `rm`"
+        "~/.config/opencode/agents/a.md:6: sprcode.permissions.rm: unknown tool or group `rm`"
     ));
     assert_eq!(
         w(2),
-        "~/.config/opencode/agents/a.md:7: codeagent.permissions.run_command: use allow, ask or deny"
+        "~/.config/opencode/agents/a.md:7: sprcode.permissions.run_command: use allow, ask or deny"
     );
     assert_eq!(
         w(3),
-        "~/.config/opencode/agents/a.md:8: codeagent.permissions.extra_dirs: only allowed in the config file"
+        "~/.config/opencode/agents/a.md:8: sprcode.permissions.extra_dirs: only allowed in the config file"
     );
     assert!(w(4).contains("ask_user: only allowed"));
     assert!(w(5).contains("lsp: only allowed"));
@@ -669,7 +669,7 @@ fn a_project_agent_may_only_tighten() {
     agent_file(
         &p.project_dir(),
         "dev",
-        "description: D\npermission:\n  bash:\n    \"git log*\": allow\n    \"git push*\": deny\ncodeagent:\n  permissions:\n    run_command: allow\n    edit_file: deny\n    allow:\n      read: [\"**\"]\n    ask:\n      fetch_url: [\"example.com\"]",
+        "description: D\npermission:\n  bash:\n    \"git log*\": allow\n    \"git push*\": deny\nsprcode:\n  permissions:\n    run_command: allow\n    edit_file: deny\n    allow:\n      read: [\"**\"]\n    ask:\n      fetch_url: [\"example.com\"]",
         "",
     );
     let found = p.find();
@@ -705,13 +705,13 @@ fn widens_only_for_a_trusted_agent_that_loosens() {
     agent_file(
         &dir,
         "same",
-        "description: D\ncodeagent:\n  permissions:\n    run_command: deny\n    read_file: allow",
+        "description: D\nsprcode:\n  permissions:\n    run_command: deny\n    read_file: allow",
         "",
     );
     agent_file(
         &dir,
         "looser",
-        "description: D\ncodeagent:\n  permissions:\n    run_command: ask",
+        "description: D\nsprcode:\n  permissions:\n    run_command: ask",
         "",
     );
     let found = p.find();
@@ -775,7 +775,7 @@ fn chosen_with_rules() -> Chosen {
     agent_file(
         &p.user_dir(),
         "dev",
-        "description: D\nmodel: local/qwen\ncodeagent:\n  permissions:\n    edit_file: allow\n    run_command: ask\n    allow:\n      run_command: [\"cargo test\"]\n    deny:\n      run_command: [\"git push\"]",
+        "description: D\nmodel: local/qwen\nsprcode:\n  permissions:\n    edit_file: allow\n    run_command: ask\n    allow:\n      run_command: [\"cargo test\"]\n    deny:\n      run_command: [\"git push\"]",
         "Build things.",
     );
     get(&p.find(), "dev").chosen()
@@ -837,4 +837,24 @@ fn the_build_agent_and_a_saved_event_without_fields() {
     let json = serde_json::to_string(&build).unwrap();
     assert_eq!(json, r#"{"name":"build","source":"built-in"}"#);
     assert_eq!(serde_json::from_str::<Chosen>(&json).unwrap(), build);
+}
+
+/// The key `codeagent:` of agent files before 1.2.0 still works, with a
+/// warning (RFC 0051).
+#[test]
+fn the_old_codeagent_key_is_read_with_a_warning() {
+    let p = places();
+    agent_file(
+        &p.user_dir(),
+        "dev",
+        "description: D\ncodeagent:\n  permissions:\n    deny:\n      run_command: [\"git push\"]",
+        "",
+    );
+    let found = p.find();
+    let dev = get(&found, "dev");
+    assert_eq!(rules(dev), ["deny run_command(git push)"]);
+    assert_eq!(
+        dev.warnings,
+        ["~/.config/opencode/agents/dev.md:3: codeagent: is read as sprcode:; rename it"]
+    );
 }

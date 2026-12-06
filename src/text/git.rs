@@ -1,5 +1,5 @@
 //! The git state of a workspace as text (RFC 0050): `main ↑2 ↓1`,
-//! `main (rebase)`, `@a1b2c3d`; for the session row, `codeagent ls` and
+//! `main (rebase)`, `@a1b2c3d`; for the session row, `sprcode ls` and
 //! the status box.
 
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
@@ -199,7 +199,7 @@ mod tests {
         let options = Options {
             unicode,
             offset: 0,
-            me: "codeagent chat",
+            me: "sprcode chat",
         };
         crate::text::status::text(&section(status, &options).into_iter().collect::<Vec<_>>())
     }

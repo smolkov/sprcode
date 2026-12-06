@@ -1,4 +1,4 @@
-# Material Oceanic, bundled with codeagent. Copy it to ~/.config/codeagent/themes/material-oceanic.toml
+# Material Oceanic, bundled with sprcode. Copy it to ~/.config/sprcode/themes/material-oceanic.toml
 # to change it there; that file then replaces this one.
 # Colours: Material Theme, Oceanic variant, by Mattia Astorino (MIT).
 base        = "dark"

@@ -1,4 +1,4 @@
-//! `codeagent agents` and `codeagent run --agent`, run as a process
+//! `sprcode agents` and `sprcode run --agent`, run as a process
 //! (RFC 0036).
 
 #![allow(
@@ -71,7 +71,7 @@ fn list_grouped_by_directory() {
          \x20 dev      primary          Implements.\n"
     );
     let err = stderr(&out);
-    assert!(err.starts_with("codeagent: warning: "), "{err}");
+    assert!(err.starts_with("sprcode: warning: "), "{err}");
     assert!(err.contains("dev.md"), "{err}");
 }
 
@@ -160,7 +160,7 @@ fn run_with_an_unknown_default_runs_build_with_a_notice() {
     let out = env.run(&["run", "task"]);
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     assert!(
-        stderr(&out).contains("codeagent: agents.default: unknown agent `nope`; found: "),
+        stderr(&out).contains("sprcode: agents.default: unknown agent `nope`; found: "),
         "{}",
         stderr(&out)
     );
@@ -179,7 +179,7 @@ fn run_with_an_unknown_agent_is_a_usage_error() {
     assert_eq!(out.status.code(), Some(2));
     assert_eq!(
         stderr(&out),
-        "codeagent: unknown agent `nope`; found: analyst, build, plan, dev\n"
+        "sprcode: unknown agent `nope`; found: analyst, build, plan, dev\n"
     );
     assert!(server.requests().is_empty());
 }

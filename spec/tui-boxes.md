@@ -53,17 +53,17 @@ session; then its title is "Model for a new session", it starts on
   - On the row that already is the user file's default the line reads
     `already the default for new sessions` and `Space` does nothing.
   - With the tick, the line under it names the file:
-    `saved as default_model in ~/.config/codeagent/config.toml`.
+    `saved as default_model in ~/.config/sprcode/config.toml`.
   - When the default does not come from the user file, that line warns,
-    ticked or not: `⚠ CODEAGENT_MODEL=local/qwen overrides the saved default`, or
-    `⚠ .codeagent/config.toml of this workspace sets default_model = local/qwen`.
+    ticked or not: `⚠ SPRCODE_MODEL=local/qwen overrides the saved default`, or
+    `⚠ .sprcode/config.toml of this workspace sets default_model = local/qwen`.
     The save still happens: other workspaces and later starts use it.
   - After the save the conversation shows
     `default model: anthropic/opus (saved in …)`, and the warning again if
     something else wins; a failed save shows
     `default model not saved: …` and keeps the selection.
-  - The next start uses the saved model: `codeagent`, `codeagent new`, `/new` and the
-    session list's `n`, `codeagent run` and `codeagent commit` without a model, also
+  - The next start uses the saved model: `sprcode`, `sprcode new`, `/new` and the
+    session list's `n`, `sprcode run` and `sprcode commit` without a model, also
     after a server restart. A running server reads the changed file before
     it creates a session or answers `models`, so a start right after the save
     gets it, not only after the next 2 s poll.
@@ -84,7 +84,7 @@ Changing the model of a running session:
   shortened (see `spec/context.md`); the TUI asks for confirmation first.
 - A notice in the conversation records each change, e.g.
   "model: anthropic/sonnet → local/qwen". Choosing the model the session already
-  has adds no notice. A log of an older `codeagent` has no old model; its notice is
+  has adds no notice. A log of an older `sprcode` has no old model; its notice is
   "model: local/qwen".
 - The change applies to this session only. Other sessions and
   `default_model` are not affected, unless the default tick is set (above) or
@@ -92,12 +92,12 @@ Changing the model of a running session:
 
 ## Language servers
 
-`/lsp` opens a box with the language servers of the codeagent server (see
+`/lsp` opens a box with the language servers of the sprcode server (see
 [`config.md`](config.md), "LSP"), one row each:
 
 ```
 ┌ Language servers ─────────────────────────────────────────────────────────┐
-│ ▶ rust-analyzer  .         ready  ─ codeagent, fix                             │
+│ ▶ rust-analyzer  .         ready  ─ sprcode, fix                             │
 │   pyright        ../docs   failed: exited with status 1                   │
 │                                                                           │
 │ Last lines of rust-analyzer:                                              │
@@ -300,4 +300,4 @@ Enter attach ─ a agent… ─ Tab agents ─ Esc close
 - The line under the list shows the selected session's name, workspace,
   turns, queued messages and how long its question has been open.
 - On a narrow terminal `TOKENS`, then `TURN` are left out.
-- There is no `COST` column: `codeagent` has no prices of models yet.
+- There is no `COST` column: `sprcode` has no prices of models yet.

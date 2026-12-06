@@ -38,7 +38,7 @@ pub trait Execute {
 pub enum Runtime {
     /// One connection, little work: the client commands.
     Client,
-    /// Sessions, tools and signals at once: the server and `codeagent run`.
+    /// Sessions, tools and signals at once: the server and `sprcode run`.
     Work,
 }
 

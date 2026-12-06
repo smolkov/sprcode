@@ -1,4 +1,4 @@
-//! `codeagent run` and its short form `codeagent TASK...` (see `spec/command.md`).
+//! `sprcode run` and its short form `sprcode TASK...` (see `spec/command.md`).
 
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -44,12 +44,12 @@ pub struct Run {
     /// Workspace. Default: the current directory.
     #[arg(short = 'C', value_name = "DIR", value_hint = ValueHint::DirPath)]
     pub dir: Option<PathBuf>,
-    /// Turn on skill NAME for the task; repeatable. `codeagent skills` lists
+    /// Turn on skill NAME for the task; repeatable. `sprcode skills` lists
     /// them.
     #[arg(long = "skill", value_name = "NAME")]
     pub skills: Vec<String>,
     /// The agent for the task. Default: `agents.default`.
-    /// `codeagent agents` lists them.
+    /// `sprcode agents` lists them.
     #[arg(long, value_name = "NAME", add = ArgValueCompleter::new(complete::agents))]
     pub agent: Option<String>,
     /// Print a report instead of the last answer: Markdown, or with
@@ -176,7 +176,7 @@ struct Reporting {
     format: ReportFormat,
     /// Absolute, links resolved.
     workspace: PathBuf,
-    /// As shown: `~/ws/codeagent`.
+    /// As shown: `~/ws/sprcode`.
     place: String,
     model: String,
 }
@@ -191,7 +191,7 @@ struct Prepared {
     /// The agent of `--agent` or `agents.default`; `None` for the plain
     /// `build`.
     agent: Option<crate::agents::Applied>,
-    /// The workspace as shown: `~/ws/codeagent`.
+    /// The workspace as shown: `~/ws/sprcode`.
     place: String,
     unicode: bool,
 }
@@ -507,7 +507,7 @@ async fn turn(
 }
 
 /// `SIGINT`, `SIGTERM` and `SIGHUP` cancel the turn (or the request of
-/// `codeagent commit`). Later signals are
+/// `sprcode commit`). Later signals are
 /// ignored while it stops, so no command is left running.
 pub(super) fn watch_signals(cancel: CancellationToken, stopped: Arc<AtomicU8>) -> Result<()> {
     let listen = |kind: SignalKind| signal(kind).map_err(Error::io("signal handler"));

@@ -1,6 +1,6 @@
 # RFCs
 
-An RFC (request for comments) proposes a change to `codeagent` before it is
+An RFC (request for comments) proposes a change to `sprcode` before it is
 built: a new feature, a milestone, or a decision the spec leaves open. It
 gives one place to agree on the direction, so the work that follows is
 predictable for everyone involved.
@@ -9,7 +9,7 @@ predictable for everyone involved.
 
 | File | Says |
 |------|------|
-| [`spec/`](../spec/readme.md) | What `codeagent` does. Source of truth for behaviour. |
+| [`spec/`](../spec/readme.md) | What `sprcode` does. Source of truth for behaviour. |
 | `rfcs/` | How one step is built, and which decisions it makes. |
 | [`todo.md`](../todo.md) | What is done and what is left, with milestones and their order. |
 
@@ -118,3 +118,4 @@ Sections that do not apply may be left out.
 | [0048](0048-security-review-three.md) | Third security review: imports, expanded words, `find` writes, bounded reads, skill order | done |
 | [0049](0049-pipeline-hardening.md) | Pipeline hardening: who can release, and where tokens reach | done |
 | [0050](0050-git-in-the-session-row.md) | Git in the session row | done |
+| [0051](0051-rename-to-sprcode.md) | Rename `codeagent` to `sprcode` | done |

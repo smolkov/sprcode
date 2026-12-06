@@ -1,11 +1,11 @@
 //! Who answers the questions of a turn: the session asks its clients,
-//! `codeagent run` asks on the terminal or answers by a policy.
+//! `sprcode run` asks on the terminal or answers by a policy.
 
 use futures_util::future::BoxFuture;
 
 use crate::events::{Answer, Question, QuestionKind, Reply};
 
-/// Gets decisions for the loop: the session asks its clients, `codeagent run`
+/// Gets decisions for the loop: the session asks its clients, `sprcode run`
 /// asks on the terminal or answers by a policy.
 pub trait Asker: Send + Sync {
     /// Waits for an answer. The loop stops waiting when the turn is
@@ -17,7 +17,7 @@ pub trait Asker: Send + Sync {
     fn reject(&self, question: &Question, by: &str, message: &str);
 }
 
-/// Answers without asking anyone (`codeagent run` without a terminal, `--yes`,
+/// Answers without asking anyone (`sprcode run` without a terminal, `--yes`,
 /// `--no-ask`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PolicyAsker {
