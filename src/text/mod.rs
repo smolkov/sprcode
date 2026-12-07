@@ -100,7 +100,7 @@ pub fn usage_line(usage: TokenTotals, context: u64) -> String {
 /// Whether to use Unicode symbols: `auto` asks the locale.
 pub fn unicode(symbols: Symbols, getenv: impl Fn(&str) -> Option<String>) -> bool {
     match symbols {
-        Symbols::Unicode => true,
+        Symbols::Unicode | Symbols::Nerd => true,
         Symbols::Ascii => false,
         Symbols::Auto => ["LC_ALL", "LC_CTYPE", "LANG"]
             .iter()

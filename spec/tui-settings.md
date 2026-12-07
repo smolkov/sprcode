@@ -30,7 +30,7 @@ off: the terminal selects
 Enter change ─ Left/Right value ─ d default ─ s save ─ Esc close
 ──────────────────────────────────────────────────────────────────────────────
   idle · /help · Ctrl-D detach
-  project · ~/ws/project · anthropic/sonnet · 1/3 · 12.3k/200k
+  ~/ws/project · anthropic/sonnet · session 1/3 · 12.3k/200k 6%
 ```
 
 - The help of the selected key is word wrapped above the keys line. The

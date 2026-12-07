@@ -249,7 +249,8 @@ fn settings(config: &Config, connect: &Connect, options: &LoadOptions) -> Settin
             terminal.unicode,
             style::Styles::themed(&tui.theme, &config.themes, colouring(startup))
                 .highlighting(tui.syntax_highlight),
-        ),
+        )
+        .nerd(tui.symbols == Symbols::Nerd),
         client: connect.name.clone(),
         tool_output_lines: usize::try_from(tui.tool_output_lines).unwrap_or(usize::MAX),
         scroll_lines: usize::from(tui.scroll_lines),
@@ -384,8 +385,11 @@ async fn event_loop(
     let mut screen = Terminal::new(backend).map_err(&drawing)?;
     screen.clear().map_err(&drawing)?;
     let Attached { client, attachment } = attached;
+    let own_uid = options.env.uid;
+    let server = client.server.clone();
     let mut connection = Some(Connection::spawn(client));
     let mut app = App::new(settings, attachment, std::time::Instant::now());
+    app.set_server_user(&server, own_uid);
     for warning in app.settings.warnings.clone() {
         app.conversation.notice(warning);
     }
@@ -439,6 +443,8 @@ async fn event_loop(
                 Report::Input(input) => Some(input),
                 Report::Attached(attached) => {
                     let Attached { client, attachment } = *attached;
+                    // A new connection may reach a server started anew.
+                    app.set_server_user(&client.server, own_uid);
                     connection = Some(Connection::spawn(client));
                     Some(Input::Attached(Box::new(attachment)))
                 }

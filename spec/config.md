@@ -914,7 +914,7 @@ All keys are optional; the values shown are the defaults.
 ```toml
 [tui]
 theme             = "terminal"  # terminal | dark | light | a bundled theme | a [themes.NAME] table or themes/NAME.toml
-symbols           = "auto"      # auto | unicode | ascii
+symbols           = "auto"      # auto | unicode | ascii | nerd
 mouse             = true        # capture the mouse: wheel, drag to copy, click; false keeps the terminal's selection
 tool_output_lines = 20          # lines of tool output shown before "… N more lines"; 0 = no limit
 tool_preview      = "changes"   # changes | all | none: what finished tool calls show
@@ -927,12 +927,13 @@ scroll_lines      = 3           # lines per mouse-wheel step
 max_fps           = 30          # redraw limit, 1–120
 activity          = "playful"   # playful | plain | off: the line while the session works
 git               = true        # the git state of the workspace in the session row
+user              = true        # the server's OS user before the path, when it is not yours
 ```
 
 | Key | Meaning |
 |-----|---------|
 | `theme` | Colour theme, see [Themes](#themes). |
-| `symbols` | `auto` uses Unicode symbols (`✓ ✗ ▸ ▾`) when the locale is UTF-8, otherwise ASCII (`+ x > v`). |
+| `symbols` | `auto` uses Unicode symbols (`✓ ✗ ▸ ▾`) when the locale is UTF-8, otherwise ASCII (`+ x > v`). `nerd` is `unicode` with the Powerline branch glyph `` (U+E0A0) of a Nerd Font before the branch in the session row instead of `⎇` (RFC 0052); `auto` never picks it. |
 | `mouse` | When `true`, the mouse wheel scrolls the conversation, a drag selects and copies text, and a click on a tool call expands it ([`tui-conversation.md`](tui-conversation.md), "Copy"); the terminal's own selection then needs `Shift` held (in most terminals). |
 | `tool_output_lines` | Maximum lines of a tool's output shown in an expanded entry or a preview before it is cut. The full text is shown with `Enter` on the call, and in the details view (`o`). |
 | `tool_preview` | What finished tool calls show below their summary ([`tui-conversation.md`](tui-conversation.md), "Conversation entries"): `changes` the diff of edits and writes, the last lines of commands and the error of failed calls; `all` every call expanded; `none` one line each. Calls waiting for permission are always expanded. |
@@ -945,6 +946,7 @@ git               = true        # the git state of the workspace in the session 
 | `scroll_lines` | Mouse-wheel scroll step. |
 | `max_fps` | Upper limit for redraws per second. |
 | `git` | The git state of the workspace in the session row, the status box and `sprcode ls` (RFC 0050; [`tui-status.md`](tui-status.md), "Token counters"). `false` hides it, and the server then runs no `git` for the session at all. Read from the workspace's configuration when the session starts and when a turn ends. A project file may set `false`, not `true`. |
+| `user` | The OS user the server runs as, before the workspace in the session row (`root:~/ws/project`), when it is not the user of the TUI (RFC 0052; [`tui.md`](tui.md), "Layout"). `false` shows the path alone. |
 | `activity` | The activity line above the input while the session works ([`tui-conversation.md`](tui-conversation.md), "Activity line"). `playful`: a playful verb per turn with a shimmer; `plain`: `Thinking…` and `Writing…`; `off`: no line (tool call spinners still move). |
 
 ### Themes
@@ -963,6 +965,7 @@ A theme gives a colour to each part of the interface.
 
 | Key | `dark` | `light` |
 |-----|--------|---------|
+| `background` | 234 | 231 |
 | `text` | 252 | 235 |
 | `dim` | 244 | 245 |
 | `user` | 117 bold | 25 bold |
@@ -972,9 +975,11 @@ A theme gives a colour to each part of the interface.
 | `success`, `diff_add` | 114 | 28 |
 | `error`, `diff_remove` | 203 bold | 160 bold |
 | `warning` | 221 | 136 |
+| `path` | 109 | 30 |
+| `model` | 176 | 90 |
 
-`terminal` uses the 16 colours, and the dim and reversed attributes for `dim`,
-`border` and `selection`; a custom theme that sets one of these uses the
+`terminal` uses the 16 colours (`path` cyan, `model` magenta), and the dim
+and reversed attributes for `dim`, `border` and `selection`; a custom theme that sets one of these uses the
 colour instead.
 
 A custom theme starts from a built-in one and changes some colours:
@@ -991,7 +996,7 @@ code        = "Solarized (dark)"   # syntax highlighting theme
 
 | Colour key | Used for |
 |------------|----------|
-| `background` | Painted over the whole screen when set; text without a colour then gets the `text` colour. Without it the terminal's background stays, as for the three built-in themes. |
+| `background` | Painted over the whole screen when set; text without a colour then gets the `text` colour. Without it the terminal's background stays, as for `terminal`. `dark` and `light` paint theirs, so each reads on a terminal of the other kind; a custom theme over them inherits it, and `background = "default"` keeps the terminal's. |
 | `text` | Normal text: model answers. |
 | `dim` | Notices, hints, collapsed tool results. |
 | `user` | User messages. |
@@ -1003,6 +1008,8 @@ code        = "Solarized (dark)"   # syntax highlighting theme
 | `warning` | `?` waiting for permission, `●` waiting sessions, `⚠` marks. |
 | `diff_add` | Added lines in diffs. |
 | `diff_remove` | Removed lines in diffs. |
+| `path` | The workspace and the user name in the session row (RFC 0052). Bold with `NO_COLOR`. |
+| `model` | The model in the session row; the provider before it stays `dim` (RFC 0052). Bold with `NO_COLOR`. |
 | `code` | The syntax theme for code: `ansi` (on the terminal's 16 colours), `atom-one-dark`, `nord`, `gruvbox-dark`, `emacs`, `flexoki-dark`, `flexoki-light`, `material-oceanic`, `monokai`, `nightfox`, `one-light`, `textual-dark`, `tokyo-night` (the syntax colours of the bundled themes of that name), `base16-ocean.dark`, `base16-eighties.dark`, `base16-mocha.dark`, `base16-ocean.light`, `InspiredGitHub`, `Solarized (dark)` or `Solarized (light)`. Without it: `ansi` over `terminal`, `base16-ocean.dark` over `dark`, `InspiredGitHub` over `light`. Another name is an error. |
 
 Colour values: one of the 16 ANSI colour names (`black`, `red`, `green`,

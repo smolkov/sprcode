@@ -511,6 +511,15 @@ Milestones and their order: the "Next milestones" part below.
       (a native release binary passing `cargo audit bin` is checked).
 - [ ] Review `RUSTSEC-2025-0141` (bincode via syntect) by 2027-02-15.
 
+## Clearer session row (RFC 0052)
+
+- [x] Theme keys `path` and `model` in every built-in and bundled theme.
+- [x] Session row: git icon (`⎇`, `git:`, `symbols = "nerd"`), colours,
+      context percentage with `warning` / `error`, `session` label, no
+      repeated name, shortened path, the new order of leaving out.
+- [x] The server's OS user in its `hello`; shown only when its uid is not
+      the TUI's; `[tui] user`.
+
 ## Git in the session row (RFC 0050)
 
 - [x] The safe `git` runner shared with `sprcode commit` (`src/git.rs`);

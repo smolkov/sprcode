@@ -867,6 +867,10 @@ code = "Solarized (dark)"
     assert_eq!(config.tui.max_fps, 60);
     assert_eq!(config.tui.scroll_lines, 3);
     assert_eq!(config.tui.activity, ActivityLine::Plain);
+    assert!(config.tui.user, "on by default");
+    let other = ok(&with("[tui]\nsymbols = \"nerd\"\nuser = false\n"));
+    assert_eq!(other.tui.symbols, Symbols::Nerd);
+    assert!(!other.tui.user);
     let solar = &config.themes["solar"];
     assert_eq!(solar.base, BuiltinTheme::Dark);
     assert_eq!(
@@ -1165,6 +1169,35 @@ fn luminance(colour: &Colour) -> f64 {
 }
 
 #[test]
+fn bundled_themes_colour_the_path_and_the_model() {
+    let (themes, broken) = crate::config::themes::file_themes(&[]);
+    assert!(broken.is_empty(), "{broken:?}");
+    assert_eq!(themes.len(), 14);
+    for (name, theme) in &themes {
+        for key in ["path", "model"] {
+            assert!(
+                theme.colours.iter().any(|(k, _)| *k == key),
+                "{name}: no {key}"
+            );
+        }
+    }
+    // A theme file may set them; an unknown value is a load error.
+    let files = [theme_file("mine", "path = \"cyan\"\nmodel = \"#c678dd\"\n")];
+    let config = load_themes(&with(""), &files, &Environment::default()).unwrap();
+    assert_eq!(
+        config.themes["mine"].colours,
+        [
+            ("path", Colour::Named("cyan")),
+            ("model", Colour::Rgb(0xc6, 0x78, 0xdd))
+        ]
+    );
+    let files = [theme_file("mine", "model = \"purple\"\n")];
+    let config = load_themes(&with(""), &files, &Environment::default()).unwrap();
+    assert!(!config.themes.contains_key("mine"));
+    assert!(!config.theme_warnings.is_empty());
+}
+
+#[test]
 fn bundled_themes_have_enough_contrast() {
     // The themes of RFC 0031; the four older ones keep their published
     // colours, some of which are below these ratios.
@@ -1188,6 +1221,8 @@ fn bundled_themes_have_enough_contrast() {
             ("success", 3.0),
             ("error", 3.0),
             ("warning", 3.0),
+            ("path", 3.0),
+            ("model", 3.0),
         ] {
             let fg = colour(key);
             let ratio = (fg.max(background) + 0.05) / (fg.min(background) + 0.05);

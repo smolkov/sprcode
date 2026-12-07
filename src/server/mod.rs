@@ -107,6 +107,8 @@ struct Shared {
     /// The summaries of the session logs for `global_stats`, by directory,
     /// with the size and time of the log they were counted from.
     summaries: Mutex<HashMap<PathBuf, Counted>>,
+    /// The OS user the server runs as, for the `hello` (RFC 0052).
+    user: Option<crate::protocol::ServerUser>,
 }
 
 /// A log counted for `global_stats`.
@@ -189,6 +191,14 @@ pub async fn serve(options: Options) -> Result<()> {
         git: options.git.clone(),
         stop: options.stop.clone(),
         summaries: Mutex::new(HashMap::new()),
+        user: options
+            .load
+            .env
+            .user_name()
+            .map(|name| crate::protocol::ServerUser {
+                uid: options.load.env.uid,
+                name,
+            }),
     });
     load_saved(&shared);
     sweep_scratch(&shared);
@@ -401,6 +411,7 @@ async fn connection(shared: Arc<Shared>, stream: UnixStream) {
     let server_hello = ServerMessage::Hello(ServerHello {
         version: VERSION,
         pid: std::process::id(),
+        user: shared.user.clone(),
     });
     if protocol::write(&mut write, &server_hello).await.is_err() {
         return;

@@ -4,11 +4,14 @@ Token counters and the status box. Part of the [TUI](tui.md) specification.
 
 ## Token counters
 
-The session row ends with the tokens the session has used. They are the first
-thing left out on a narrow terminal, then the workspace, then ahead and
-behind of the git state (the branch stays), then the agent, then the branch
-(see [`tui.md`](tui.md), "Git in the session row"); what is still too long
-is cut at the end with `…`. The tokens are left out
+The session row ends with the tokens the session has used. On a narrow
+terminal they are the first thing left out, then the `session` label of the
+position, then the server's user name, then the workspace is shortened as
+`fish` does (every directory but the last to its first character, a
+leading `.` kept: `~/w/r/sprcode`), then it is left out, then ahead and
+behind of the git state (the branch stays), then the agent, then the
+branch with its icon (see [`tui.md`](tui.md), "Session row"); what is
+still too long is cut at the end with `…`. The tokens are left out
 until the first `usage` event.
 
 - **Input** and **output** are the sums over all requests of the session.

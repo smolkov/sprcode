@@ -346,6 +346,7 @@ mod images;
 mod keys;
 mod models;
 mod prompts;
+mod session_row;
 mod sessions;
 mod settings;
 mod status;

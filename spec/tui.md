@@ -57,7 +57,7 @@ edit: src/parse.rs  asks: default for edit_file
 > _
 ──────────────────────────────────────────────────────────────────────────────
   asking · Esc cancel · /help · Ctrl-D detach
-  project · ~/ws/project · main ↑2 · build · anthropic/sonnet · 1/3 ●1 · 12.3k/200k · in 45.1k out 3.2k
+  ~/ws/project · ⎇ main ↑2 · build · anthropic/sonnet · session 1/3 ●1 · 12.3k/200k 6% · in 45.1k out 3.2k
 ```
 
 There is no box around the screen: the conversation takes the full width, and
@@ -70,7 +70,7 @@ plain lines set off the prompt bar and the input. From top to bottom:
 | Prompt bar     | Shown only while a question (permission or limit) is open; replaces nothing else. |
 | Input          | Multi-line editor for the next user message, with a line above and below it. Covered while a question from the model or a box is open: they take its rows (see [Questions from the model](tui-questions.md#questions-from-the-model), [Boxes](#boxes)). |
 | Status row     | Current state (idle, waiting for model, running tool, asking), turn counters, key hints. |
-| Session row    | Session name, workspace path, the git state of the workspace (see [Git in the session row](#git-in-the-session-row)), the session's agent (`build` too, in the agent's `color` when it has one; see [`agents.md`](agents.md)), provider and model (`anthropic/sonnet`), position among all sessions (`1/3`), number of other sessions waiting for an answer (`●1`), context usage (tokens used / limit; only the tokens if the server does not list the model, nothing until the first count), tokens the session has used (`in 45.1k out 3.2k`). |
+| Session row    | See [Session row](#session-row). |
 
 While the session works and no question is open, the activity line takes the
 last row of the conversation area, with an empty row above it:
@@ -87,6 +87,39 @@ The conversation area takes all remaining height. If the terminal is smaller
 than 40 × 10 cells, `sprcode` shows only a "terminal too small" message until it
 is resized.
 
+### Session row
+
+The parts of the session row (RFC 0052), from left to right, split by `·`
+(`-` in ASCII):
+
+- The session's name, only when it is not the last directory of the
+  workspace (`fix-parser · ~/ws/rust/sprcode`, but `~/ws/project` alone
+  for a session named `project`).
+- The workspace path, in the theme's `path` colour. When the server runs
+  as another OS user than the TUI (its `hello` names the user,
+  [`architecture.md`](architecture.md), "Protocol"), the user's name and
+  `:` come before it, in the same colour: `root:~/ws/project`. The name is
+  cleaned of escape sequences and control characters and cut at 16 cells
+  with `…`; nothing is shown when the server does not name its user, and
+  with `[tui] user = false` ([`config.md`](config.md), "TUI").
+- The git state of the workspace (see [Git in the session row](#git-in-the-session-row)).
+- The session's agent (`build` too, in the agent's `color` when it has
+  one; see [`agents.md`](agents.md)).
+- Provider and model, `anthropic/sonnet`: the provider and `/` dim, the
+  model in the theme's `model` colour.
+- The position among all sessions, `session 1/3`, and the number of other
+  sessions waiting for an answer (`●1`).
+- Context usage: tokens used, the limit and the share of it,
+  `12.3k/200k 6%` (rounded down), dim below 80 %, in the `warning` colour
+  from 80 % and the `error` colour from 95 %; only the tokens if the server
+  does not list the model.
+- The tokens the session has used, `in 45.1k out 3.2k`
+  ([`tui-status.md`](tui-status.md), "Token counters").
+
+With `NO_COLOR` the path and the model are bold. On a narrow terminal the
+parts are left out in the order of [`tui-status.md`](tui-status.md),
+"Token counters".
+
 ### Git in the session row
 
 After the workspace, the session row shows the git state the server read
@@ -94,11 +127,14 @@ for the session's workspace (RFC 0050; see
 [`architecture.md`](architecture.md), "Protocol"):
 
 ```
-project · ~/ws/project · main ↑2 ↓1 · build · …
-project · ~/ws/project · main (rebase) · build · …
-project · ~/ws/project · @a1b2c3d · build · …
+~/ws/project · ⎇ main ↑2 ↓1 · build · …
+~/ws/project · ⎇ main (rebase) · build · …
+~/ws/project · ⎇ @a1b2c3d · build · …
 ```
 
+- A git icon, dim, so that the branch is not taken for another name: `⎇ `
+  (U+2387), `git:` in ASCII (`git:main`), and with `symbols = "nerd"` the
+  Powerline branch glyph of a Nerd Font, `` (U+E0A0) (RFC 0052).
 - The branch, or `@` and the short commit on a detached head.
 - Commits ahead of and behind the upstream, as last fetched: `↑2 ↓1`; a
   zero is left out, so a branch in step with its upstream, or without one,
@@ -139,7 +175,7 @@ anthropic
 Enter select ─ Space default ─ Esc cancel
 ──────────────────────────────────────────────────────────────────────────────
   idle · /help · Ctrl-D detach
-  project · ~/ws/project · build · anthropic/sonnet · 1/3 · 12.3k/200k
+  ~/ws/project · build · anthropic/sonnet · session 1/3 · 12.3k/200k 6%
 ```
 
 - A box takes the rows of the input and of the rules around it, directly

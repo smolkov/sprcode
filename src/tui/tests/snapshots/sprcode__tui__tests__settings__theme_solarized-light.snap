@@ -16,7 +16,7 @@ Buffer {
         ">                                       ",
         "────────────────────────────────────────",
         "  idle · /help · Ctrl-D detach          ",
-        "  project · anthropic/sonnet · 1/1 · 0/…",
+        "  anthropic/sonnet · 1/1 · 0/200k 0%    ",
     ],
     styles: [
         x: 0, y: 0, fg: Indexed(36), bg: Indexed(230), underline: Reset, modifier: BOLD,
@@ -40,5 +40,8 @@ Buffer {
         x: 2, y: 10, fg: Indexed(247), bg: Indexed(230), underline: Reset, modifier: NONE,
         x: 30, y: 10, fg: Indexed(66), bg: Indexed(230), underline: Reset, modifier: NONE,
         x: 2, y: 11, fg: Indexed(247), bg: Indexed(230), underline: Reset, modifier: NONE,
+        x: 12, y: 11, fg: Indexed(168), bg: Indexed(230), underline: Reset, modifier: NONE,
+        x: 18, y: 11, fg: Indexed(247), bg: Indexed(230), underline: Reset, modifier: NONE,
+        x: 36, y: 11, fg: Indexed(66), bg: Indexed(230), underline: Reset, modifier: NONE,
     ]
 }

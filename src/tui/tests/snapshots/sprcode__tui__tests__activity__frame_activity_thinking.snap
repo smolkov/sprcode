@@ -25,4 +25,4 @@ expression: "screen(&mut app, 80, 24)"
 >                                                                               
 ────────────────────────────────────────────────────────────────────────────────
   waiting for model… 1 request, 1 tool call · Esc cancel · /help · Ctrl-D detach
-  project · ~/ws/project · build · anthropic/sonnet · 1/1 · 5.2k/200k
+  ~/ws/project · build · anthropic/sonnet · session 1/1 · 5.2k/200k 2%

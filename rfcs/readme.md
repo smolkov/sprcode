@@ -119,3 +119,4 @@ Sections that do not apply may be left out.
 | [0049](0049-pipeline-hardening.md) | Pipeline hardening: who can release, and where tokens reach | done |
 | [0050](0050-git-in-the-session-row.md) | Git in the session row | done |
 | [0051](0051-rename-to-sprcode.md) | Rename `codeagent` to `sprcode` | done |
+| [0052](0052-clearer-session-row.md) | Clearer session row | done |

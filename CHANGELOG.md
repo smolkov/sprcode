@@ -7,6 +7,27 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- Security: `serde_json` 1.0.157 fixes RUSTSEC-2026-0649 (a `RawValue`
+  deserialized from a map skipped JSON validation) and RUSTSEC-2026-0650
+  (crafted input could overflow the stack past the nesting limit).
+  `sprcode` parses provider answers and tool arguments with it.
+
+- The built-in `light` and `dark` themes paint their own background (231
+  and 234), so `light` is readable on a dark terminal and `dark` on a light
+  one; before, the theme list and all text were barely visible there.
+  `terminal` still follows the terminal's colours.
+
+- A clearer session row (RFC 0052): the branch has a git icon (`⎇ main`,
+  `git:main` in ASCII, a Nerd Font's glyph with `symbols = "nerd"`); the
+  workspace and the model have colours of their own, the theme keys `path`
+  and `model` (bold with `NO_COLOR`); the context shows its share,
+  `12.3k/200k 6%`, in the warning colour from 80 % and the error colour
+  from 95 %; the position reads `session 1/3`; the session's name is left
+  out when it is the workspace's last directory; a narrow terminal
+  shortens the path to `~/w/r/sprcode` before leaving it out. When the
+  server runs as another OS user than the TUI, the row starts with that
+  user's name, `root:~/ws/project` (`[tui] user = false` hides it).
+
 ## 1.2.0 - 2026-12-06
 
 - `codeagent` is now `sprcode` (RFC 0051): the command, the crate, the

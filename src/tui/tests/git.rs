@@ -45,10 +45,10 @@ fn the_branch_follows_the_workspace() {
     let mut app = app_on(Some(ahead_behind()), true);
     assert_eq!(
         session_row(&mut app),
-        "project · ~/ws/project · main ↑2 ↓1 · build · anthropic/sonnet · 1/1 · 12.3k/200k · in 45.1k out 3.2k"
+        "~/ws/project · ⎇ main ↑2 ↓1 · build · anthropic/sonnet · session 1/1 · 12.3k/200k 6% · in 45.1k out 3.2k"
     );
     let mut app = app_on(Some(git("main")), true);
-    assert!(session_row(&mut app).starts_with("project · ~/ws/project · main · build"));
+    assert!(session_row(&mut app).starts_with("~/ws/project · ⎇ main · build"));
 }
 
 #[test]
@@ -59,7 +59,7 @@ fn an_operation_and_a_detached_head() {
     };
     let mut app = app_on(Some(rebase), true);
     assert!(
-        session_row(&mut app).starts_with("project · ~/ws/project · main (rebase) · build"),
+        session_row(&mut app).starts_with("~/ws/project · ⎇ main (rebase) · build"),
         "{}",
         session_row(&mut app)
     );
@@ -68,7 +68,7 @@ fn an_operation_and_a_detached_head() {
         ..git("a1b2c3d")
     };
     let mut app = app_on(Some(detached), true);
-    assert!(session_row(&mut app).starts_with("project · ~/ws/project · @a1b2c3d · build"));
+    assert!(session_row(&mut app).starts_with("~/ws/project · ⎇ @a1b2c3d · build"));
 }
 
 #[test]
@@ -76,7 +76,7 @@ fn no_repository_no_part() {
     let mut app = app_on(None, true);
     assert_eq!(
         session_row(&mut app),
-        "project · ~/ws/project · build · anthropic/sonnet · 1/1 · 12.3k/200k · in 45.1k out 3.2k"
+        "~/ws/project · build · anthropic/sonnet · session 1/1 · 12.3k/200k 6% · in 45.1k out 3.2k"
     );
 }
 
@@ -84,7 +84,7 @@ fn no_repository_no_part() {
 fn ascii_symbols() {
     let mut app = app_on(Some(ahead_behind()), false);
     assert!(
-        session_row(&mut app).starts_with("project - ~/ws/project - main ^2 v1 - build"),
+        session_row(&mut app).starts_with("~/ws/project - git:main ^2 v1 - build"),
         "{}",
         session_row(&mut app)
     );
@@ -96,36 +96,30 @@ fn the_list_brings_a_new_branch() {
     let mut session = info();
     session.git = Some(git("feature"));
     app.update(super::sessions::sessions_answer(vec![session]));
-    assert!(session_row(&mut app).contains(" · feature · "));
+    assert!(session_row(&mut app).contains(" · ⎇ feature · "));
 }
 
 #[test]
 fn parts_are_left_out_in_order_on_a_narrow_terminal() {
     let mut app = app_on(Some(ahead_behind()), true);
-    // The tokens first, then the workspace.
-    assert_eq!(
-        row(&mut app, 72),
-        "project · main ↑2 ↓1 · build · anthropic/sonnet · 1/1 · 12.3k/200k"
-    );
-    // Then ahead and behind; the branch stays.
+    // The tokens, the label and the workspace first (see
+    // `session_row.rs`), then ahead and behind; the branch stays.
     assert_eq!(
         row(&mut app, 64),
-        "project · main · build · anthropic/sonnet · 1/1 · 12.3k/200k"
+        "⎇ main ↑2 ↓1 · build · anthropic/sonnet · 1/1 · 12.3k/200k 6%"
+    );
+    assert_eq!(
+        row(&mut app, 58),
+        "⎇ main · build · anthropic/sonnet · 1/1 · 12.3k/200k 6%"
     );
     // Then the agent, then the branch.
     assert_eq!(
-        row(&mut app, 56),
-        "project · main · anthropic/sonnet · 1/1 · 12.3k/200k"
+        row(&mut app, 50),
+        "⎇ main · anthropic/sonnet · 1/1 · 12.3k/200k 6%"
     );
-    assert_eq!(
-        row(&mut app, 49),
-        "project · anthropic/sonnet · 1/1 · 12.3k/200k"
-    );
-    // Then the rest is cut.
-    assert_eq!(
-        row(&mut app, 42),
-        "project · anthropic/sonnet · 1/1 · 12.3…"
-    );
+    // At the smallest screen what is left still fits; `session_row.rs`
+    // tests the cut.
+    assert_eq!(row(&mut app, 40), "anthropic/sonnet · 1/1 · 12.3k/200k 6%");
 }
 
 #[test]
@@ -148,12 +142,15 @@ fn frame_session_row_with_git_60() {
 fn a_branch_name_with_an_escape_sequence_is_shown_without_it() {
     let mut app = app_on(Some(git("evil\x1b]0;title\x07\x1b[31mred")), true);
     let row = session_row(&mut app);
-    assert!(row.contains(" · evilred · "), "{row}");
+    assert!(row.contains(" · ⎇ evilred · "), "{row}");
     assert!(!row.contains('\x1b'));
     let long = "a".repeat(50);
     let mut app = app_on(Some(git(&long)), true);
     let row = session_row(&mut app);
-    assert!(row.contains(&format!(" · {}… · ", "a".repeat(31))), "{row}");
+    assert!(
+        row.contains(&format!(" · ⎇ {}… · ", "a".repeat(31))),
+        "{row}"
+    );
 }
 
 #[test]
@@ -175,7 +172,8 @@ fn the_branch_is_accent_and_an_operation_warning() {
     assert_eq!(style_of("main"), styles.accent);
     assert_eq!(style_of("↑2 ↓1"), styles.dim);
     assert_eq!(style_of("(rebase)"), styles.warning);
-    assert_eq!(style_of("~/ws/project"), styles.dim);
+    assert_eq!(style_of("⎇ "), styles.dim);
+    assert_eq!(style_of("~/ws/project"), styles.path);
 }
 
 #[test]

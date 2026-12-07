@@ -57,8 +57,8 @@ pub fn rows() -> [Row; 13] {
         row(
             "symbols",
             "Unicode or ASCII symbols",
-            "auto: Unicode when the locale is UTF-8; unicode; ascii",
-            Kind::Choice(&["auto", "unicode", "ascii"]),
+            "auto: Unicode when the locale is UTF-8; unicode; ascii; nerd: Unicode and the Nerd Font branch glyph",
+            Kind::Choice(&["auto", "unicode", "ascii", "nerd"]),
         ),
         row(
             "mouse",
@@ -134,6 +134,7 @@ fn symbols_name(symbols: Symbols) -> &'static str {
         Symbols::Auto => "auto",
         Symbols::Unicode => "unicode",
         Symbols::Ascii => "ascii",
+        Symbols::Nerd => "nerd",
     }
 }
 
@@ -172,6 +173,7 @@ pub fn set(tui: &mut Tui, key: &str, value: &Setting) {
             tui.symbols = match t.as_str() {
                 "unicode" => Symbols::Unicode,
                 "ascii" => Symbols::Ascii,
+                "nerd" => Symbols::Nerd,
                 _ => Symbols::Auto,
             };
         }
@@ -554,7 +556,10 @@ mod tests {
         assert_eq!(s.current.theme, "nord");
         s.key(key(KeyCode::Down));
         s.key(key(KeyCode::Left));
+        assert_eq!(s.current.symbols, Symbols::Nerd);
+        s.key(key(KeyCode::Left));
         assert_eq!(s.current.symbols, Symbols::Ascii);
+        s.key(key(KeyCode::Right));
         s.key(key(KeyCode::Right));
         assert_eq!(s.current.symbols, Symbols::Auto);
     }

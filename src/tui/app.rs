@@ -140,7 +140,7 @@ impl Settings {
     pub fn unicode(&self, symbols: Symbols) -> bool {
         match symbols {
             Symbols::Auto => self.theming.unicode_locale,
-            Symbols::Unicode => true,
+            Symbols::Unicode | Symbols::Nerd => true,
             Symbols::Ascii => false,
         }
     }
@@ -149,7 +149,7 @@ impl Settings {
     pub fn look_of(&self, tui: &Tui) -> Look {
         let styles = Styles::themed(&tui.theme, &self.theming.themes, self.theming.colouring)
             .highlighting(tui.syntax_highlight);
-        Look::themed(self.unicode(tui.symbols), styles)
+        Look::themed(self.unicode(tui.symbols), styles).nerd(tui.symbols == Symbols::Nerd)
     }
 }
 
@@ -389,6 +389,9 @@ pub struct App {
     /// New output came while the user had scrolled up.
     pub new_output: bool,
     pub place: Option<Place>,
+    /// The OS user the server runs as, when it is not the TUI's own
+    /// (RFC 0052): cleaned and cut, for the session row.
+    pub server_user: Option<String>,
     /// Tokens of the last request.
     pub context_tokens: u64,
     /// The session's active skills, by name, from its log.
@@ -497,6 +500,7 @@ impl App {
             follow: true,
             new_output: false,
             place: None,
+            server_user: None,
             context_tokens: 0,
             skills: Vec::new(),
             tasks: Vec::new(),
@@ -1079,6 +1083,22 @@ impl App {
         self.resume_follow = false;
         self.width = None;
         self.last_interrupt = None;
+    }
+
+    /// The server's user from its `hello`, kept for the session row only
+    /// when it is not `own_uid`, the TUI's (RFC 0052). A server that does
+    /// not say has none.
+    pub fn set_server_user(&mut self, server: &crate::protocol::ServerHello, own_uid: u32) {
+        let unicode = self.settings.look.symbols.unicode;
+        self.server_user = server
+            .user
+            .as_ref()
+            .filter(|user| user.uid != own_uid)
+            .map(|user| crate::text::safe::terminal(&user.name).into_owned())
+            .filter(|name| !name.trim().is_empty())
+            .map(|name| {
+                crate::text::git::cut_cells(&name, crate::tui::view::info::USER_CELLS, unicode)
+            });
     }
 
     /// The git state of the attached session (RFC 0050): from the last

@@ -16,6 +16,8 @@ pub enum Symbols {
     Auto,
     Unicode,
     Ascii,
+    /// Unicode, and the Powerline branch glyph of a Nerd Font (RFC 0052).
+    Nerd,
 }
 
 /// `tui.activity`: the activity line while the session works (see
@@ -106,6 +108,9 @@ pub struct Tui {
     /// `git`: the git state of the workspace in the session row (RFC 0050);
     /// `false` also keeps the server from running `git`.
     pub git: bool,
+    /// `user`: the server's OS user before the path when it is not the
+    /// TUI's (RFC 0052).
+    pub user: bool,
 }
 
 impl Default for Tui {
@@ -125,6 +130,7 @@ impl Default for Tui {
             max_fps: 30,
             activity: ActivityLine::Playful,
             git: true,
+            user: true,
         }
     }
 }
@@ -336,7 +342,7 @@ pub(crate) fn build_theme(
     })
 }
 
-fn colour_keys(file: &ThemeFile) -> [(&'static str, &Option<Spanned<toml::Value>>); 12] {
+fn colour_keys(file: &ThemeFile) -> [(&'static str, &Option<Spanned<toml::Value>>); 14] {
     [
         ("background", &file.background),
         ("text", &file.text),
@@ -350,6 +356,8 @@ fn colour_keys(file: &ThemeFile) -> [(&'static str, &Option<Spanned<toml::Value>
         ("warning", &file.warning),
         ("diff_add", &file.diff_add),
         ("diff_remove", &file.diff_remove),
+        ("path", &file.path),
+        ("model", &file.model),
     ]
 }
 
@@ -396,6 +404,7 @@ pub(crate) fn build_tui(
     tui.timestamps = file.timestamps.unwrap_or(tui.timestamps);
     tui.activity = file.activity.unwrap_or(tui.activity);
     tui.git = file.git.unwrap_or(tui.git);
+    tui.user = file.user.unwrap_or(tui.user);
     let mut int = |value: &Option<Spanned<i64>>, key: &str, range: RangeInclusive<i64>| {
         let value = value.as_ref()?;
         let n = *value.get_ref();

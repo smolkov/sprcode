@@ -200,7 +200,7 @@ fn the_change_shows_in_the_conversation_and_the_session_row() {
     assert_eq!(app.agent_color.as_deref(), Some("#7aa2f7"));
     assert_eq!(notices(&app), ["agent: analyst (was build)"]);
     assert!(
-        session_row(&mut app).starts_with("project · ~/ws/project · analyst · anthropic/sonnet"),
+        session_row(&mut app).starts_with("~/ws/project · analyst · anthropic/sonnet"),
         "{}",
         session_row(&mut app)
     );
