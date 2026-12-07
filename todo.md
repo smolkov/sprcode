@@ -505,11 +505,25 @@ Milestones and their order: the "Next milestones" part below.
 - [x] `ci/audit.sh` with review dates; `AGENTS.md`.
 - [x] Audit on every push, daily, and as a release gate (GitHub, GitLab).
 - [x] Release binaries built with `cargo auditable`.
-- [ ] Set the GitLab pipeline schedule to daily (project settings).
+- [ ] Set the GitLab pipeline schedules, daily and weekly (project
+      settings; see `readme.md`, "Release").
 - [ ] Once, on a fork: a tag with an open advisory stops before `build`;
       the aarch64 binary from `cargo auditable zigbuild` has `.dep-v0`
       (a native release binary passing `cargo audit bin` is checked).
 - [ ] Review `RUSTSEC-2025-0141` (bincode via syntect) by 2027-02-15.
+
+## GitLab pipeline parity (RFC 0053)
+
+- [ ] Triggers, schedules (`SPRCODE_SCHEDULE` daily and weekly), `msrv`,
+      `version.sh tools`, audit on every push (step 1; built).
+- [ ] arm64 jobs with `SPRCODE_ARM_RUNNER` (step 2; built).
+- [ ] macOS jobs with `SPRCODE_MACOS_RUNNER` (step 3; built).
+- [ ] Provenance of the GitLab release files (step 4; built).
+- [x] `ci/workflows.sh`: every GitHub job has a GitLab job (step 5).
+- [ ] On the GitLab server: a merge request pipeline, both schedules, and
+      a pre-release tag (release links, provenance files present).
+- [ ] Set `SPRCODE_ARM_RUNNER` / `SPRCODE_MACOS_RUNNER` once such runners
+      exist.
 
 ## Clearer session row (RFC 0052)
 

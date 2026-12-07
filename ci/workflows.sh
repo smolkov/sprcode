@@ -8,7 +8,10 @@
 #   secrets);
 # - a workflow runs on `pull_request_target` or `workflow_run`;
 # - `cargo publish` compiles (no --no-verify);
-# - a GitLab job with `artifacts:` restores a cache (no `cache: []`).
+# - a GitLab job with `artifacts:` restores a cache (no `cache: []`);
+# - a GitHub job has no GitLab job of its name, or of its name and a `:`
+#   suffix (`build` -> `build:x86_64`), and is not in github_only
+#   (RFC 0053).
 #
 #   ci/workflows.sh [WORKFLOW_DIR [GITLAB_FILE]]
 #
@@ -19,6 +22,10 @@
 
 workflows=${1:-.github/workflows}
 gitlab=${2:-.gitlab-ci.yml}
+
+# GitHub jobs without a GitLab job, each with the reason.
+# publish: crates.io gets one crate, published from GitHub (RFC 0053).
+github_only="publish"
 
 problems=""
 for file in "$workflows"/*.yml; do
@@ -94,10 +101,35 @@ if [ -f "$gitlab" ]; then
 "
 fi
 
+# Every GitHub job has a GitLab job (RFC 0053).
+if [ -f "$gitlab" ]; then
+    gitlab_jobs=$(awk '
+        { line = $0; sub(/[ \t]+#.*$/, "", line) }
+        line ~ /^[^ \t#.]/ && line ~ /:[ \t]*$/ { sub(/:[ \t]*$/, "", line); print line }
+    ' "$gitlab")
+    for file in "$workflows"/*.yml; do
+        [ -f "$file" ] || continue
+        github_jobs=$(awk '
+            /^jobs:/ { jobs = 1; next }
+            /^[^ \t#]/ { jobs = 0 }
+            jobs && match($0, /^  [A-Za-z0-9_-]+:/) { print NR, substr($0, 3, RLENGTH - 3) }
+        ' "$file")
+        found=$(printf '%s\n' "$github_jobs" | while read -r line job; do
+            [ -n "$job" ] || continue
+            case " $github_only " in *" $job "*) continue ;; esac
+            if ! printf '%s\n' "$gitlab_jobs" | grep -qx -e "$job" -e "$job:.*"; then
+                printf '%s:%s: GitHub job %s has no job in %s\n' "$file" "$line" "$job" "$gitlab"
+            fi
+        done)
+        [ -z "$found" ] || problems="$problems$found
+"
+    done
+fi
+
 if [ -n "$problems" ]; then
     printf '%s' "$problems" | while IFS= read -r line; do
         [ -n "$line" ] && printf 'ci: error: %s\n' "$line" >&2
     done
-    fail "the pipeline files lost their hardening (RFC 0049)"
+    fail "the pipeline files fail their checks (RFC 0049, RFC 0053)"
 fi
 say "pipeline files ok"

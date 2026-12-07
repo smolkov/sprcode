@@ -1,11 +1,19 @@
-# The GitLab pipeline (RFC 0020): the same checks and release as
-# .github/workflows/, through the same ci/*.sh scripts. GitLab builds the
-# Linux targets only; aarch64 is cross-built with cargo-zigbuild.
+# The GitLab pipeline (RFC 0020, RFC 0053): the same triggers, schedules,
+# checks and release as .github/workflows/, through the same ci/*.sh
+# scripts. aarch64 is cross-built with cargo-zigbuild. crates.io is
+# published from GitHub only. `ci/workflows.sh` fails when a GitHub job has
+# no job here.
 #
 # Project settings it expects:
 # - Tags v* protected, so only maintainers can release.
-# - Optional: SPRCODE_ARM_RUNNER, the tag of an arm64 runner, to run the aarch64
-#   binary; ANTHROPIC_API_KEY (masked, protected) for the manual live job.
+# - Two pipeline schedules on the default branch, with the variable
+#   SPRCODE_SCHEDULE: "daily" (the audit only) and "weekly", Mondays (every
+#   job, plus stable and msrv).
+# - Optional: SPRCODE_ARM_RUNNER, the tag of an arm64 runner (release tests
+#   and the arm64 package tests); SPRCODE_MACOS_RUNNER, the tag of a macOS
+#   runner with rustup (tests, and the macOS release files); without them
+#   those jobs do not run. ANTHROPIC_API_KEY (masked, protected, environment
+#   live) for the manual live job.
 
 variables:
   # The same version as rust-toolchain.toml; `ci/version.sh toolchain`
@@ -21,13 +29,14 @@ variables:
   CARGO_TERM_COLOR: always
   PACKAGES: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/sprcode"
 
+# As GitHub: the default branch and merge requests, tags, schedules and
+# runs from the web; a pipeline of the default branch is never cancelled.
 workflow:
   rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      auto_cancel:
+        on_new_commit: none
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    # A branch with an open merge request runs as the merge request only.
-    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
-      when: never
-    - if: $CI_COMMIT_BRANCH
     - if: $CI_COMMIT_TAG =~ /^v/
     - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_PIPELINE_SOURCE == "web"
@@ -53,6 +62,24 @@ default:
 .on_tags: &on_tags
   rules:
     - if: $CI_COMMIT_TAG =~ /^v/
+
+# The daily schedule runs the audit only.
+.not_daily:
+  rules:
+    - if: $SPRCODE_SCHEDULE == "daily"
+      when: never
+    - when: on_success
+
+# The weekly schedule and runs from the web.
+.weekly:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $SPRCODE_SCHEDULE == "weekly"
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+# The runner of SPRCODE_MACOS_RUNNER: a shell runner with rustup; it
+# ignores the image.
+.macos: &macos
+  tags: [$SPRCODE_MACOS_RUNNER]
 
 .musl_tools: &musl_tools
   - apt-get update -qq
@@ -87,28 +114,51 @@ version:
 
 check:
   stage: check
+  rules:
+    - !reference [.not_daily, rules]
   script:
     - sh ci/check.sh
     - sh ci/version.sh toolchain
+    - sh ci/version.sh tools
 
 test:
   stage: test
+  rules:
+    - !reference [.not_daily, rules]
+  script:
+    - sh ci/test.sh
+
+# Tests on arm64 before a release, as GitHub's arm runner.
+test:aarch64:
+  stage: test
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/ && $SPRCODE_ARM_RUNNER
+  tags: [$SPRCODE_ARM_RUNNER]
+  script:
+    - sh ci/test.sh
+
+test:macos:
+  <<: *macos
+  stage: test
+  rules:
+    - if: $SPRCODE_SCHEDULE == "daily"
+      when: never
+    - if: $SPRCODE_MACOS_RUNNER
   script:
     - sh ci/test.sh
 
 crate:
   stage: test
+  rules:
+    - !reference [.not_daily, rules]
   script:
     - sh ci/crate.sh
 
-# Run the pipeline's schedule daily, so a new advisory is seen within a day;
-# every tag waits for it before anything is uploaded (RFC 0037).
+# Every pipeline, and the daily schedule alone, so a new advisory is seen
+# within a day; every tag waits for it before anything is uploaded
+# (RFC 0037).
 audit:
   stage: test
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"
-    - if: $CI_COMMIT_TAG =~ /^v/
-    - changes: [Cargo.lock, deny.toml]
   script:
     - cargo install --locked "cargo-deny@$CARGO_DENY_VERSION"
     - sh ci/audit.sh
@@ -116,22 +166,38 @@ audit:
 stable:
   stage: test
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - !reference [.weekly, rules]
   script:
     - rustup toolchain install stable --profile minimal
     - cargo +stable test --locked
 
+# cargo check with rust-version from Cargo.toml.
+msrv:
+  stage: test
+  rules:
+    - !reference [.weekly, rules]
+  script:
+    - msrv=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+    - rustup toolchain install "$msrv" --profile minimal
+    - cargo "+$msrv" check --locked --all-targets
+
 # The build jobs run without a cache, so a release builds from scratch
-# (RFC 0049).
+# (RFC 0049). The runner writes a provenance file next to their artifacts
+# (NAME-metadata.json), which the release links (RFC 0053).
 build:x86_64:
   stage: build
+  rules:
+    - !reference [.not_daily, rules]
   cache: []
+  variables:
+    RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
   script:
     - *musl_tools
     - *auditable_on_tags
     - sh ci/build.sh x86_64-unknown-linux-musl
     - sh ci/package.sh x86_64-unknown-linux-musl "${VERSION:-}"
   artifacts:
+    name: build-x86_64
     paths:
       - dist/
       - target/x86_64-unknown-linux-musl/release/sprcode
@@ -141,6 +207,8 @@ build:aarch64:
   stage: build
   <<: *on_tags
   cache: []
+  variables:
+    RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
   script:
     - *musl_tools
     - apt-get install -y -qq --no-install-recommends xz-utils
@@ -153,23 +221,32 @@ build:aarch64:
     - sh ci/build.sh aarch64-unknown-linux-musl
     - sh ci/package.sh aarch64-unknown-linux-musl "$VERSION"
   artifacts:
+    name: build-aarch64
     paths:
       - dist/
       - target/aarch64-unknown-linux-musl/release/sprcode
     expire_in: 7 days
 
-smoke:aarch64:
-  stage: package
+# Both macOS targets on the arm64 runner; the Apple SDK has both.
+build:macos:
+  <<: *macos
+  stage: build
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v/ && $SPRCODE_ARM_RUNNER
-  tags: [$SPRCODE_ARM_RUNNER]
-  image: debian:stable-slim
-  needs: [build:aarch64]
+    - if: $CI_COMMIT_TAG =~ /^v/ && $SPRCODE_MACOS_RUNNER
   cache: []
-  before_script: []
+  variables:
+    RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
   script:
-    - target/aarch64-unknown-linux-musl/release/sprcode --version
-    - target/aarch64-unknown-linux-musl/release/sprcode completion bash >/dev/null
+    - cargo install --locked "cargo-auditable@$CARGO_AUDITABLE_VERSION"
+    - export SPRCODE_REQUIRE_AUDITABLE=1
+    - sh ci/build.sh aarch64-apple-darwin
+    - sh ci/package.sh aarch64-apple-darwin "$VERSION"
+    - sh ci/build.sh x86_64-apple-darwin
+    - sh ci/package.sh x86_64-apple-darwin "$VERSION"
+  artifacts:
+    name: build-macos
+    paths: [dist/]
+    expire_in: 7 days
 
 deb:
   stage: package
@@ -177,6 +254,8 @@ deb:
   needs: [version, build:x86_64, build:aarch64]
   # No cache: it would put an old target/ over the binaries of the build jobs.
   cache: []
+  variables:
+    RUNNER_GENERATE_ARTIFACTS_METADATA: "true"
   script:
     - apt-get update -qq
     - apt-get install -y -qq --no-install-recommends lintian file
@@ -186,6 +265,7 @@ deb:
     - sh ci/deb.sh x86_64-unknown-linux-musl "$VERSION"
     - sh ci/deb.sh aarch64-unknown-linux-musl "$VERSION"
   artifacts:
+    name: deb
     paths: [dist/*.deb]
     expire_in: 7 days
 
@@ -206,19 +286,62 @@ deb-test:ubuntu:
   <<: *deb_test
   image: ubuntu:24.04
 
+.deb_test_arm64: &deb_test_arm64
+  stage: package
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/ && $SPRCODE_ARM_RUNNER
+  tags: [$SPRCODE_ARM_RUNNER]
+  needs: [deb]
+  cache: []
+  before_script: []
+  script:
+    - sh ci/deb-test.sh dist/sprcode_*_arm64.deb
+
+deb-test:debian-arm64:
+  <<: *deb_test_arm64
+  image: debian:stable-slim
+
+deb-test:ubuntu-arm64:
+  <<: *deb_test_arm64
+  image: ubuntu:24.04
+
+# The jobs of the runner variables are optional; the release links what
+# was built.
 upload:
   stage: release
   <<: *on_tags
-  needs: [version, audit, build:x86_64, build:aarch64, deb, deb-test:debian, deb-test:ubuntu]
+  needs:
+    - version
+    - audit
+    - build:x86_64
+    - build:aarch64
+    - deb
+    - deb-test:debian
+    - deb-test:ubuntu
+    - { job: test:aarch64, optional: true }
+    - { job: test:macos, optional: true }
+    - { job: build:macos, optional: true }
+    - { job: deb-test:debian-arm64, optional: true }
+    - { job: deb-test:ubuntu-arm64, optional: true }
   cache: []
   script:
     - sh ci/checksums.sh dist
     - |
-      for f in dist/*.tar.gz dist/*.deb dist/SHA256SUMS; do
+      : >links.txt
+      for f in dist/*.tar.gz dist/*.deb dist/SHA256SUMS *-metadata.json; do
+        [ -f "$f" ] || continue
+        name=$(basename "$f")
         curl --fail-with-body --silent --show-error \
           --header "JOB-TOKEN: $CI_JOB_TOKEN" \
-          --upload-file "$f" "$PACKAGES/$VERSION/$(basename "$f")"
+          --upload-file "$f" "$PACKAGES/$VERSION/$name"
+        case "$name" in *.tar.gz | *.deb) type=package ;; *) type=other ;; esac
+        printf '%s %s\n' "$name" "$type" >>links.txt
       done
+      grep -q -- '-metadata.json other$' links.txt \
+        || echo "warning: no provenance files; the runner does not write them" >&2
+  artifacts:
+    paths: [links.txt]
+    expire_in: 7 days
 
 release:
   stage: release
@@ -228,28 +351,12 @@ release:
   cache: []
   before_script: []
   script:
-    - echo "release sprcode $VERSION"
-  release:
-    tag_name: $CI_COMMIT_TAG
-    name: sprcode $VERSION
-    description: ./notes.md
-    assets:
-      links:
-        - name: sprcode-$VERSION-x86_64-unknown-linux-musl.tar.gz
-          url: $PACKAGES/$VERSION/sprcode-$VERSION-x86_64-unknown-linux-musl.tar.gz
-          link_type: package
-        - name: sprcode-$VERSION-aarch64-unknown-linux-musl.tar.gz
-          url: $PACKAGES/$VERSION/sprcode-$VERSION-aarch64-unknown-linux-musl.tar.gz
-          link_type: package
-        - name: sprcode_${DEB_VERSION}_amd64.deb
-          url: $PACKAGES/$VERSION/sprcode_${DEB_VERSION}_amd64.deb
-          link_type: package
-        - name: sprcode_${DEB_VERSION}_arm64.deb
-          url: $PACKAGES/$VERSION/sprcode_${DEB_VERSION}_arm64.deb
-          link_type: package
-        - name: SHA256SUMS
-          url: $PACKAGES/$VERSION/SHA256SUMS
-          link_type: other
+    - |
+      set -- --name "sprcode $VERSION" --description ./notes.md --tag-name "$CI_COMMIT_TAG"
+      while read -r name type; do
+        set -- "$@" --assets-link "{\"name\":\"$name\",\"url\":\"$PACKAGES/$VERSION/$name\",\"link_type\":\"$type\"}"
+      done <links.txt
+      release-cli create "$@"
 
 live:
   stage: test
@@ -257,6 +364,7 @@ live:
     - if: $CI_COMMIT_REF_PROTECTED == "true" && $CI_PIPELINE_SOURCE == "web"
       when: manual
   allow_failure: true
+  environment: live
   # The key is unset while building (ci/live.sh); the binary then runs
   # without cargo (RFC 0049).
   script:
