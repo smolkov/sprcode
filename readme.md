@@ -11,59 +11,6 @@ language server) behind permission rules, and shows every change and command.
 > `sprcode models`, `sprcode skills`, `sprcode agents`, `sprcode commit` and `sprcode completion` work. The TUI `/commit`
 > dialog and context management come next. See [`todo.md`](todo.md).
 
-## Install
-
-Releases are on the
-[GitHub releases page](https://github.com/smolkov/sprcode/releases): static
-Linux binaries (x86_64, aarch64), macOS binaries, Debian packages, and
-`SHA256SUMS`. The archives hold `sprcode`, the readme, the licences and the
-shell completions in `completions/`.
-
-```sh
-v=1.2.0 t=x86_64-unknown-linux-musl
-curl -LO https://github.com/smolkov/sprcode/releases/download/v$v/sprcode-$v-$t.tar.gz
-curl -LO https://github.com/smolkov/sprcode/releases/download/v$v/SHA256SUMS
-sha256sum -c --ignore-missing SHA256SUMS
-tar xf sprcode-$v-$t.tar.gz
-install sprcode-$v-$t/sprcode ~/.local/bin/
-```
-
-The build provenance of each file can be checked with
-`gh attestation verify FILE --repo smolkov/sprcode`.
-
-On Debian and Ubuntu (the package needs no other package and installs the
-shell completions):
-
-```sh
-sudo apt install ./sprcode_1.2.0-1_amd64.deb
-```
-
-From crates.io, built from source (needs Rust 1.88 or newer and a C
-compiler, for the crypto library):
-
-```sh
-cargo install sprcode --locked
-```
-
-### Upgrading from codeagent
-
-`sprcode` was called `codeagent` up to 1.1 (the crate `codeagent` on
-crates.io gets no new versions). To upgrade:
-
-1. Stop the old server: `codeagent server stop`. Its sessions stay saved.
-2. Install `sprcode` as above. The Debian package removes the `codeagent`
-   package; after `cargo install sprcode`, remove the old binary with
-   `cargo uninstall codeagent`.
-3. Start `sprcode`. On its first start it moves `~/.config/codeagent` and
-   `~/.local/state/codeagent` (configuration, themes, skills, saved
-   sessions, log) to `~/.config/sprcode` and `~/.local/state/sprcode`, and
-   says so.
-4. Rename what is yours by hand: `.codeagent/` in your projects to
-   `.sprcode/`, the variables `CODEAGENT_MODEL`, `CODEAGENT_THEME` and
-   `CODEAGENT_LOG` to `SPRCODE_…`, and the key `codeagent:` in agent files
-   to `sprcode:`. Until then `sprcode` reads the old names with a warning;
-   the release after 1.2 no longer does.
-
 ## Build
 
 The toolchain is pinned in `rust-toolchain.toml`; `rustup` installs it on
