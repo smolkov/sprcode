@@ -7,6 +7,11 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- Security: `serde_json` 1.0.157 fixes RUSTSEC-2026-0649 (a `RawValue`
+  deserialized from a map skipped JSON validation) and RUSTSEC-2026-0650
+  (crafted input could overflow the stack past the nesting limit).
+  `sprcode` parses provider answers and tool arguments with it.
+
 - The built-in `light` and `dark` themes paint their own background (231
   and 234), so `light` is readable on a dark terminal and `dark` on a light
   one; before, the theme list and all text were barely visible there.
