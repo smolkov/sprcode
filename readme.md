@@ -193,17 +193,27 @@ base       = "dark"       # terminal | dark | light
 background = "#282c34"    # optional: paints the whole screen
 text       = "#abb2bf"
 accent     = "#61afef"
+path       = "#56b6c2"    # the workspace in the session row
+model      = "#c678dd"    # the model in the session row
 ```
 
-The session row shows the git state of the workspace after it: the branch,
+The session row starts with the workspace, in the theme's `path` colour,
+and the session's name only when it is not the workspace's last
+directory; `root:~/ws/project` when the server runs as another OS user
+than you (`[tui] user = false` hides it). On a narrow terminal the path is
+shortened to `~/w/r/sprcode` before it is left out. After it comes the git
+state of the workspace: the branch after a git icon,
 how far it is ahead of and behind its upstream as last fetched, and a merge
-or rebase in progress (`main ↑2 ↓1`, `main (rebase)`, `@a1b2c3d` on a
-detached head). The server reads it with a few `git` calls that do not
+or rebase in progress (`⎇ main ↑2 ↓1`, `⎇ main (rebase)`, `⎇ @a1b2c3d` on a
+detached head; `git:main` in ASCII; `symbols = "nerd"` shows a Nerd
+Font's branch glyph instead of `⎇`). The server reads it with a few `git` calls that do not
 scan the work tree and run nothing from the repository's configuration;
 `[tui] git = false` turns it off, also in a project file. `/status` has a
 Git section, and `sprcode ls` a git column (`git` in `--json`).
-The row names the session's agent before the model, and ends with
-the tokens the session has used, `in 45.1k out 3.2k`.
+The row names the session's agent before the model (in the theme's `model`
+colour), the session's place among all, `session 1/3`, the context used,
+`12.3k/200k 6%` (in the warning colour from 80 %, the error colour from
+95 %), and ends with the tokens the session has used, `in 45.1k out 3.2k`.
 Input counts the history again with each request, so this is neither the context
 size nor a bill.
 
@@ -215,7 +225,7 @@ the end of command output under finished calls; `all`; `none`), `group_tools`
 which a click or `Enter` opens) with `group_tools_min` (2), `clipboard`
 (`auto`: OSC 52, plus `wl-copy` / `xclip` / `xsel` / `pbcopy` when local;
 `osc52`; `command`; `off`), `timestamps`, `scroll_lines`, `max_fps`,
-`activity` and `git`; `syntax_highlight` colours code blocks, diffs, new files and
+`activity`, `git` and `user`; `syntax_highlight` colours code blocks, diffs, new files and
 commands by their language, with the syntax theme a theme's `code` key names
 (`ansi` on the terminal's 16 colours, `atom-one-dark`, `nord`, `gruvbox-dark`,
 `monokai`, `tokyo-night` and the other bundled themes' names, `base16-ocean.dark`, `InspiredGitHub`, `Solarized (dark)`, …; each bundled theme

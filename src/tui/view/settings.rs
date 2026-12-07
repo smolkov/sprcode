@@ -31,7 +31,10 @@ fn override_mark(app: &App, settings: &SettingsBox, row: &Row) -> Option<String>
                 format!("{warning} SPRCODE_THEME={t} after this run")
             }
         }),
-        "symbols" if settings.current.symbols == Symbols::Unicode && !theming.unicode_locale => {
+        "symbols"
+            if matches!(settings.current.symbols, Symbols::Unicode | Symbols::Nerd)
+                && !theming.unicode_locale =>
+        {
             Some(format!("{warning} the locale is not UTF-8"))
         }
         _ => None,

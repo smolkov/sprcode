@@ -47,6 +47,10 @@ pub struct Styles {
     pub diff_remove: Style,
     pub code: Style,
     pub heading: Style,
+    /// The workspace in the session row (RFC 0052).
+    pub path: Style,
+    /// The model in the session row (RFC 0052).
+    pub model: Style,
     /// Painted over the whole screen when the theme sets `background`.
     pub background: Option<Color>,
     /// How code is highlighted: the theme's `code` key.
@@ -78,6 +82,17 @@ impl Styles {
             diff_remove: fg(Color::Red),
             code: fg(Color::Yellow),
             heading: fg(Color::Blue).add_modifier(Modifier::BOLD),
+            // Without colours they are bold, so they still stand out.
+            path: if colour {
+                fg(Color::Cyan)
+            } else {
+                Style::new().add_modifier(Modifier::BOLD)
+            },
+            model: if colour {
+                fg(Color::Magenta)
+            } else {
+                Style::new().add_modifier(Modifier::BOLD)
+            },
             background: None,
             syntax: if colour {
                 Syntax {
@@ -150,7 +165,10 @@ impl Styles {
             diff_remove: fg(p.diff_remove),
             code: fg(p.code),
             heading: fg(p.accent).add_modifier(bold),
-            background: None,
+            path: fg(p.path),
+            model: fg(p.model),
+            // Painted, so the theme reads on a terminal of the other kind.
+            background: Some(Color::Indexed(p.background)),
             syntax: Syntax {
                 theme: CodeTheme::Named(code),
                 colouring: Colouring::Ansi256,
@@ -178,6 +196,8 @@ impl Styles {
             "warning" => self.warning = fg(self.warning),
             "diff_add" => self.diff_add = fg(self.diff_add),
             "diff_remove" => self.diff_remove = fg(self.diff_remove),
+            "path" => self.path = fg(self.path),
+            "model" => self.model = fg(self.model),
             _ => {}
         }
     }
@@ -185,6 +205,7 @@ impl Styles {
 
 /// The 256-colour indexes of a built-in theme.
 struct Palette {
+    background: u8,
     text: u8,
     dim: u8,
     user: u8,
@@ -197,10 +218,13 @@ struct Palette {
     diff_add: u8,
     diff_remove: u8,
     code: u8,
+    path: u8,
+    model: u8,
 }
 
 /// For dark backgrounds (see `rfcs/0006-tui-settings.md`, "Themes").
 const DARK: Palette = Palette {
+    background: 234,
     text: 252,
     dim: 244,
     user: 117,
@@ -213,10 +237,13 @@ const DARK: Palette = Palette {
     diff_add: 114,
     diff_remove: 203,
     code: 180,
+    path: 109,
+    model: 176,
 };
 
 /// For light backgrounds.
 const LIGHT: Palette = Palette {
+    background: 231,
     text: 235,
     dim: 245,
     user: 25,
@@ -229,6 +256,8 @@ const LIGHT: Palette = Palette {
     diff_add: 28,
     diff_remove: 160,
     code: 130,
+    path: 30,
+    model: 90,
 };
 
 const ANSI: [(&str, Color); 16] = [
@@ -325,6 +354,8 @@ pub struct Symbols {
     pub rule: &'static str,
     /// Between the parts of a footer row.
     pub separator: &'static str,
+    /// Before the branch in the session row (RFC 0052), with its space.
+    pub branch: &'static str,
     /// Of popups.
     pub border: border::Set<'static>,
 }
@@ -364,6 +395,7 @@ impl Symbols {
                 warning: "⚠",
                 rule: "─",
                 separator: "·",
+                branch: "⎇ ",
                 border: border::PLAIN,
             }
         } else {
@@ -388,6 +420,7 @@ impl Symbols {
                 warning: "!",
                 rule: "-",
                 separator: "-",
+                branch: "git:",
                 border: ASCII_BORDER,
             }
         }
@@ -426,6 +459,14 @@ impl Look {
             styles,
             symbols: Symbols::new(unicode),
         }
+    }
+
+    /// `symbols = "nerd"`: the Powerline branch glyph of a Nerd Font.
+    pub fn nerd(mut self, on: bool) -> Look {
+        if on {
+            self.symbols.branch = "\u{e0a0} ";
+        }
+        self
     }
 }
 
@@ -513,10 +554,49 @@ mod tests {
         assert_eq!(dark.selection.bg, Some(Color::Indexed(238)));
         assert_eq!(dark.selection.fg, Some(Color::Indexed(252)));
         assert!(dark.error.add_modifier.contains(Modifier::BOLD));
-        assert_eq!(dark.background, None);
+        assert_eq!(dark.background, Some(Color::Indexed(234)));
         let light = Styles::themed("light", &none, Colouring::Ansi256);
         assert_eq!(light.accent.fg, Some(Color::Indexed(26)));
         assert_eq!(light.heading.fg, Some(Color::Indexed(26)));
+        // Painted, so that `light` reads on a dark terminal and `dark` on a
+        // light one; `terminal` keeps the terminal's.
+        assert_eq!(light.background, Some(Color::Indexed(231)));
+        let terminal = Styles::themed("terminal", &none, Colouring::Ansi256);
+        assert_eq!(terminal.background, None);
+    }
+
+    #[test]
+    fn the_path_and_the_model_have_colours_of_their_own() {
+        let none = IndexMap::new();
+        let terminal = Styles::themed("terminal", &none, Colouring::Ansi256);
+        assert_eq!(terminal.path.fg, Some(Color::Cyan));
+        assert_eq!(terminal.model.fg, Some(Color::Magenta));
+        let dark = Styles::themed("dark", &none, Colouring::Ansi256);
+        assert_eq!(dark.path.fg, Some(Color::Indexed(109)));
+        assert_eq!(dark.model.fg, Some(Color::Indexed(176)));
+        let light = Styles::themed("light", &none, Colouring::Ansi256);
+        assert_eq!(light.path.fg, Some(Color::Indexed(30)));
+        assert_eq!(light.model.fg, Some(Color::Indexed(90)));
+        // NO_COLOR: bold, so they still stand out.
+        let plain = Styles::themed("dark", &none, Colouring::None);
+        assert_eq!(plain.path.fg, None);
+        assert!(plain.path.add_modifier.contains(Modifier::BOLD));
+        assert!(plain.model.add_modifier.contains(Modifier::BOLD));
+        // A custom theme without them takes its base's; with them, its own.
+        let mine = Styles::themed(
+            "mine",
+            &custom(BuiltinTheme::Dark, Vec::new()),
+            Colouring::Ansi256,
+        );
+        assert_eq!(mine.path, dark.path);
+        assert_eq!(mine.model, dark.model);
+        let mine = Styles::themed(
+            "mine",
+            &custom(BuiltinTheme::Light, vec![("model", Colour::Index(201))]),
+            Colouring::Ansi256,
+        );
+        assert_eq!(mine.model.fg, Some(Color::Indexed(201)));
+        assert_eq!(mine.path, light.path);
     }
 
     #[test]

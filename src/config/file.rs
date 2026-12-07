@@ -241,6 +241,7 @@ pub struct TuiFile {
     pub max_fps: Option<Spanned<i64>>,
     pub activity: Option<ActivityLine>,
     pub git: Option<bool>,
+    pub user: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -259,6 +260,8 @@ pub struct ThemeFile {
     pub warning: Option<Spanned<toml::Value>>,
     pub diff_add: Option<Spanned<toml::Value>>,
     pub diff_remove: Option<Spanned<toml::Value>>,
+    pub path: Option<Spanned<toml::Value>>,
+    pub model: Option<Spanned<toml::Value>>,
     pub code: Option<String>,
 }
 

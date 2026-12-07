@@ -146,7 +146,7 @@ fn there_is_no_box_around_the_screen() {
         assert!(lines[20].starts_with('>'), "{text}");
         assert_eq!(lines[21], rule);
         assert!(lines[22].starts_with("  idle"), "{text}");
-        assert!(lines[23].starts_with("  project"), "{text}");
+        assert!(lines[23].starts_with("  ~/ws/project"), "{text}");
     }
 }
 
@@ -265,7 +265,7 @@ fn counters_sum_live_and_replayed_events() {
     assert_eq!(app.context_tokens, 12_300);
     assert_eq!(
         session_row(&mut app),
-        "project · ~/ws/project · build · anthropic/sonnet · 1/1 · 12.3k/200k · in 45.1k out 3.2k"
+        "~/ws/project · build · anthropic/sonnet · session 1/1 · 12.3k/200k 6% · in 45.1k out 3.2k"
     );
 }
 
@@ -304,12 +304,12 @@ fn a_model_without_a_known_window_shows_the_size_alone() {
     // Nothing known yet: no size to show.
     assert_eq!(
         session_row(&mut app),
-        "project · ~/ws/project · build · anthropic/sonnet · 1/1"
+        "~/ws/project · build · anthropic/sonnet · session 1/1"
     );
     app.update(live(usage(12_000, 300, 12_300)));
     assert_eq!(
         session_row(&mut app),
-        "project · ~/ws/project · build · anthropic/sonnet · 1/1 · 12.3k · in 12k out 300"
+        "~/ws/project · build · anthropic/sonnet · session 1/1 · 12.3k · in 12k out 300"
     );
 }
 

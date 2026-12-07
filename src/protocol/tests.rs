@@ -482,3 +482,28 @@ fn totals_count_cached_input_and_read_old_logs() {
         }
     );
 }
+
+#[test]
+fn the_server_hello_may_name_its_user() {
+    let hello = ServerHello {
+        version: VERSION,
+        pid: 7,
+        user: Some(ServerUser {
+            uid: 1000,
+            name: "alex".into(),
+        }),
+    };
+    assert_eq!(round_trip(&hello), hello);
+    // Without a user the field is left out, and an older server's hello
+    // still reads.
+    let old = ServerHello {
+        user: None,
+        ..hello
+    };
+    assert_eq!(
+        serde_json::to_value(&old).unwrap(),
+        json!({"version": VERSION, "pid": 7})
+    );
+    let read: ServerHello = serde_json::from_value(json!({"version": 17, "pid": 7})).unwrap();
+    assert_eq!(read.user, None);
+}

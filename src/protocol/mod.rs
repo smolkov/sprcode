@@ -51,6 +51,19 @@ pub struct ClientHello {
 pub struct ServerHello {
     pub version: u32,
     pub pid: u32,
+    /// The OS user the server runs as (RFC 0052); `None` from an older
+    /// server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user: Option<ServerUser>,
+}
+
+/// The OS user a server runs as: whose rights its tools have and whose home
+/// `~` is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerUser {
+    pub uid: u32,
+    /// From `USER`, `LOGNAME` or the user database; not cleaned.
+    pub name: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

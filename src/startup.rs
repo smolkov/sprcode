@@ -118,6 +118,18 @@ impl Startup {
         }
     }
 
+    /// The name of the OS user: `USER`, `LOGNAME`, else the user database's
+    /// name for [`Startup::uid`]; `None` when none of them has one.
+    pub fn user_name(&self) -> Option<String> {
+        let named = |name: &str| self.var(name).filter(|value| !value.trim().is_empty());
+        named("USER").or_else(|| named("LOGNAME")).or_else(|| {
+            nix::unistd::User::from_uid(nix::unistd::Uid::from_raw(self.uid))
+                .ok()
+                .flatten()
+                .map(|user| user.name)
+        })
+    }
+
     /// The warnings for old variable names that were read.
     pub fn old_var_warnings(&self) -> Vec<String> {
         OLD_ENV
@@ -210,6 +222,18 @@ mod tests {
         let server = s.for_server();
         assert_eq!(server.theme, None);
         assert_eq!(server.var("SPRCODE_THEME").as_deref(), Some("nord"));
+    }
+
+    #[test]
+    fn the_user_name_comes_from_user_then_logname() {
+        let s = Startup::from_vars([("USER", "alex"), ("LOGNAME", "other")]);
+        assert_eq!(s.user_name().as_deref(), Some("alex"));
+        let s = Startup::from_vars([("USER", " "), ("LOGNAME", "other")]);
+        assert_eq!(s.user_name().as_deref(), Some("other"));
+        // Without either: the user database's name of the uid, here root's.
+        let s = Startup::from_vars(std::iter::empty::<(OsString, OsString)>());
+        assert_eq!(s.uid, 0);
+        assert_eq!(s.user_name().as_deref(), Some("root"));
     }
 
     #[test]

@@ -101,7 +101,7 @@ Which database should the cache use?
 Up Down choose ─ Enter next ─ Tab question ─ Esc skip ─ Ctrl-C cancel turn
 ──────────────────────────────────────────────────────────────────────────────
   asking · /help · Ctrl-D detach
-  project · ~/ws/project · anthropic/sonnet · 1/3 ●1 · 12.3k/200k · in 45.1k out 3.2k
+  ~/ws/project · anthropic/sonnet · session 1/3 ●1 · 12.3k/200k 6% · in 45.1k out 3.2k
 ```
 
 - It takes the rows of the input and the rules around it, directly above

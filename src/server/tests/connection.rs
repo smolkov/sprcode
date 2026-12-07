@@ -241,6 +241,7 @@ async fn pending_requests_fail_when_the_connection_ends() {
         let hello = ServerMessage::Hello(crate::protocol::ServerHello {
             version: protocol::VERSION,
             pid: 1,
+            user: None,
         });
         protocol::write(&mut write, &hello).await.unwrap();
         let _: Option<ClientMessage> = protocol::read(&mut reader).await.unwrap();
