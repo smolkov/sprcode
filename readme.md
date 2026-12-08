@@ -590,8 +590,9 @@ Act as a forensic code analyst. Do not modify code.
 ```
 
 `sprcode` finds agents in your user file's `[agents] dirs`, then in
-`~/.config/opencode/agents` (and `agent`), then the built-in ones, then
-`.opencode/agents` (and `agent`) of the workspace. The name is the path
+`~/.config/sprcode/agents` and `~/.config/opencode/agents` (and `agent`),
+then the built-in ones, then `.sprcode/agents` and `.opencode/agents` (and
+`agent`) of the workspace. The name is the path
 without `.md`: `team/reviewer`. When two agents have the same name, the
 earlier one wins, so a repository cannot replace `build` or one of yours.
 `sprcode agents` lists what it finds, and why a file or key is left out.

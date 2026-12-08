@@ -7,6 +7,13 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- Agents are also found in `sprcode`'s own directories:
+  `~/.config/sprcode/agents` before OpenCode's user directories, and
+  `.sprcode/agents` of the workspace before `.opencode/agents`. Agents of
+  the workspace still come after yours and the built-in ones, and may only
+  make permissions stricter. This repository brings three of its own:
+  `planner`, `builder` and `code-reviewer`.
+
 - The fallbacks to the old name `codeagent` are gone (RFC 0051): nothing
   moves `~/.config/codeagent` and `~/.local/state/codeagent` any more, and
   `.codeagent/` and `CODEAGENT_MODEL`, `CODEAGENT_THEME` and

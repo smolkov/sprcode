@@ -4,7 +4,9 @@ An agent is a named role for a session: a description, instructions for
 the model, and optionally a model, a temperature, a step limit and
 permissions of its own. `sprcode` reads OpenCode's agent files, so files a
 user already has for OpenCode work unchanged, and ships two agents of its
-own: `build` and `plan`. Decided in RFC 0036.
+own: `build` and `plan`. Decided in RFC 0036. Agent files can also live in
+`sprcode`'s own directories, `.sprcode/agents` in the workspace and
+`~/.config/sprcode/agents`.
 
 Each session runs one agent. It is chosen with `--agent NAME` of
 `sprcode new`, `run` and `chat`, and switched with `/agent NAME` in
@@ -81,16 +83,23 @@ Highest priority first:
 | Order | Directory | Source |
 |-------|-----------|--------|
 | 1 | each entry of `agents.dirs`, in the order written | `config` |
-| 2 | `~/.config/opencode/agents` | `user` |
-| 3 | `~/.config/opencode/agent` | `user` |
-| 4 | the built-in agents | `built-in` |
-| 5 | `<workspace>/.opencode/agents` | `project` |
-| 6 | `<workspace>/.opencode/agent` | `project` |
+| 2 | `~/.config/sprcode/agents` | `user` |
+| 3 | `~/.config/opencode/agents` | `user` |
+| 4 | `~/.config/opencode/agent` | `user` |
+| 5 | the built-in agents | `built-in` |
+| 6 | `<workspace>/.sprcode/agents` | `project` |
+| 7 | `<workspace>/.opencode/agents` | `project` |
+| 8 | `<workspace>/.opencode/agent` | `project` |
 
 - `~/.config` is `$XDG_CONFIG_HOME` when that is set to an absolute path.
   The singular `agent/` was OpenCode's directory before the plural one, so
-  both are searched. Rows 2, 3, 5 and 6 are searched only with
+  both are searched. Rows 2 to 4 and 6 to 8 are searched only with
   `agents.default_dirs = true` (the default; see `config.md`, "Agents").
+- `sprcode`'s own directories come first in each group, so its agents win
+  over OpenCode's of the same name, as with skills (`skills.md`, "Where
+  skills are found"). `.sprcode/agents` is a workspace directory like
+  `.opencode/agents`: everything below about the workspace's agents holds
+  for both.
 - The workspace directory itself only; parents are not searched.
 - An agent of a higher row shadows one of the same name below; the
   shadowed one is listed with the file that wins (or `built-in`). A file

@@ -317,6 +317,9 @@ Milestones and their order: the "Next milestones" part below.
 - [x] TUI: the Running tab and the session list column; `/agents running`
       in `sprcode chat` (step 6).
 - [ ] Prices of models, for a `COST` column on the Running tab.
+- [x] `sprcode`'s own agent directories: `~/.config/sprcode/agents` and
+      `.sprcode/agents`, each before OpenCode's; `planner`, `builder` and
+      `code-reviewer` for this repository in `.sprcode/agents/`.
 - [ ] Subagents (`mode: subagent`): a later RFC.
 - [ ] Claude Code agent files (`.claude/agents/`): not read yet.
 - [x] Docs (step 7).

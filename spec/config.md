@@ -851,8 +851,8 @@ files, but it cannot choose which one runs.
 # or starting with ~/. An agent here wins over one of the same name elsewhere.
 dirs = ["~/ws/team-agents"]
 
-# Search OpenCode's directories, in the home directory and in the
-# workspace. Default: true.
+# Search sprcode's and OpenCode's directories, in the home directory and
+# in the workspace. Default: true.
 default_dirs = true
 
 # The agent of a new session. Default: "build".
