@@ -268,15 +268,13 @@ else
     bad "settings name the tag ruleset"
 fi
 
-# The old name (RFC 0051) is left only in history, the upgrade notes and the
-# fallbacks that read it; they go in the release after 1.2.0.
-old_name_allowed="CHANGELOG.md Cargo.toml ci/deb-test.sh readme.md
-spec/agents.md spec/config.md spec/skills.md
+# The old name (RFC 0051) is left only in history, the Debian package that
+# replaces it, the hidden old directories and the warnings about it (since
+# 1.3.0 nothing reads it).
+old_name_allowed="CHANGELOG.md Cargo.toml ci/deb-test.sh
+spec/agents.md spec/config.md
 src/agents/permissions.rs src/agents/tests.rs src/child.rs src/child/tests.rs
-src/config/permissions.rs src/config/tests.rs src/main.rs src/paths.rs
-src/skills/tests.rs src/startup.rs todo.md
-tests/ci.sh tests/cli.rs tests/completion.rs tests/configs.rs tests/models.rs
-tests/run.rs tests/server.rs tests/support/mod.rs"
+src/config/tests.rs src/paths.rs src/skills/tests.rs todo.md tests/ci.sh"
 if git rev-parse --git-dir >/dev/null 2>&1; then
     stray=$(git ls-files -- . ':!rfcs/0*' ':!rfcs/readme.md' |
         while IFS= read -r f; do

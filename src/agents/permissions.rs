@@ -124,11 +124,12 @@ pub(super) fn read(
             "permission" => permission(&mut r, entry),
             "permissions" => permissions_list(&mut r, entry),
             "sprcode" => sprcode(&mut r, entry),
-            // The key before 1.2.0, for one release (RFC 0051).
-            "codeagent" => {
-                r.warn(entry.line, "codeagent: is read as sprcode:; rename it");
-                sprcode(&mut r, entry);
-            }
+            // The key before 1.2.0, no longer read since 1.3.0 (RFC 0051):
+            // its rules would silently stop applying without the warning.
+            "codeagent" => r.warn(
+                entry.line,
+                "codeagent: is no longer read; rename it to sprcode:",
+            ),
             _ => {}
         }
     }

@@ -48,9 +48,7 @@ fn models(name: &str, config: &Path, project: Option<&Path>) -> (Output, PathBuf
         .env("XDG_CONFIG_HOME", root.join("config"))
         .env("XDG_STATE_HOME", root.join("state"))
         .env_remove("SPRCODE_MODEL")
-        .env_remove("CODEAGENT_MODEL")
         .env_remove("SPRCODE_THEME")
-        .env_remove("CODEAGENT_THEME")
         .output()
         .unwrap();
     (out, work)

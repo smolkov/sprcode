@@ -45,7 +45,6 @@ fn sprcode(root: &PathBuf, complete: Option<&str>, args: &[&str]) -> Output {
         .env("XDG_CONFIG_HOME", root.join("config"))
         .env("XDG_STATE_HOME", root.join("state"))
         .env_remove("SPRCODE_MODEL")
-        .env_remove("CODEAGENT_MODEL")
         .env_remove("COMPLETE");
     if let Some(shell) = complete {
         cmd.env("COMPLETE", shell);

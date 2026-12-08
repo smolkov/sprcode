@@ -530,27 +530,6 @@ fn task_from_a_pipe_without_a_dash() {
 }
 
 #[test]
-fn old_directories_move_on_first_start() {
-    // `sprcode` was `codeagent`: its config moves once, with a note.
-    let server = Server::start(vec![say("Hi."), say("Again.")]);
-    let env = Env::new("old-dirs", &server, "");
-    fs::rename(
-        env.root.join("config/sprcode"),
-        env.root.join("config/codeagent"),
-    )
-    .unwrap();
-    let out = env.run(&["run", "hi"]);
-    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
-    assert_eq!(
-        stderr(&out),
-        "sprcode: moved ~/config/codeagent to ~/config/sprcode\n"
-    );
-    assert!(env.root.join("config/sprcode/config.toml").is_file());
-    let out = env.run(&["run", "hi"]);
-    assert_eq!(stderr(&out), "", "only once");
-}
-
-#[test]
 fn the_scratch_directory_goes_unless_kept() {
     let command = || {
         call(
@@ -637,22 +616,4 @@ fn no_scratch_directory_when_turned_off() {
     assert!(second.contains("[]"), "{second}");
     assert!(!runtime.join("sprcode/sessions").exists());
     assert!(!stderr(&out).contains("kept"));
-}
-
-#[test]
-fn old_variable_names_are_read_with_a_warning() {
-    // `CODEAGENT_*` still works for one release (RFC 0051).
-    let server = Server::start(vec![say("Hi.")]);
-    let env = Env::new("old-vars", &server, "");
-    let out = env
-        .command(&["run", "hi"])
-        .env_remove("SPRCODE_LOG")
-        .env("CODEAGENT_LOG", "info")
-        .output()
-        .unwrap();
-    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
-    assert_eq!(
-        stderr(&out),
-        "sprcode: warning: CODEAGENT_LOG is read as SPRCODE_LOG; rename it\n"
-    );
 }

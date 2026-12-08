@@ -458,8 +458,10 @@ suite runs in parallel, and passes alone.
         project; `git remote set-url origin`.
   - [ ] Check that `sprcode` is free on crates.io before the first publish.
   - [ ] `ci/deb-test.sh` in a container: installing over `codeagent`.
-  - [ ] The release after 1.2: remove the fallbacks to `codeagent` (the
-        test `the_old_name_goes_after_1_2` lists them).
+  - [x] The release after 1.2: remove the fallbacks to `codeagent`; the
+        old directories stay hidden from children, the Debian package
+        still replaces `codeagent`, and `.codeagent/` and `codeagent:`
+        get a warning.
 - [ ] Automatic updates: daily check in the server, `[update] auto`
       (`check` by default), `sprcode update` (RFC 0039, draft)
 - [ ] The model turns on skills: `use_skill`, `[skills] model` (RFC 0042,

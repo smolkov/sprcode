@@ -12,7 +12,7 @@ use toml::Spanned;
 
 use super::errors::{ConfigError, FileCtx};
 use super::file::{DetailedRuleFile, PermissionsFile, RuleTable};
-use crate::paths::{OLD_PROJECT_DIR, PROJECT_DIR};
+use crate::paths::PROJECT_DIR;
 use crate::permissions::{CommandPattern, HostPattern, PathPattern};
 
 /// What happens with a tool call. Ordered from loose to strict.
@@ -251,7 +251,7 @@ impl fmt::Display for Source {
                     .parent()
                     .and_then(Path::file_name)
                     .and_then(|d| d.to_str())
-                    .filter(|d| [PROJECT_DIR, OLD_PROJECT_DIR].contains(d));
+                    .filter(|d| *d == PROJECT_DIR);
                 match (name, project) {
                     (Some(name), Some(dir)) => write!(f, "{dir}/{name}")?,
                     (Some(name), None) => f.write_str(&name)?,
@@ -1173,11 +1173,6 @@ mod tests {
             line: Some(3),
         };
         assert_eq!(project.to_string(), ".sprcode/config.toml:3");
-        let old = Source::File {
-            path: PathBuf::from("/ws/.codeagent/config.toml"),
-            line: Some(3),
-        };
-        assert_eq!(old.to_string(), ".codeagent/config.toml:3");
         assert_eq!(Source::Session.to_string(), "session");
         let agent = Source::Agent {
             name: "analyst".into(),

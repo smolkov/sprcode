@@ -445,13 +445,11 @@ fn skill_names() {
     }
 }
 
-/// Skills in `.codeagent/skills` are found while there is no `.sprcode/`
-/// (RFC 0051).
+/// Skills in `.codeagent/skills` are no longer found (RFC 0051); the
+/// configuration warns about the directory.
 #[test]
-fn skills_in_the_old_project_directory_are_found() {
+fn skills_in_the_old_project_directory_are_not_found() {
     let p = places();
     skill(&p.ws.join(".codeagent/skills"), "old", "Old");
-    assert_eq!(find_in(&p, &Skills::default()).names(), ["old"]);
-    fs::create_dir(p.ws.join(".sprcode")).unwrap();
     assert!(find_in(&p, &Skills::default()).names().is_empty());
 }

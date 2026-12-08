@@ -250,7 +250,7 @@ pub fn search_dirs(
         }
     }
     dirs.push(SearchDir {
-        path: crate::paths::project_dir(workspace).0.join("skills"),
+        path: crate::paths::project_dir(workspace).join("skills"),
         source: Source::Project,
     });
     for sub in [".opencode", ".claude", ".agents"] {

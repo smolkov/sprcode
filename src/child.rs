@@ -108,8 +108,8 @@ fn hidden(
 ) -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Some(home) = home {
-        // The old directories until the move is removed (RFC 0051): a move
-        // that failed leaves the keys there.
+        // The directories of `codeagent`, the name before 1.2.0 (RFC 0051):
+        // nothing moves them any more, so they may still hold keys.
         for rel in [
             ".config/sprcode",
             ".config/codeagent",

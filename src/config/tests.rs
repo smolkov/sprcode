@@ -2050,10 +2050,10 @@ fn project_may_not_set_tools() {
     );
 }
 
-/// `.codeagent/` is read when there is no `.sprcode/`, with a warning
-/// (RFC 0051).
+/// `.codeagent/` is no longer read, but warned about while there is no
+/// `.sprcode/` (RFC 0051).
 #[test]
-fn the_old_project_directory_is_read_with_a_warning() {
+fn the_old_project_directory_is_only_warned_about() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("config.toml"), BASE).unwrap();
     fs::create_dir_all(dir.path().join("ws/.codeagent")).unwrap();
@@ -2064,15 +2064,15 @@ fn the_old_project_directory_is_read_with_a_warning() {
     .unwrap();
     let options = save_options(dir.path(), Environment::default());
     let config = load(&options).unwrap();
-    assert_eq!(config.default_model.to_string(), "local/qwen");
+    assert_eq!(config.default_model.to_string(), "anthropic/sonnet");
     assert!(
         config
             .warnings
-            .contains(&".codeagent/ is read as .sprcode/; rename it".to_owned()),
+            .contains(&".codeagent/ is no longer read; rename it to .sprcode/".to_owned()),
         "{:?}",
         config.warnings
     );
-    // With both, only `.sprcode/` counts, and there is no warning.
+    // With `.sprcode/`, there is no warning.
     fs::create_dir_all(dir.path().join("ws/.sprcode")).unwrap();
     let config = load(&options).unwrap();
     assert_eq!(config.default_model.to_string(), "anthropic/sonnet");

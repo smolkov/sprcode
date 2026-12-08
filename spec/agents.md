@@ -196,9 +196,9 @@ sprcode:
 - A `project` agent's `allow` table and `allow` tool defaults are left out
   with the warning above.
 - Both kinds of keys may be in one file; their rules add up.
-- `codeagent:`, the key before 1.2.0, is read as `sprcode:` with the
-  warning `codeagent: is read as sprcode:; rename it`, until the old name
-  goes ([`config.md`](config.md), "Files").
+- `codeagent:`, the key before 1.2.0, is not read since 1.3.0; it gets the
+  warning `codeagent: is no longer read; rename it to sprcode:`, so its
+  rules do not stop applying unseen ([`config.md`](config.md), "Files").
 
 ### Source of the rules
 
