@@ -373,7 +373,13 @@ pub fn search_dirs(
         .filter(|p| p.is_absolute())
         .map(Path::to_path_buf)
         .or_else(|| home.map(|h| h.join(".config")));
+    // `sprcode`'s own directory comes first in each group, so its agents
+    // win over OpenCode's of the same name.
     if let Some(base) = config_home {
+        dirs.push(SearchDir {
+            path: base.join("sprcode").join("agents"),
+            source: Source::User,
+        });
         for sub in ["agents", "agent"] {
             dirs.push(SearchDir {
                 path: base.join("opencode").join(sub),
@@ -381,6 +387,10 @@ pub fn search_dirs(
             });
         }
     }
+    dirs.push(SearchDir {
+        path: crate::paths::project_dir(workspace).join("agents"),
+        source: Source::Project,
+    });
     for sub in ["agents", "agent"] {
         dirs.push(SearchDir {
             path: workspace.join(".opencode").join(sub),
