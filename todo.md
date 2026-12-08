@@ -408,6 +408,20 @@ Milestones and their order: the "Next milestones" part below.
 - [ ] D (to decide): split `SessionEvent`, typed store errors, one text
       renderer.
 
+## Flaky tests
+
+Seen while preparing release 1.2.1: each fails now and then when the whole
+suite runs in parallel, and passes alone.
+
+- [ ] `tui::highlight::tests::a_growing_text_goes_on_from_where_it_stopped`
+      (`src/tui/highlight.rs`): the highlight counter is shared with the
+      tests that run at the same time; it went past its limit (77, limit
+      under 70).
+- [ ] `tui::clipboard::tests::x11_and_a_slow_program`
+      (`src/tui/clipboard.rs`): `xclip: Text file busy (os error 26)`, the
+      fake program is run while another test's child process still holds
+      it open for writing.
+
 ## Next milestones
 
 - [ ] TUI sessions and settings: the rest (syntax highlighting; a server notice
