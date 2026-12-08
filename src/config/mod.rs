@@ -694,8 +694,7 @@ pub fn load_with_user_text(
     user_text: &str,
     options: &LoadOptions,
 ) -> Result<Config, Error> {
-    let (project_dir, old_project_dir) = crate::paths::project_dir(&options.workspace);
-    let project_path = project_dir.join("config.toml");
+    let project_path = crate::paths::project_dir(&options.workspace).join("config.toml");
     // A repository's file: a regular file of bounded size (RFC 0048).
     let project_text = match crate::files::read_regular_text(&project_path, MAX_PROJECT_FILE) {
         Ok(text) => Some(text),
@@ -716,11 +715,9 @@ pub fn load_with_user_text(
     config
         .warnings
         .extend(readable_key_warning(&config, user_path));
-    if old_project_dir {
-        config
-            .warnings
-            .push(crate::paths::old_project_dir_warning());
-    }
+    config
+        .warnings
+        .extend(crate::paths::old_project_dir_warning(&options.workspace));
     Ok(config)
 }
 

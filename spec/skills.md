@@ -95,8 +95,6 @@ Directories, highest priority first:
 
 - Rows 2 to 9 are the default directories; `skills.default_dirs = false`
   leaves them out ([`config.md`](config.md), "Skills").
-- Row 6 is `<workspace>/.codeagent/skills` in a workspace with
-  `.codeagent/` and no `.sprcode/` ([`config.md`](config.md), "Files").
 - The user's directories come before the workspace's: a repository cannot
   replace a skill of the user by one of the same name, which `--skill NAME`
   would then load as the user's instructions (RFC 0048).

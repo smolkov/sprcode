@@ -58,9 +58,7 @@ impl Env {
             .env("XDG_CONFIG_HOME", self.root.join("config"))
             .env("XDG_STATE_HOME", self.root.join("state"))
             .env_remove("SPRCODE_MODEL")
-            .env_remove("CODEAGENT_MODEL")
             .env_remove("SPRCODE_THEME")
-            .env_remove("CODEAGENT_THEME")
             .env_remove("SPRCODE_TEST_NO_SUCH_KEY");
         for (k, v) in vars {
             cmd.env(k, v);

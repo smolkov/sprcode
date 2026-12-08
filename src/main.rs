@@ -11,7 +11,6 @@ use sprcode::command::completion::COMPLETE_ENV;
 use sprcode::error::Error;
 use sprcode::log;
 use sprcode::output::note;
-use sprcode::paths::{self, Moved};
 use sprcode::startup::Startup;
 
 fn main() -> ExitCode {
@@ -33,24 +32,7 @@ fn main() -> ExitCode {
     // The order of RFC 0026: the environment once, the paths from it, the
     // log, then the command.
     let startup = Startup::from_process();
-    // `sprcode` was `codeagent` before 1.2.0: its directories move once.
-    for moved in paths::move_old_dirs(&startup) {
-        match moved {
-            Moved::Done(old, new) => note(&format!(
-                "moved {} to {}",
-                startup.tilde(&old),
-                startup.tilde(&new)
-            )),
-            Moved::Kept(old, why) => warn(&format!("{} not moved: {why}", startup.tilde(&old))),
-        }
-    }
     let role = cli.role();
-    // A server started by a client would only repeat the client's warning.
-    if role != log::Role::Server {
-        for warning in startup.old_var_warnings() {
-            warn(&warning);
-        }
-    }
     let ctx = Context::new(startup, cli.config.clone());
     if let Err(err) = log::init(&ctx.paths, &ctx.startup, role)
         && role.warns()

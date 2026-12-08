@@ -19,7 +19,6 @@ fn sprcode(name: &str, args: &[&str]) -> (Output, PathBuf) {
         .env("GIT_CEILING_DIRECTORIES", env!("CARGO_TARGET_TMPDIR"))
         .env_remove("SPRCODE_LOG")
         .env_remove("SPRCODE_MODEL")
-        .env_remove("CODEAGENT_MODEL")
         .output()
         .unwrap();
     (output, state)

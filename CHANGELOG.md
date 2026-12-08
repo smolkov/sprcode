@@ -7,6 +7,15 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- The fallbacks to the old name `codeagent` are gone (RFC 0051): nothing
+  moves `~/.config/codeagent` and `~/.local/state/codeagent` any more, and
+  `.codeagent/` and `CODEAGENT_MODEL`, `CODEAGENT_THEME` and
+  `CODEAGENT_LOG` are not read. Upgrading from 1.1 or older: rename them
+  yourself (`mv ~/.config/codeagent ~/.config/sprcode`, the same for the
+  state directory, `.codeagent/` to `.sprcode/`). A workspace with only
+  `.codeagent/`, and the `codeagent:` key of agent files, get a warning
+  that they are no longer read, as their rules no longer apply.
+
 ## 1.2.1 - 2026-12-08
 
 - Security: `serde_json` 1.0.157 fixes RUSTSEC-2026-0649 (a `RawValue`

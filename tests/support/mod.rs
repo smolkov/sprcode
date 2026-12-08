@@ -174,10 +174,7 @@ context_window = 100000
             .env_remove("LC_ALL")
             .env_remove("LC_CTYPE")
             .env_remove("SPRCODE_MODEL")
-            .env_remove("SPRCODE_THEME")
-            .env_remove("CODEAGENT_MODEL")
-            .env_remove("CODEAGENT_THEME")
-            .env_remove("CODEAGENT_LOG");
+            .env_remove("SPRCODE_THEME");
         cmd
     }
 

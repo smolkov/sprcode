@@ -16,26 +16,14 @@ Statements marked **(assumption)** need a decision from the user.
 
 `$XDG_CONFIG_HOME` replaces `~/.config` when it is set.
 
-`sprcode` was called `codeagent` before 1.2.0 (RFC 0051). On start, it
-moves `~/.config/codeagent` to `~/.config/sprcode` and
-`~/.local/state/codeagent` to `~/.local/state/sprcode` (with
-`$XDG_CONFIG_HOME` and `$XDG_STATE_HOME` when set), once: only when the old
-one is a directory and the new one does not exist; nothing is merged. It
-says so on standard error: `sprcode: moved ~/.config/codeagent to
-~/.config/sprcode`. The log in the moved state directory is renamed to
-`sprcode.log`. The state stays while a server of `codeagent` still answers
-on its socket, with a warning that names `codeagent server stop`; the next
-start after that moves it.
-
-Project files in `.codeagent/` are not moved; they belong to the
-repository. A workspace with `.codeagent/` and no `.sprcode/` has its
-`.codeagent/config.toml` read as the project file and `.codeagent/skills`
-searched for skills, with the warning `.codeagent/ is read as .sprcode/;
-rename it`. When `.sprcode/` exists, `.codeagent/` is not read.
-
-The move and every fallback to the old name (here, in [Environment
-variables](#environment-variables) and the `codeagent:` key of agent files)
-are removed in the release after 1.2.0.
+`sprcode` was called `codeagent` before 1.2.0 (RFC 0051). Since 1.3.0
+nothing of the old name is read or moved: not `~/.config/codeagent`,
+`~/.local/state/codeagent`, `.codeagent/` or the `CODEAGENT_*` variables;
+the user renames them. Two old names still have a warning, because their
+rules would otherwise stop applying unseen: a workspace with `.codeagent/`
+and no `.sprcode/` gets `.codeagent/ is no longer read; rename it to
+.sprcode/` (once per session, as the other configuration warnings), and the
+`codeagent:` key of agent files its own ([`agents.md`](agents.md)).
 
 Providers and models are only allowed in the user file. A project file comes
 with a repository the user may not trust; if it could define a provider, it
@@ -77,11 +65,6 @@ cannot make `sprcode` block or run out of memory (RFC 0048).
 | `SPRCODE_LOG` | — | Log level, see [Logging](#logging). |
 | `XDG_CONFIG_HOME`, `HOME` | — | Where the user file is. A relative `XDG_CONFIG_HOME` is ignored. |
 | `XDG_STATE_HOME`, `XDG_RUNTIME_DIR` | — | Where the log and saved sessions are, and the server's socket. A relative value is ignored. |
-
-`CODEAGENT_MODEL`, `CODEAGENT_THEME` and `CODEAGENT_LOG`, the names before
-1.2.0, are read when the `SPRCODE_` variable of the same name is not set,
-with the warning `CODEAGENT_MODEL is read as SPRCODE_MODEL; rename it` on
-standard error (not from the server, which takes these from its clients).
 
 `sprcode` reads its environment once, when it starts (RFC 0026), and every
 part of it works with that copy; `src/startup.rs` is the only code that
@@ -675,8 +658,8 @@ With `enabled = true` (Linux only; on other systems it is a load error),
   commands too. Caches outside them (`~/.cargo/registry`, `~/.npm`) are
   read-only; add them to `extra_dirs` if commands must write there.
 - These are empty inside: `~/.config/sprcode`, `~/.config/codeagent` and
-  `~/.local/state/codeagent` (until the old name goes, see
-  [Files](#files)), `~/.ssh`, `~/.gnupg`,
+  `~/.local/state/codeagent` (the directories before 1.2.0 may still hold
+  keys, see [Files](#files)), `~/.ssh`, `~/.gnupg`,
   `~/.aws`, `~/.netrc`, the state directory (saved sessions, the log), the
   runtime directory (the server's socket; the scratch directory in it
   stays), and each entry of `hide` (absolute or `~/…`). A directory

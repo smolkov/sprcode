@@ -839,10 +839,10 @@ fn the_build_agent_and_a_saved_event_without_fields() {
     assert_eq!(serde_json::from_str::<Chosen>(&json).unwrap(), build);
 }
 
-/// The key `codeagent:` of agent files before 1.2.0 still works, with a
-/// warning (RFC 0051).
+/// The key `codeagent:` of agent files before 1.2.0 is no longer read, but
+/// warned about: its rules would otherwise stop silently (RFC 0051).
 #[test]
-fn the_old_codeagent_key_is_read_with_a_warning() {
+fn the_old_codeagent_key_is_only_warned_about() {
     let p = places();
     agent_file(
         &p.user_dir(),
@@ -852,9 +852,9 @@ fn the_old_codeagent_key_is_read_with_a_warning() {
     );
     let found = p.find();
     let dev = get(&found, "dev");
-    assert_eq!(rules(dev), ["deny run_command(git push)"]);
+    assert!(rules(dev).is_empty(), "{:?}", rules(dev));
     assert_eq!(
         dev.warnings,
-        ["~/.config/opencode/agents/dev.md:3: codeagent: is read as sprcode:; rename it"]
+        ["~/.config/opencode/agents/dev.md:3: codeagent: is no longer read; rename it to sprcode:"]
     );
 }

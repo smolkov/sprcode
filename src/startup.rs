@@ -16,13 +16,6 @@ pub const MODEL_ENV: &str = "SPRCODE_MODEL";
 pub const THEME_ENV: &str = "SPRCODE_THEME";
 /// The log filter.
 pub const LOG_ENV: &str = "SPRCODE_LOG";
-/// The names before 1.2.0 (RFC 0051), read when the new one is not set;
-/// removed in the release after.
-const OLD_ENV: [(&str, &str); 3] = [
-    ("CODEAGENT_MODEL", MODEL_ENV),
-    ("CODEAGENT_THEME", THEME_ENV),
-    ("CODEAGENT_LOG", LOG_ENV),
-];
 
 /// The environment of the process, as `sprcode` uses it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,8 +37,6 @@ pub struct Startup {
     pub uid: u32,
     pub stdin_terminal: bool,
     pub stdout_terminal: bool,
-    /// The old names read in place of the new ones, for a warning.
-    pub old_vars: Vec<&'static str>,
 }
 
 impl Default for Startup {
@@ -75,20 +66,10 @@ impl Startup {
         K: Into<OsString>,
         V: Into<OsString>,
     {
-        let mut vars: BTreeMap<OsString, OsString> = vars
+        let vars: BTreeMap<OsString, OsString> = vars
             .into_iter()
             .map(|(k, v)| (k.into(), v.into()))
             .collect();
-        let mut old_vars = Vec::new();
-        for (old, new) in OLD_ENV {
-            if vars.contains_key(OsStr::new(new)) {
-                continue;
-            }
-            if let Some(value) = vars.get(OsStr::new(old)).cloned() {
-                vars.insert(new.into(), value);
-                old_vars.push(old);
-            }
-        }
         let path = |name: &str| {
             vars.get(OsStr::new(name))
                 .filter(|v| !v.is_empty())
@@ -113,7 +94,6 @@ impl Startup {
             uid: 0,
             stdin_terminal: false,
             stdout_terminal: false,
-            old_vars,
             vars,
         }
     }
@@ -128,15 +108,6 @@ impl Startup {
                 .flatten()
                 .map(|user| user.name)
         })
-    }
-
-    /// The warnings for old variable names that were read.
-    pub fn old_var_warnings(&self) -> Vec<String> {
-        OLD_ENV
-            .iter()
-            .filter(|(old, _)| self.old_vars.contains(old))
-            .map(|(old, new)| format!("{old} is read as {new}; rename it"))
-            .collect()
     }
 
     /// A variable as text; `None` if it is not set or not UTF-8.
@@ -243,26 +214,5 @@ mod tests {
         assert_eq!(s.tilde(Path::new("/home/u/ws/x")), "~/ws/x");
         assert_eq!(s.tilde(Path::new("/opt/x")), "/opt/x");
         assert_eq!(Startup::default().tilde(Path::new("/home/u")), "/home/u");
-    }
-
-    #[test]
-    fn old_variable_names_are_read_when_the_new_ones_are_unset() {
-        let s = Startup::from_vars([
-            ("CODEAGENT_MODEL", "a/b"),
-            ("CODEAGENT_THEME", "nord"),
-            ("SPRCODE_THEME", "dark"),
-            ("CODEAGENT_LOG", "debug"),
-        ]);
-        assert_eq!(s.model.as_deref(), Some("a/b"));
-        assert_eq!(s.theme.as_deref(), Some("dark"));
-        assert_eq!(s.var(LOG_ENV).as_deref(), Some("debug"));
-        assert_eq!(
-            s.old_var_warnings(),
-            [
-                "CODEAGENT_MODEL is read as SPRCODE_MODEL; rename it",
-                "CODEAGENT_LOG is read as SPRCODE_LOG; rename it",
-            ]
-        );
-        assert!(Startup::default().old_var_warnings().is_empty());
     }
 }
