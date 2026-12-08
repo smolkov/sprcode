@@ -188,7 +188,7 @@ printf 'on: [push]\njobs:\n  j:\n    runs-on: x\n    env:\n      KEY: ${{ secret
 refuse "a secret in a job's env" "j.yml:6: a secret in the env: of a job" \
     sh ci/workflows.sh "$tmp/wf" "$tmp/gitlab.yml"
 pipeline
-printf 'on: [push]\njobs:\n  j:\n    runs-on: x\n    steps:\n      - run: echo\n        env:\n          KEY: ${{ secrets.KEY }}\n' >"$tmp/wf/j.yml"
+printf 'on: [push]\njobs:\n  check:\n    runs-on: x\n    steps:\n      - run: echo\n        env:\n          KEY: ${{ secrets.KEY }}\n' >"$tmp/wf/j.yml"
 expect "a secret in a step's env" "" sh ci/workflows.sh "$tmp/wf" "$tmp/gitlab.yml"
 printf 'on:\n  pull_request_target:\njobs: {}\n' >"$tmp/wf/j.yml"
 refuse "pull_request_target" "j.yml:2: runs on pull_request_target" \
@@ -202,6 +202,22 @@ awk '/^build:aarch64:/ { job = 1 } job && /^  cache: \[\]$/ { job = 0; next } { 
     .gitlab-ci.yml >"$tmp/gitlab.yml"
 refuse "a GitLab job with artifacts and a cache" "job build:aarch64 has artifacts: and restores a cache" \
     sh ci/workflows.sh "$tmp/wf" "$tmp/gitlab.yml"
+
+# Every GitHub job has a GitLab job (RFC 0053); the repository's files pass
+# with `build` -> `build:x86_64` and `publish` GitHub-only.
+pipeline
+awk '/^msrv:/ { skip = 1; next } skip && /^[^ \t#]/ { skip = 0 } !skip' \
+    .gitlab-ci.yml >"$tmp/gitlab.yml"
+refuse "a GitHub job without a GitLab job" "ci.yml:95: GitHub job msrv has no job in" \
+    sh ci/workflows.sh "$tmp/wf" "$tmp/gitlab.yml"
+pipeline
+sed 's/^build:x86_64:/compile:x86_64:/; s/^build:aarch64:/compile:aarch64:/; s/^build:macos:/compile:macos:/' \
+    .gitlab-ci.yml >"$tmp/gitlab.yml"
+refuse "a GitHub job only as a prefix of other names" "GitHub job build has no job in" \
+    sh ci/workflows.sh "$tmp/wf" "$tmp/gitlab.yml"
+pipeline
+printf 'on: [push]\njobs:\n  publish:\n    runs-on: x\n    steps:\n      - run: echo\n' >"$tmp/wf/j.yml"
+expect "a GitHub-only job" "" sh ci/workflows.sh "$tmp/wf" "$tmp/gitlab.yml"
 
 # A release is built only from a commit of main (RFC 0049).
 repo="$tmp/repo"

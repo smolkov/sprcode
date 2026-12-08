@@ -118,5 +118,6 @@ Sections that do not apply may be left out.
 | [0048](0048-security-review-three.md) | Third security review: imports, expanded words, `find` writes, bounded reads, skill order | done |
 | [0049](0049-pipeline-hardening.md) | Pipeline hardening: who can release, and where tokens reach | done |
 | [0050](0050-git-in-the-session-row.md) | Git in the session row | done |
+| [0053](0053-gitlab-pipeline-parity.md) | GitLab pipeline with the behaviour of the GitHub pipelines | accepted |
 | [0051](0051-rename-to-sprcode.md) | Rename `codeagent` to `sprcode` | done |
 | [0052](0052-clearer-session-row.md) | Clearer session row | done |

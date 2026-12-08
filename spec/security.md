@@ -83,9 +83,8 @@ sources` with the policy in `deny.toml`: every RustSec advisory fails,
 also unmaintained and yanked crates, unknown licences and sources other
 than crates.io. It runs:
 
-- on every push and pull request, and daily (GitHub; GitLab on its
-  schedule, set to daily, on tags and when `Cargo.lock` or `deny.toml`
-  change);
+- on every push and pull request (merge request on GitLab), and daily:
+  the daily schedule of both pipelines runs the audit only;
 - before every release: the release pipelines build and upload nothing
   while it fails;
 - locally, before committing a change of `Cargo.lock` or `deny.toml`

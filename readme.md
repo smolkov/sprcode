@@ -11,59 +11,6 @@ language server) behind permission rules, and shows every change and command.
 > `sprcode models`, `sprcode skills`, `sprcode agents`, `sprcode commit` and `sprcode completion` work. The TUI `/commit`
 > dialog and context management come next. See [`todo.md`](todo.md).
 
-## Install
-
-Releases are on the
-[GitHub releases page](https://github.com/smolkov/sprcode/releases): static
-Linux binaries (x86_64, aarch64), macOS binaries, Debian packages, and
-`SHA256SUMS`. The archives hold `sprcode`, the readme, the licences and the
-shell completions in `completions/`.
-
-```sh
-v=1.2.0 t=x86_64-unknown-linux-musl
-curl -LO https://github.com/smolkov/sprcode/releases/download/v$v/sprcode-$v-$t.tar.gz
-curl -LO https://github.com/smolkov/sprcode/releases/download/v$v/SHA256SUMS
-sha256sum -c --ignore-missing SHA256SUMS
-tar xf sprcode-$v-$t.tar.gz
-install sprcode-$v-$t/sprcode ~/.local/bin/
-```
-
-The build provenance of each file can be checked with
-`gh attestation verify FILE --repo smolkov/sprcode`.
-
-On Debian and Ubuntu (the package needs no other package and installs the
-shell completions):
-
-```sh
-sudo apt install ./sprcode_1.2.0-1_amd64.deb
-```
-
-From crates.io, built from source (needs Rust 1.88 or newer and a C
-compiler, for the crypto library):
-
-```sh
-cargo install sprcode --locked
-```
-
-### Upgrading from codeagent
-
-`sprcode` was called `codeagent` up to 1.1 (the crate `codeagent` on
-crates.io gets no new versions). To upgrade:
-
-1. Stop the old server: `codeagent server stop`. Its sessions stay saved.
-2. Install `sprcode` as above. The Debian package removes the `codeagent`
-   package; after `cargo install sprcode`, remove the old binary with
-   `cargo uninstall codeagent`.
-3. Start `sprcode`. On its first start it moves `~/.config/codeagent` and
-   `~/.local/state/codeagent` (configuration, themes, skills, saved
-   sessions, log) to `~/.config/sprcode` and `~/.local/state/sprcode`, and
-   says so.
-4. Rename what is yours by hand: `.codeagent/` in your projects to
-   `.sprcode/`, the variables `CODEAGENT_MODEL`, `CODEAGENT_THEME` and
-   `CODEAGENT_LOG` to `SPRCODE_…`, and the key `codeagent:` in agent files
-   to `sprcode:`. Until then `sprcode` reads the old names with a warning;
-   the release after 1.2 no longer does.
-
 ## Build
 
 The toolchain is pinned in `rust-toolchain.toml`; `rustup` installs it on
@@ -80,7 +27,7 @@ locally too:
 | Script | Does |
 |--------|------|
 | `ci/check.sh` | `cargo fmt --check`, `clippy -D warnings`, and `ci/workflows.sh`. |
-| `ci/workflows.sh` | The pipeline files keep their hardening: actions pinned by commit, checkouts without the token, secrets only on steps, `cargo publish --no-verify`, no cache in GitLab jobs with artifacts. |
+| `ci/workflows.sh` | The pipeline files keep their hardening: actions pinned by commit, checkouts without the token, secrets only on steps, `cargo publish --no-verify`, no cache in GitLab jobs with artifacts; every GitHub job has a GitLab job (`publish` excepted). |
 | `ci/settings.sh` | Checks the GitHub settings that guard a release, read-only (needs `gh`); see [Release](#release). |
 | `ci/live.sh build`, `ci/live.sh run` | The live tests against real APIs: built without the keys, run without cargo. |
 | `ci/test.sh` | `cargo test`, and the tests of the scripts. |
@@ -783,8 +730,10 @@ A tag `vX.Y.Z` releases; the pipelines do the rest (RFC 0020):
    is open, `ci/audit.sh`), checks, builds all targets (with `cargo
    auditable`), packs, tests the Debian packages,
    and publishes the release with the notes, `SHA256SUMS` and provenance;
-   then `cargo publish`, once crates.io is set up (below). GitLab builds the Linux files, uploads them to its
-   package registry and creates its release.
+   then `cargo publish`, once crates.io is set up (below). GitLab does
+   the same, except `cargo publish`: it builds the Linux files (and the
+   macOS files on a macOS runner), uploads them with the runner's
+   provenance files to its package registry and creates its release.
 
 A version with `-` (`0.2.0-rc.1`) is a pre-release: released on GitHub as
 such, not published to crates.io.
@@ -816,6 +765,18 @@ and prints one line each; it changes nothing.
 | Environment `live` | Created before the `ANTHROPIC_API_KEY` secret is added to it; required reviewer: you; deployment branch `main`. |
 | Actions, general | Require actions to be pinned to a full-length commit SHA. |
 | Advanced security | Dependabot alerts and security updates on. |
+
+GitLab project settings (RFC 0053):
+
+| Setting | Value |
+|---------|-------|
+| Protected tags | `v*`, maintainers only. |
+| Pipeline schedules | On the default branch: one daily with the variable `SPRCODE_SCHEDULE` = `daily` (the audit only), one on Mondays with `SPRCODE_SCHEDULE` = `weekly` (every job, newest stable Rust and the MSRV). |
+| `SPRCODE_ARM_RUNNER` | Optional: the tag of an arm64 runner. Tests on arm64 and installs the arm64 package before a release. |
+| `SPRCODE_MACOS_RUNNER` | Optional: the tag of a macOS shell runner with `rustup`. Tests on macOS, and builds the macOS files of a release. |
+| Environment `live` | `ANTHROPIC_API_KEY` (masked, protected); protected, with your approval, where the GitLab tier allows it. |
+
+Without the runner variables the GitLab release has the Linux files only.
 
 ## Specification
 
