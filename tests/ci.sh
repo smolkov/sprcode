@@ -273,7 +273,7 @@ fi
 # 1.3.0 nothing reads it).
 old_name_allowed="CHANGELOG.md Cargo.toml ci/deb-test.sh
 spec/agents.md spec/config.md
-src/agents/permissions.rs src/agents/tests.rs src/child.rs src/child/tests.rs
+src/agents/permissions.rs src/agents/tests/chosen.rs src/child.rs src/child/tests.rs
 src/config/tests.rs src/paths.rs src/skills/tests.rs todo.md tests/ci.sh"
 if git rev-parse --git-dir >/dev/null 2>&1; then
     stray=$(git ls-files -- . ':!rfcs/0*' ':!rfcs/readme.md' |
