@@ -7,6 +7,8 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+## 1.2.1 - 2026-12-08
+
 - Security: `serde_json` 1.0.157 fixes RUSTSEC-2026-0649 (a `RawValue`
   deserialized from a map skipped JSON validation) and RUSTSEC-2026-0650
   (crafted input could overflow the stack past the nesting limit).
@@ -27,6 +29,11 @@ notes are taken from that section by `ci/notes.sh`.
   shortens the path to `~/w/r/sprcode` before leaving it out. When the
   server runs as another OS user than the TUI, the row starts with that
   user's name, `root:~/ws/project` (`[tui] user = false` hides it).
+
+- The GitLab pipeline behaves as the GitHub pipelines (RFC 0053): the
+  GitLab release links the runner's provenance files next to its files,
+  and has the macOS archives when a macOS runner is set
+  (`SPRCODE_MACOS_RUNNER`).
 
 ## 1.2.0 - 2026-12-06
 

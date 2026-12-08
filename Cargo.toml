@@ -1,6 +1,6 @@
 [package]
 name = "sprcode"
-version = "1.2.0"
+version = "1.2.1"
 edition = "2024"
 rust-version = "1.88"
 description = "AI coding agent for the terminal, with tools behind permission rules"
