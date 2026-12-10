@@ -479,11 +479,11 @@ suite runs in parallel, and passes alone.
   - [x] `move_file`, `delete_file` (step 3)
   - [x] `fetch_url` (step 4)
   - [x] Background commands (step 5)
-- [ ] Background commands in the status row (RFC 0056)
+- [x] Background commands in the status row (RFC 0056)
   - [x] The `background` request (step 1)
   - [x] The box and `/background` (step 2)
   - [x] The count in the status row, a click (step 3)
-  - [ ] Full output and stop (step 4)
+  - [x] Full output and stop (step 4)
 - [x] Images from text: `generate_image` with an image model,
       `[tools] image_model` (RFC 0047)
   - [x] Image models: `kind = "image"`, `[tools] image_model` (step 1)

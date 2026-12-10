@@ -1,7 +1,7 @@
 # Background commands in the status row
 
 - RFC: 0056
-- Status: accepted
+- Status: done
 - Milestone: none
 - Spec: [`spec/tui.md`](../spec/tui.md), "Layout", "Keys";
   [`spec/tui-boxes.md`](../spec/tui-boxes.md);
@@ -123,7 +123,7 @@ the one named: directory, pid, bytes the model has read, and the output.
    - Tests: shown and hidden, ASCII, a click on and beside it, a click with
      a box or a question open.
 4. **Full output and stop**
-   - Status: todo
+   - Status: done
    - Files: `src/tui/app/background.rs`, `src/tui/view/background.rs`
    - Result: `Enter` and `s`.
    - Tests: the details view opens at its end and copies; stop asks first.

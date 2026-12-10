@@ -206,17 +206,30 @@ pub fn wanted(app: &App) -> usize {
 fn keys(app: &App, open: &BackgroundBox, width: usize) -> Line<'static> {
     let look = &app.settings.look;
     let rule = look.symbols.rule;
+    if let Some((id, command)) = &open.confirm {
+        let answers = format!("? y yes {rule} any other key no");
+        let room = width.saturating_sub(answers.width());
+        let question = fit(
+            &format!("stop {id} ({})", one_line(command)),
+            room,
+            look.symbols.more,
+        );
+        return Line::styled(format!("{question}{answers}"), look.styles.warning);
+    }
     if let Some(notice) = &open.notice {
         return Line::styled(fit(notice, width, look.symbols.more), look.styles.warning);
     }
-    Line::styled(
-        fit(
-            &format!("Up Down select {rule} Esc close"),
-            width,
-            look.symbols.more,
-        ),
-        look.styles.dim,
-    )
+    let mut keys = Vec::new();
+    if let Some(job) = open.selected() {
+        keys.push("Up Down select");
+        keys.push("Enter full output");
+        if job.end.is_none() {
+            keys.push("s stop");
+        }
+    }
+    keys.push("Esc close");
+    let keys = keys.join(&format!(" {rule} "));
+    Line::styled(fit(&keys, width, look.symbols.more), look.styles.dim)
 }
 
 pub fn draw(app: &App, frame: &mut Frame<'_>, area: Rect) {

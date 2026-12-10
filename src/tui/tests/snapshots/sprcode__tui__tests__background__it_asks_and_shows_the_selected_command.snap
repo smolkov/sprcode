@@ -28,7 +28,7 @@ Output     300 B ─ the model has read 120 B
                                                                                                     
                                                                                                     
                                                                                                     
-Up Down select ─ Esc close                                                                          
+Up Down select ─ Enter full output ─ s stop ─ Esc close                                             
 ────────────────────────────────────────────────────────────────────────────────────────────────────
   idle · /help · Ctrl-D detach                                                                      
   ~/ws/project · build · anthropic/sonnet · session 1/1 · 0/200k 0%

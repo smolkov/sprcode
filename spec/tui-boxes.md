@@ -143,7 +143,7 @@ Output     300 B ─ the model has read 120 B
   > vite dev
   Local: http://localhost:5173/
 
-Up Down select ─ Esc close
+Up Down select ─ Enter full output ─ s stop ─ Esc close
 ──────────────────────────────────────────────────────────────────────────────
 ```
 
@@ -158,6 +158,12 @@ Up Down select ─ Esc close
   small screen there are fewer rows of output, then of the list.
 - `Up` / `Down`, `Home` / `End` select; `Esc`, `q` and `Ctrl-C` close. The
   selection stays on its command when the order changes.
+- `Enter` opens all the kept output of the selected command (at most 1 MiB)
+  in the [details view](tui-conversation.md#details-view), from its end,
+  under the command and its directory. It shows the output as it was then.
+- `s` stops the selected command if it runs, after a yes: the last row
+  becomes `stop bg2 (npm run dev)? y yes ─ any other key no`, then says
+  `bg2 stopped`, or the error, until the next key.
 - The box asks again every second while a command runs, else at the next
   second after an event of the session. A refresh that fails keeps what is
   shown and says why in the last row; a first answer that fails closes the

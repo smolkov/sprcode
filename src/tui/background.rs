@@ -21,7 +21,10 @@ pub struct BackgroundBox {
     pub asking: bool,
     /// Something changed what it shows: ask again at the next tick.
     pub stale: bool,
-    /// What the last request answered, when it failed.
+    /// A command to stop, once the user says yes: id and command.
+    pub confirm: Option<(String, String)>,
+    /// What the last stop, or a request that failed, answered; until the
+    /// next key.
     pub notice: Option<String>,
 }
 

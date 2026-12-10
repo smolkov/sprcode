@@ -1427,6 +1427,9 @@ impl App {
                     Ok(_) => {}
                 }
             }
+            (Request::Background { full: true, .. }, result) => {
+                self.background_output(result, lost);
+            }
             (Request::Background { .. }, result) => {
                 let mut effects = self.background_answer(result, lost);
                 effects.push(Effect::Redraw);
@@ -1460,6 +1463,14 @@ impl App {
             }
             (Request::StopCommand { session, id }, result) => {
                 if let Some(open) = self.status_box.as_mut().filter(|b| b.name == session) {
+                    open.stale = true;
+                    open.notice = match result {
+                        Ok(_) => Some(format!("{id} stopped")),
+                        Err(message) => Some(message),
+                    };
+                } else if let Some(open) = &mut self.background_box
+                    && session == self.session.name
+                {
                     open.stale = true;
                     open.notice = match result {
                         Ok(_) => Some(format!("{id} stopped")),

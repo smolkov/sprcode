@@ -107,7 +107,7 @@ fn it_fits_a_small_screen() {
     let mut app = open_box();
     let text = screen(&mut app, 40, 20);
     assert!(text.contains("▶ bg2"), "{text}");
-    assert!(text.contains("Esc close"), "{text}");
+    assert!(text.contains("Enter full output"), "{text}");
     assert!(text.contains("localhost"), "{text}");
     // The list follows the selection.
     app.update(key(KeyCode::End));
@@ -297,4 +297,100 @@ fn a_click_does_nothing_over_a_question_or_a_box() {
     command(&mut app, "/lsp");
     click_count(&mut app);
     assert!(app.background_box.is_none());
+}
+
+fn full(id: &str) -> Request {
+    Request::Background {
+        session: "project".into(),
+        id: Some(id.to_owned()),
+        full: true,
+    }
+}
+
+#[test]
+fn enter_opens_all_the_output_at_its_end() {
+    let mut app = open_box();
+    let effects = app.update(key(KeyCode::Enter));
+    assert_eq!(requests(&effects), [full("bg2")]);
+    let mut details = details_of("bg2");
+    details.output = (1..=200).map(|n| format!("line {n}\n")).collect();
+    details.cut = true;
+    app.update(Input::Response {
+        request: full("bg2"),
+        result: Ok(Payload::Background(Box::new(BackgroundInfo {
+            commands: jobs(),
+            details: Some(details.clone()),
+            now: NOW,
+        }))),
+    });
+    let text = screen(&mut app, 100, 30);
+    assert!(text.contains("bg2 npm run dev ─ running"), "{text}");
+    assert!(
+        text.contains("line 200") && !text.contains("line 1 "),
+        "{text}"
+    );
+    assert!(text.contains("only the last 1 MiB"), "{text}");
+    // A drag copies in it, although the box is open below.
+    let row = row_at(&mut app, "line 199");
+    app.update(mouse(MouseEventKind::Down(MouseButton::Left), 2, row));
+    app.update(mouse(MouseEventKind::Drag(MouseButton::Left), 9, row));
+    let effects = app.update(mouse(MouseEventKind::Up(MouseButton::Left), 9, row));
+    assert!(
+        effects
+            .iter()
+            .any(|e| matches!(e, Effect::Copy(text) if text.contains("line 199"))),
+        "{effects:?}"
+    );
+    app.update(key(KeyCode::Home));
+    assert!(screen(&mut app, 100, 30).contains("in ~/ws/project"));
+    // Esc goes back to the box.
+    app.update(key(KeyCode::Esc));
+    assert!(app.details.is_none() && app.background_box.is_some());
+    // An answer after the box closed opens nothing.
+    app.update(key(KeyCode::Esc));
+    app.update(Input::Response {
+        request: full("bg2"),
+        result: Ok(Payload::Background(Box::new(BackgroundInfo {
+            commands: jobs(),
+            details: Some(details),
+            now: NOW,
+        }))),
+    });
+    assert!(app.details.is_none());
+}
+
+/// The row of a 100 x 30 screen that shows `text`.
+fn row_at(app: &mut App, text: &str) -> u16 {
+    let shown = screen(app, 100, 30);
+    u16::try_from(shown.lines().position(|l| l.contains(text)).unwrap()).unwrap()
+}
+
+#[test]
+fn s_stops_the_command_after_a_yes() {
+    let mut app = open_box();
+    let stop = Request::StopCommand {
+        session: "project".into(),
+        id: "bg2".into(),
+    };
+    assert!(requests(&app.update(ch('s'))).is_empty());
+    assert!(screen(&mut app, 100, 30).contains("stop bg2 (npm run dev)? y yes"));
+    // The answers are readable on a narrow screen too.
+    assert!(screen(&mut app, 40, 20).contains("y yes ─ any other key no"));
+    // Any key but `y` says no and leaves the box open.
+    assert!(requests(&app.update(key(KeyCode::Esc))).is_empty());
+    assert!(app.background_box.is_some());
+    app.update(ch('s'));
+    assert_eq!(requests(&app.update(ch('y'))), std::slice::from_ref(&stop));
+    app.update(Input::Response {
+        request: stop,
+        result: Ok(Payload::Done),
+    });
+    assert!(screen(&mut app, 100, 30).contains("bg2 stopped"));
+    app.update(key(KeyCode::Up));
+    assert!(screen(&mut app, 100, 30).contains("s stop"));
+    // One that ended has nothing to stop.
+    app.update(key(KeyCode::End));
+    assert!(!screen(&mut app, 100, 30).contains("s stop"));
+    app.update(ch('s'));
+    assert!(app.background_box.as_ref().unwrap().confirm.is_none());
 }
