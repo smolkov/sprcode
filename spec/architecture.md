@@ -233,6 +233,7 @@ sprcode/
 │   │   ├── picker.rs           the model picker: models, filter, selected row
 │   │   ├── skills.rs           the skills box: ticks, filter, selected row
 │   │   ├── lsp.rs              the `/lsp` box: servers, selection
+│   │   ├── background.rs       the `/background` box: commands, selection
 │   │   ├── keys.rs             key to action, by focus
 │   │   ├── style.rs            styles and symbols (Unicode or ASCII, NO_COLOR)
 │   │   ├── view/               drawing only: conversation, prompt bar, input,

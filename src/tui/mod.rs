@@ -7,6 +7,7 @@ mod activity;
 mod agents;
 mod app;
 mod ask;
+mod background;
 mod clipboard;
 mod commands;
 mod conversation;

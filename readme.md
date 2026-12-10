@@ -102,7 +102,7 @@ widens the rule, `Enter` confirms), `n` no, `e` no with a message to the model,
 Commands: `/help`, `/model [PROVIDER/MODEL]` (without one, choose it as with
 `Ctrl-O`; with `--default` also make it the default of new sessions), `/sessions`, `/new [NAME]` (a session in the same workspace; the model
 picker starts on `default_model`, so `Enter` takes it), `/attach [NAME]`,
-`/rename NAME`, `/status [NAME]`, `/stats [7d|30d|all]`, `/lsp` (the language servers; `r` restart, `k` stop), `/skills [NAME]` (choose the session's skills; with a name, turn one on or off), `/agent [NAME]` (choose the session's agent; with a name, set it), `/agents running` (every running session with its agent and what it does now; `Enter` attaches, `a` changes its agent), `/settings`, `/theme [NAME]`, `/kill`, `/copy [N|code]`
+`/rename NAME`, `/status [NAME]`, `/stats [7d|30d|all]`, `/background` (the background commands and what they print), `/lsp` (the language servers; `r` restart, `k` stop), `/skills [NAME]` (choose the session's skills; with a name, turn one on or off), `/agent [NAME]` (choose the session's agent; with a name, set it), `/agents running` (every running session with its agent and what it does now; `Enter` attaches, `a` changes its agent), `/settings`, `/theme [NAME]`, `/kill`, `/copy [N|code]`
 (the last answer, the one N back, or its last code block), `/diff` (the changes of the last turn), `/image-gen PATH PROMPT` (an image from the image model, see [Images](#images)), `/detach`, `/quit`. `/` in the empty input lists them:
 type to search, `Up` / `Down` select, `Enter` runs, `Tab` completes, `Esc` closes
 the list and keeps the text. After `/attach `, `/model `, `/skills ` and `/agent ` a list

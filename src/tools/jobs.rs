@@ -51,7 +51,8 @@ pub enum End {
 }
 
 impl End {
-    fn text(self) -> String {
+    /// `exit code 0`, `killed by signal 15`.
+    pub fn text(self) -> String {
         match self {
             End::Exit(code) => format!("exit code {code}"),
             End::Signal(sig) => format!("killed by signal {sig}"),

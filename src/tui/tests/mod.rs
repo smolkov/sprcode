@@ -336,6 +336,7 @@ use crate::config::edit::Setting;
 // imports (see `AGENTS.md`, keep test files small).
 mod activity;
 mod agents;
+mod background;
 mod boxes;
 mod calls;
 mod clicks;

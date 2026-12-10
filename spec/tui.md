@@ -23,7 +23,7 @@ file it is now:
 | [`tui-questions.md`](tui-questions.md) | Permission prompts, Limit prompt, Questions from the model |
 | [`tui-input.md`](tui-input.md) | Input editor, Command list, Commit |
 | [`tui-status.md`](tui-status.md) | Token counters, Status box, Global tab |
-| [`tui-boxes.md`](tui-boxes.md) | Model picker, Language servers, Skills |
+| [`tui-boxes.md`](tui-boxes.md) | Model picker, Language servers, Background commands, Skills, Agents |
 | [`tui-settings.md`](tui-settings.md) | Settings, Theme list, Appearance, Syntax highlighting |
 | `tui.md` (this file) | Goals, Layout, Boxes, Keys, Performance, Implementation notes, Open questions |
 
@@ -157,7 +157,7 @@ turn and every 10 s while a client is attached.
 The boxes that commands open lie at the bottom of the screen, in the place
 of the input, as a question from the model does (RFC 0024): the model
 picker, the session list, the skills box, the agent box, the status box (both tabs), the
-language servers, the theme list, help and the delete confirmation.
+language servers, the background commands, the theme list, help and the delete confirmation.
 
 ```
 ● The parser drops the last line; the fix is in src/parse.rs.

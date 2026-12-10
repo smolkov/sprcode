@@ -32,6 +32,7 @@ The input editor, the command list and the commit dialog. Part of the [TUI](tui.
 | `/stats [RANGE]` | Open the status box on its Global tab: statistics over all sessions of the server, for `7d` (the default), `30d` or `all`. See [Global tab](tui-status.md#global-tab). |
 | `/skills [NAME]` | Choose the session's skills in the skills box; with a name, turn that skill on or off. See [Skills](tui-boxes.md#skills). |
 | `/agent [NAME]`, `/agents` | Choose the session's agent in the agent box; with a name, set that agent. `/agents running` opens the box on its Running tab: every running session, with what it does now. See [Agents](tui-boxes.md#agents). |
+| `/background` | Open the background box: the session's background commands and what they print. See [Background commands](tui-boxes.md#background-commands). |
 | `/lsp` | Open the language server box: the servers of the sprcode server, their state and the sessions using them; restart or stop one. See [Language servers](tui-boxes.md#language-servers). |
 | `/settings` | Open the settings box: the `[tui]` settings, changed with a preview and saved into the user file. See [Settings](tui-settings.md#settings). |
 | `/theme [NAME]` | Open the theme list; with a name, switch to that theme. Either way the theme is saved as the default. See [Theme list](tui-settings.md#theme-list). |

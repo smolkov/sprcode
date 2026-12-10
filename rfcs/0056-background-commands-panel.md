@@ -111,7 +111,7 @@ the one named: directory, pid, bytes the model has read, and the output.
    - Tests: the request does not move the model's mark; end time, tail and
      full output; escape sequences and secrets; unknown ids, saved sessions.
 2. **Box and `/background`**
-   - Status: todo
+   - Status: done
    - Files: `src/tui/background.rs`, `src/tui/view/background.rs`,
      `src/tui/app/background.rs`, `src/tui/commands.rs`
    - Result: the box lists the commands and shows the selected one.

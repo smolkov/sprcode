@@ -481,7 +481,7 @@ suite runs in parallel, and passes alone.
   - [x] Background commands (step 5)
 - [ ] Background commands in the status row (RFC 0056)
   - [x] The `background` request (step 1)
-  - [ ] The box and `/background` (step 2)
+  - [x] The box and `/background` (step 2)
   - [ ] The count in the status row, a click (step 3)
   - [ ] Full output and stop (step 4)
 - [x] Images from text: `generate_image` with an image model,
