@@ -274,8 +274,9 @@ async fn the_user_sees_the_end_or_all_that_is_kept() {
     let all = f.env.jobs.details("bg1", true).unwrap().finish(None);
     assert!(!all.cut);
     assert!(all.output.starts_with("1\n2\n"));
-    // Past 1 MiB, whole lines from the end.
-    start(&f, "seq 1000000 1200000").await;
+    // Past 1 MiB, whole lines from the end. The `seq` of macOS writes
+    // such numbers as `1e+06` without a format.
+    start(&f, "seq -f %.0f 1000000 1200000").await;
     let all = f.env.jobs.details("bg2", true).unwrap().finish(None);
     assert!(all.cut);
     assert!(all.output.ends_with("\n1200000"));
