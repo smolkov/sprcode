@@ -9,7 +9,17 @@ use crate::tui::background::BackgroundBox;
 use super::{App, Effect};
 
 impl App {
-    /// `/background`: the box opens at once and fills with the answer.
+    /// How many background commands of the session run, from the last
+    /// `list`.
+    pub fn background_running(&self) -> usize {
+        self.sessions
+            .iter()
+            .find(|s| s.id == self.session.id)
+            .unwrap_or(&self.session)
+            .background_running
+    }
+
+    /// `/background`, or a click in the status row: the box opens at once and fills with the answer.
     pub(super) fn open_background(&mut self) -> Vec<Effect> {
         self.background_box = Some(BackgroundBox::default());
         self.background_asks()

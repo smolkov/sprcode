@@ -126,7 +126,8 @@ Changing the model of a running session:
 
 ## Background commands
 
-`/background` opens a box with the background commands of the session (see
+`/background`, or a click on `▶ 2 background` in the status row, opens a box
+with the background commands of the session (see
 [`tools-run.md`](tools-run.md), "Background commands"; RFC 0056):
 
 ```

@@ -117,7 +117,7 @@ the one named: directory, pid, bytes the model has read, and the output.
    - Result: the box lists the commands and shows the selected one.
    - Tests: frames, selection by id, when it asks again, what closes it.
 3. **Status row and click**
-   - Status: todo
+   - Status: done
    - Files: `src/tui/view/status.rs`, `src/tui/view/mod.rs`, `src/tui/app.rs`
    - Result: the count in the status row; a click opens the box.
    - Tests: shown and hidden, ASCII, a click on and beside it, a click with

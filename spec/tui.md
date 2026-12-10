@@ -69,7 +69,7 @@ plain lines set off the prompt bar and the input. From top to bottom:
 | Activity line  | Shown only while the session works: what it does, for how long, and the tokens so far. See [Activity line](tui-conversation.md#activity-line). |
 | Prompt bar     | Shown only while a question (permission or limit) is open; replaces nothing else. |
 | Input          | Multi-line editor for the next user message, with a line above and below it. Covered while a question from the model or a box is open: they take its rows (see [Questions from the model](tui-questions.md#questions-from-the-model), [Boxes](#boxes)). |
-| Status row     | Current state (idle, waiting for model, running tool, asking), turn counters, key hints. |
+| Status row     | Current state (idle, waiting for model, running tool, asking), turn counters, the background commands that run (`▶ 2 background`, `>` in ASCII), key hints. |
 | Session row    | See [Session row](#session-row). |
 
 While the session works and no question is open, the activity line takes the
@@ -86,6 +86,10 @@ last row of the conversation area, with an empty row above it:
 The conversation area takes all remaining height. If the terminal is smaller
 than 40 × 10 cells, `sprcode` shows only a "terminal too small" message until it
 is resized.
+
+The background commands (RFC 0046) are in the status row after the state, in
+the `accent` colour, while at least one runs (RFC 0056). The count is of the
+attached session, from the `list` the TUI asks for every 2 s.
 
 ### Session row
 
@@ -226,6 +230,7 @@ Enter select ─ Space default ─ Esc cancel
 | Click on a tool call | On its summary line: closed → short view (the preview, or for a call without one its details cut at `tui.tool_output_lines`); short or full → closed. A call whose preview `tui.tool_preview` shows counts as short. The focus does not move. A click on its `… N lines` row opens the details view. |
 | Double click on a tool call | On its summary line: the whole result, or closed when it was whole. The first click acts at once and the second one, on the same row within 400 ms, turns the call to whole, so a single click never waits. A third click acts as a single click. |
 | Click on a tool group | On its line: open or close it. A double click acts as a single click. The focus does not move. |
+| Click on `▶ 2 background` | In the status row: open the [background box](tui-boxes.md#background-commands). Nothing while a question, a box or the details view is open. |
 
 `Ctrl-Z` does nothing for now: the TUI does not suspend.
 

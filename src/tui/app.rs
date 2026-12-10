@@ -5,7 +5,9 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseEvent, MouseEventKind};
+use crossterm::event::{
+    KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use ratatui::layout::Rect;
 
 use crate::clock::now_secs;
@@ -433,6 +435,9 @@ pub struct App {
     pub ask_area: Option<Rect>,
     /// Where a box at the bottom is, from the last layout (RFC 0024).
     pub panel_area: Option<Rect>,
+    /// Where the status row names the background commands, from the last
+    /// layout (RFC 0056).
+    pub background_area: Option<Rect>,
     pub details_area: Rect,
     /// The current time; the shell sets it before each input.
     pub now: Instant,
@@ -523,6 +528,7 @@ impl App {
             conversation_area: Rect::default(),
             ask_area: None,
             panel_area: None,
+            background_area: None,
             details_area: Rect::default(),
             now,
             last_interrupt: None,
@@ -2761,6 +2767,20 @@ impl App {
                     None => self.scroll_down(step),
                 }
             }
+            MouseEventKind::Down(MouseButton::Left)
+                if !boxed
+                    && self.ended.is_none()
+                    && self.prompt.is_none()
+                    && self.details.is_none()
+                    && self.background_area.is_some_and(|a| {
+                        a.contains(ratatui::layout::Position::new(mouse.column, mouse.row))
+                    }) =>
+            {
+                self.clear_selection();
+                let mut effects = self.open_background();
+                effects.push(Effect::Redraw);
+                return effects;
+            }
             MouseEventKind::Down(_) | MouseEventKind::Drag(_) | MouseEventKind::Up(_)
                 if !boxed && self.ended.is_none() =>
             {
@@ -3011,9 +3031,11 @@ impl App {
             open.max_top = max_top;
             open.top = open.top.min(max_top);
         }
+        self.background_area = None;
         let Some(areas) = view::areas(self, size) else {
             return;
         };
+        self.background_area = view::background_area(self, areas.status);
         let width = usize::from(areas.conversation.width);
         self.view_height = usize::from(areas.conversation.height);
         self.conversation_area = areas.conversation;

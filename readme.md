@@ -228,8 +228,10 @@ can always type your own answer instead. The turn goes on with the answer.
 The model can start a command in the background (`run_command` with
 `background`), such as a development server, and read its output later
 with `command_output`; at most 4 run at once. They end with the session or
-the server, not with the turn. The status box (`/status`) lists them, and
-a digit stops one.
+the server, not with the turn. While one runs, the status row shows
+`▶ 1 background`: click it, or type `/background`, to see the commands and
+what they print. The status box (`/status`) lists them too, and a digit
+stops one.
 
 On work with several steps the model keeps a task list with the `todo`
 tool. The TUI shows it above the activity line while the turn runs and as

@@ -1,6 +1,8 @@
 //! The status row of the footer: the current state, turn counters and key
 //! hints.
 
+use unicode_width::UnicodeWidthStr;
+
 use crate::events::State;
 use crate::tools::group;
 use crate::tui::app::App;
@@ -15,6 +17,29 @@ fn plural(n: u32, one: &str) -> String {
     }
 }
 
+/// The background commands that run (RFC 0056), `▶ 2 background`, and the
+/// cells of the row before it; `None` without any.
+pub fn background(app: &App) -> Option<(usize, String)> {
+    let running = app.background_running();
+    if running == 0 || app.ended.is_some() {
+        return None;
+    }
+    let symbols = &app.settings.look.symbols;
+    let before = first(app).width() + symbols.separator.width() + 2;
+    Some((before, format!("{} {running} background", symbols.pointer)))
+}
+
+/// The first part: the connection or the state.
+fn first(app: &App) -> String {
+    if app.lost_since.is_some() {
+        "server disconnected, retrying".to_owned()
+    } else if let Some(name) = &app.switching {
+        format!("attaching {name}{}", app.settings.look.symbols.more)
+    } else {
+        state(app)
+    }
+}
+
 pub fn text(app: &App) -> String {
     let symbols = &app.settings.look.symbols;
     if let Some(reason) = &app.ended {
@@ -23,14 +48,8 @@ pub fn text(app: &App) -> String {
             symbols.separator
         );
     }
-    let mut parts: Vec<String> = Vec::new();
-    if app.lost_since.is_some() {
-        parts.push("server disconnected, retrying".to_owned());
-    } else if let Some(name) = &app.switching {
-        parts.push(format!("attaching {name}{}", symbols.more));
-    } else {
-        parts.push(state(app));
-    }
+    let mut parts: Vec<String> = vec![first(app)];
+    parts.extend(background(app).map(|(_, text)| text));
     if let Some(message) = &app.message {
         parts.push(message.clone());
     }

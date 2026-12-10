@@ -199,3 +199,102 @@ fn a_question_a_switch_and_the_end_close_it() {
     }));
     assert!(app.background_box.is_none());
 }
+
+/// `app` after a `list` that counts `n` running commands.
+fn counting(mut app: App, n: usize) -> App {
+    app.update(Input::Response {
+        request: Request::List,
+        result: Ok(Payload::Sessions {
+            sessions: vec![SessionInfo {
+                background_running: n,
+                ..info()
+            }],
+        }),
+    });
+    app
+}
+
+/// Clicks on the first cell of the status row's part.
+fn click_count(app: &mut App) -> Vec<Effect> {
+    screen(app, 80, 24);
+    let area = app.background_area.unwrap();
+    app.update(mouse(
+        MouseEventKind::Down(MouseButton::Left),
+        area.x,
+        area.y,
+    ))
+}
+
+#[test]
+fn the_status_row_counts_them() {
+    let mut app = counting(app(), 2);
+    let text = screen(&mut app, 80, 24);
+    assert!(
+        text.contains("  idle · ▶ 2 background · /help · Ctrl-D detach"),
+        "{text}"
+    );
+    let area = app.background_area.unwrap();
+    assert_eq!((area.x, area.y, area.width), (9, 22, 14));
+    // None running: nothing.
+    let mut app = counting(app, 0);
+    assert!(!screen(&mut app, 80, 24).contains("background"));
+    assert_eq!(app.background_area, None);
+    // In ASCII, and cut by the width.
+    let mut ascii = counting(
+        App::new(
+            settings(false, false),
+            attachment(Vec::new()),
+            Instant::now(),
+        ),
+        1,
+    );
+    assert!(screen(&mut ascii, 80, 24).contains("idle - > 1 background - /help"));
+    working(&mut ascii);
+    screen(&mut ascii, 40, 24);
+    if let Some(area) = ascii.background_area {
+        assert!(area.x + area.width <= 40);
+    }
+    // A screen too small to draw has nothing to click.
+    screen(&mut ascii, 30, 8);
+    assert_eq!(ascii.background_area, None);
+}
+
+#[test]
+fn a_click_on_the_count_opens_the_box() {
+    let mut app = counting(app(), 2);
+    let effects = click_count(&mut app);
+    assert_eq!(requests(&effects), [asks(None)]);
+    // With the box open, a click does not start again.
+    app.update(answer(None, jobs()));
+    assert!(click_count(&mut app).is_empty());
+    assert!(app.background_box.as_ref().unwrap().commands.is_some());
+    app.update(key(KeyCode::Esc));
+    // Beside it, nothing opens.
+    screen(&mut app, 80, 24);
+    let area = app.background_area.unwrap();
+    for (x, y) in [
+        (area.x - 1, area.y),
+        (area.x + area.width, area.y),
+        (area.x, area.y + 1),
+    ] {
+        app.update(mouse(MouseEventKind::Down(MouseButton::Left), x, y));
+        assert!(app.background_box.is_none());
+    }
+    app.update(mouse(
+        MouseEventKind::Down(MouseButton::Right),
+        area.x,
+        area.y,
+    ));
+    assert!(app.background_box.is_none());
+}
+
+#[test]
+fn a_click_does_nothing_over_a_question_or_a_box() {
+    let mut app = counting(asked(), 1);
+    click_count(&mut app);
+    assert!(app.background_box.is_none());
+    let mut app = counting(self::app(), 1);
+    command(&mut app, "/lsp");
+    click_count(&mut app);
+    assert!(app.background_box.is_none());
+}

@@ -149,6 +149,16 @@ pub fn details_area(app: &App, size: Rect) -> Rect {
     details::area(app, size)
 }
 
+/// Where the status row in `status` names the background commands, for a
+/// click (RFC 0056).
+pub fn background_area(app: &App, status: Rect) -> Option<Rect> {
+    let (before, text) = status::background(app)?;
+    let room = usize::from(status.width).checked_sub(before)?;
+    let width = u16::try_from(text.width().min(room)).ok()?;
+    let x = status.x + u16::try_from(before).ok()?;
+    (width > 0).then(|| Rect::new(x, status.y, width, 1))
+}
+
 /// The areas for a screen of `size`; `None` if it is too small.
 pub fn areas(app: &App, size: Rect) -> Option<Areas> {
     if size.width < MIN_WIDTH || size.height < MIN_HEIGHT {
@@ -337,6 +347,9 @@ pub fn draw(app: &App, frame: &mut Frame<'_>) {
     }
     let buffer = frame.buffer_mut();
     footer_row(buffer, areas.status, &status::text(app), look);
+    if let Some(area) = background_area(app, areas.status) {
+        buffer.set_style(area, look.styles.accent);
+    }
     buffer.set_line(
         areas.info.x,
         areas.info.y,
