@@ -10,8 +10,9 @@ use crate::config::{self, Config, LoadOptions};
 use crate::events::{SessionEvent, State};
 use crate::permissions::{SessionRules, Workspace};
 use crate::protocol::{
-    AgentsInfo, DirInfo, ErrorReply, LimitsInfo, ModelInfo, ModelStatus, Notice, Outcome, Payload,
-    Range, Request, SessionInfo, SessionStatus, SkillsInfo, Stats, Status, Upload,
+    AgentsInfo, BackgroundInfo, DirInfo, ErrorReply, LimitsInfo, ModelInfo, ModelStatus, Notice,
+    Outcome, Payload, Range, Request, SessionInfo, SessionStatus, SkillsInfo, Stats, Status,
+    Upload,
 };
 use crate::scratch::Scratch;
 use crate::session::global::{self, Part, Summary};
@@ -545,6 +546,30 @@ impl Shared {
 
     /// The full status of a session; a saved one is counted from its log
     /// and stays saved.
+    /// The background commands of a running session (RFC 0056). A saved
+    /// session has none: they ended with it.
+    async fn background(&self, name: &str, id: Option<&str>, full: bool) -> Reply {
+        let mut commands = Vec::new();
+        let mut details = None;
+        if let (_, Found::Running(handle)) = self.find(name)? {
+            let found = handle.jobs().await.ok_or_else(session::gone)?;
+            commands = found.jobs.infos();
+            if let Some(raw) = id.and_then(|id| found.jobs.details(id, full)) {
+                // Up to 1 MiB to clean and search for secrets.
+                let read =
+                    tokio::task::spawn_blocking(move || raw.finish(found.secrets.as_deref()))
+                        .await
+                        .map_err(|e| ErrorReply::failed(format!("cannot read the output: {e}")))?;
+                details = Some(read);
+            }
+        }
+        Ok(Payload::Background(Box::new(BackgroundInfo {
+            commands,
+            details,
+            now: now_ms(),
+        })))
+    }
+
     async fn session_status(&self, name: &str) -> Reply {
         let (id, found) = self.find(name)?;
         let (store, saved) = {
@@ -775,7 +800,7 @@ impl Conn {
             Request::Kill { session } => self.kill(&session).await,
             Request::StopCommand { session, id } => match shared.find(&session) {
                 Ok((_, Found::Running(handle))) => match handle.jobs().await {
-                    Some(jobs) if jobs.stop_one(&id).await => Ok(Payload::Done),
+                    Some(b) if b.jobs.stop_one(&id).await => Ok(Payload::Done),
                     Some(_) => Err(ErrorReply::usage(format!(
                         "{session} has no running background command {id}"
                     ))),
@@ -786,6 +811,9 @@ impl Conn {
                 ))),
                 Err(e) => Err(e),
             },
+            Request::Background { session, id, full } => {
+                shared.background(&session, id.as_deref(), full).await
+            }
             Request::Rename { session, name } => self.rename(&session, name),
             Request::Detach { session } => shared.find(&session).map(|(id, found)| {
                 if let Found::Running(handle) = found {

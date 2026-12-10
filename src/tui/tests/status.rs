@@ -344,6 +344,7 @@ fn with_background() -> crate::protocol::SessionStatus {
             command: "cargo build".into(),
             started: status.now - 60_000,
             end: Some(End::Exit(0)),
+            ended: Some(status.now - 30_000),
             bytes: 2048,
         },
         JobInfo {
@@ -351,6 +352,7 @@ fn with_background() -> crate::protocol::SessionStatus {
             command: "npm run dev".into(),
             started: status.now - 125_000,
             end: None,
+            ended: None,
             bytes: 300,
         },
     ];

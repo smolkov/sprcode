@@ -35,6 +35,10 @@ const FIRST_WAIT: Duration = Duration::from_secs(2);
 /// return one piece of a line.
 const SETTLE: Duration = Duration::from_millis(200);
 pub const MAX_WAIT_S: u64 = 60;
+/// Output the box of the TUI reads at a time, and the lines of it shown
+/// (RFC 0056).
+const TAIL_BYTES: usize = 64 << 10;
+const TAIL_LINES: usize = 100;
 
 /// How a background command ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,13 +74,73 @@ pub struct JobInfo {
     /// `None` while it runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end: Option<End>,
+    /// When it ended, in milliseconds since 1970 (RFC 0056).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<u64>,
     /// Bytes of output so far.
     pub bytes: u64,
+}
+
+/// All about one background command, for the user (RFC 0056).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JobDetails {
+    pub info: JobInfo,
+    /// Where it was started, as shown: `~/ws/project`.
+    pub cwd: String,
+    /// Of the shell, which leads the process group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pid: Option<i32>,
+    /// Bytes of its output the model has read.
+    pub read: u64,
+    /// The end of the output, or all that is kept; without escape
+    /// sequences, its secrets hidden.
+    pub output: String,
+    /// Output before that was left out.
+    pub cut: bool,
+}
+
+/// A job's details before its output is made readable, which may take a
+/// while: [`RawDetails::finish`].
+pub struct RawDetails {
+    details: JobDetails,
+    bytes: Vec<u8>,
+    /// Lines of it wanted, from the end; `None` for all.
+    lines: Option<usize>,
+}
+
+impl RawDetails {
+    /// Cleans the output and hides its secrets, then cuts it: a secret at
+    /// the start of what is shown is still found whole.
+    pub fn finish(self, secrets: Option<&crate::secrets::Redactor>) -> JobDetails {
+        let mut details = self.details;
+        let text = String::from_utf8_lossy(&self.bytes);
+        // What was dropped before may have left a piece of a line.
+        let text = match (details.cut, text.split_once('\n')) {
+            (true, Some((_, rest))) => rest,
+            _ => &text,
+        };
+        let mut text = clean::plain(text);
+        if let Some(secrets) = secrets {
+            text = secrets.hide(&text);
+        }
+        let text = text.trim_end_matches('\n');
+        details.output = match self.lines {
+            Some(most) => {
+                let lines: Vec<&str> = text.split('\n').collect();
+                let from = lines.len().saturating_sub(most);
+                details.cut |= from > 0;
+                lines.get(from..).unwrap_or_default().join("\n")
+            }
+            None => text.to_owned(),
+        };
+        details
+    }
 }
 
 struct Job {
     id: String,
     command: String,
+    cwd: String,
     started: u64,
     group_id: Option<Pid>,
     state: Mutex<State>,
@@ -95,6 +159,8 @@ struct State {
     /// Bytes up to which the model has read.
     read: u64,
     end: Option<End>,
+    /// When it ended, in milliseconds since 1970.
+    ended: Option<u64>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -111,7 +177,30 @@ impl Job {
             command: self.command.clone(),
             started: self.started,
             end: state.end,
+            ended: state.ended,
             bytes: state.total,
+        }
+    }
+
+    /// Reads for the user: what the model has read stays as it was.
+    fn details(&self, full: bool) -> RawDetails {
+        let info = self.info();
+        let state = lock(&self.state);
+        let most = if full { KEPT_BYTES } else { TAIL_BYTES };
+        let skip = state.kept.len().saturating_sub(most);
+        let bytes: Vec<u8> = state.kept.iter().skip(skip).copied().collect();
+        let cut = state.total > bytes.len() as u64;
+        RawDetails {
+            details: JobDetails {
+                info,
+                cwd: self.cwd.clone(),
+                pid: self.group_id.map(Pid::as_raw),
+                read: state.read,
+                output: String::new(),
+                cut,
+            },
+            bytes,
+            lines: (!full).then_some(TAIL_LINES),
         }
     }
 
@@ -148,7 +237,10 @@ impl Job {
     }
 
     fn finish(&self, end: End) {
-        lock(&self.state).end = Some(end);
+        let mut state = lock(&self.state);
+        state.end = Some(end);
+        state.ended = Some(now_ms());
+        drop(state);
         self.changed.notify_waiters();
     }
 
@@ -225,6 +317,21 @@ impl Jobs {
         lock(&self.inner).jobs.iter().map(|j| j.info()).collect()
     }
 
+    /// How many run now.
+    pub fn running(&self) -> usize {
+        lock(&self.inner)
+            .jobs
+            .iter()
+            .filter(|j| j.ended().is_none())
+            .count()
+    }
+
+    /// One command for the user (RFC 0056), with the end of its output or,
+    /// `full`, all that is kept.
+    pub fn details(&self, id: &str, full: bool) -> Option<RawDetails> {
+        Some(self.get(id)?.details(full))
+    }
+
     fn get(&self, id: &str) -> Option<Arc<Job>> {
         lock(&self.inner).jobs.iter().find(|j| j.id == id).cloned()
     }
@@ -266,6 +373,7 @@ impl Jobs {
     pub(super) async fn start(
         &self,
         command: &str,
+        cwd: String,
         started: Started,
         cancel: CancellationToken,
     ) -> ToolOutput {
@@ -291,6 +399,7 @@ impl Jobs {
             let job = Arc::new(Job {
                 id: format!("bg{}", inner.last),
                 command: command.to_owned(),
+                cwd,
                 started: now_ms(),
                 group_id: started.group_id,
                 state: Mutex::new(State::default()),

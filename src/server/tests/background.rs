@@ -5,6 +5,7 @@ use nix::sys::signal::kill;
 use nix::unistd::Pid;
 
 use super::*;
+use crate::protocol::BackgroundInfo;
 
 fn background_call(id: &str, command: &str) -> Step {
     Step::Events(vec![
@@ -97,6 +98,62 @@ async fn listed_stopped_and_ended_with_the_session() {
     .await
     .unwrap();
     assert!(!alive(second));
+    fx.stop().await;
+}
+
+async fn background(c: &mut Client, id: Option<&str>, full: bool) -> BackgroundInfo {
+    match c
+        .request(Request::Background {
+            session: "s".into(),
+            id: id.map(str::to_owned),
+            full,
+        })
+        .await
+        .unwrap()
+    {
+        Payload::Background(info) => *info,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn read_by_the_user() {
+    let secret = format!("ghp_{}", "aB3dE6gH9j".repeat(4));
+    let script = Script::new(vec![
+        background_call("c1", &format!("echo $$; echo {secret}; sleep 30")),
+        say("started"),
+    ]);
+    let mut fx = Fixture::start(vec![script]).await;
+    let mut c = fx.client("tui", true).await;
+    let info = new_session(&mut c, &fx.ws, Some("s")).await;
+    assert_eq!(info.background_running, 0);
+    attach(&mut c, "s").await;
+    assert!(background(&mut c, None, false).await.commands.is_empty());
+
+    let pid = start(&mut c).await;
+    let listed = background(&mut c, None, false).await;
+    assert_eq!(listed.commands.len(), 1);
+    assert_eq!(listed.details, None);
+    let details = background(&mut c, Some("bg1"), false)
+        .await
+        .details
+        .unwrap();
+    assert_eq!(details.pid, Some(pid));
+    assert!(details.output.starts_with(&pid.to_string()));
+    // The user sees what the model sees: no secret.
+    assert!(!details.output.contains(&secret), "{}", details.output);
+    assert!(details.output.contains("[secret: "), "{}", details.output);
+    // An unknown id still lists the commands.
+    let other = background(&mut c, Some("bg9"), true).await;
+    assert_eq!((other.commands.len(), other.details), (1, None));
+    // The session info counts it.
+    assert_eq!(attach(&mut c, "s").await.background_running, 1);
+
+    // A saved session has none.
+    fx.restart().await;
+    let mut c = fx.client("tui", true).await;
+    assert!(background(&mut c, None, false).await.commands.is_empty());
+    assert!(!alive(pid));
     fx.stop().await;
 }
 

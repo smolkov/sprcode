@@ -367,6 +367,7 @@ mod tests {
             agent: "build".into(),
             running: None,
             git: None,
+            background_running: 0,
         };
         let mut a = session(1, "a", State::Working);
         a.running = Some(RunningInfo {

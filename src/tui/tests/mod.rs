@@ -96,6 +96,7 @@ fn info() -> SessionInfo {
         tmp: None,
         running: None,
         git: None,
+        background_running: 0,
         agent: "build".into(),
     }
 }

@@ -295,7 +295,7 @@ need the network. Build output goes to `target/`, the spec book to
 Clients and the server exchange JSON messages over the Unix socket, one
 message per line (at most 16 MiB). Every message is an object with a
 `type`. The first message in each direction is `hello` with the protocol
-version (now `17`; RFC 0036 made it `17` with the `agents` and `set_agent` requests and the `agent_changed` event; RFC 0046 made it `12` with the `todo_changed` event, `13` with the question details of `move_file` and `delete_file`, `14` with those of `fetch_url`, and `15` with `stop_command`; RFC 0047 made it `16` with the `images_made` event, the question details of `generate_image` and the `generate_image` request); on a mismatch the server sends `error` and closes the
+version (now `18`, with the `background` request of RFC 0056; RFC 0036 made it `17` with the `agents` and `set_agent` requests and the `agent_changed` event; RFC 0046 made it `12` with the `todo_changed` event, `13` with the question details of `move_file` and `delete_file`, `14` with those of `fetch_url`, and `15` with `stop_command`; RFC 0047 made it `16` with the `images_made` event, the question details of `generate_image` and the `generate_image` request); on a mismatch the server sends `error` and closes the
 connection, and the message tells the user to restart the server with
 `sprcode server stop` (see [`sessions.md`](sessions.md), "Server"). The code
 is in `src/protocol/`.
@@ -374,6 +374,20 @@ three timeouts in a row the session stops reading until the next turn
 ends. `[tui] git` is read from the workspace's configuration when the
 session starts and when a turn ends. Why there is no state goes into the
 server's log once, and again when it changes.
+
+The session info also counts the background commands that run now
+(`background_running`, absent at 0; RFC 0056).
+
+The `background` request names a session, maybe one of its background
+commands (`id`), and whether all its output is wanted (`full`). It answers
+with the commands (id, command, start, end and when it ended, bytes of
+output), the server's clock, and for the command named its `details`:
+directory, pid, the bytes the model has read, and the output: the last 100
+lines of its last 64 KiB, or with `full` all that is kept, with `cut` when
+some is left out. The output has no escape sequences and its secrets are
+hidden (see [`agent-loop.md`](agent-loop.md), "Secrets"). Reading it does
+not count as read by the model. A saved session answers with no commands,
+an id that is not kept without `details`.
 
 On `attach`, the session first sends its event log, then live events, so a
 client that attaches late shows the same conversation as one that was there

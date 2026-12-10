@@ -480,7 +480,7 @@ suite runs in parallel, and passes alone.
   - [x] `fetch_url` (step 4)
   - [x] Background commands (step 5)
 - [ ] Background commands in the status row (RFC 0056)
-  - [ ] The `background` request (step 1)
+  - [x] The `background` request (step 1)
   - [ ] The box and `/background` (step 2)
   - [ ] The count in the status row, a click (step 3)
   - [ ] Full output and stop (step 4)

@@ -104,7 +104,7 @@ the one named: directory, pid, bytes the model has read, and the output.
 ## Implementation plan
 
 1. **Server**
-   - Status: todo
+   - Status: done
    - Files: `src/tools/jobs.rs`, `src/tools/clean.rs`, `src/protocol/`,
      `src/session/`, `src/server/requests.rs`
    - Result: `background` answers; the session info counts running commands.

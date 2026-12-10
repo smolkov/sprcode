@@ -21,7 +21,7 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt, AsyncWrite, AsyncWr
 use crate::events::{Answer, Question, SessionEvent, State};
 
 /// The protocol version; a new message or event kind needs a new one.
-pub const VERSION: u32 = 17;
+pub const VERSION: u32 = 18;
 
 /// The longest message accepted, in bytes.
 pub const MAX_LINE: usize = 16 << 20;
@@ -248,6 +248,16 @@ pub enum Request {
         session: String,
         id: String,
     },
+    /// The background commands of a running session (RFC 0056).
+    Background {
+        session: String,
+        /// The command to say all about.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<String>,
+        /// With all its kept output, not only the end.
+        #[serde(default, skip_serializing_if = "is_false")]
+        full: bool,
+    },
     /// Stops the server; running sessions stop and stay saved.
     Stop,
 }
@@ -276,6 +286,10 @@ pub enum ServerMessage {
     Error {
         message: String,
     },
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 fn is_false(b: &bool) -> bool {
@@ -344,6 +358,8 @@ pub enum Payload {
     GlobalStats {
         stats: Box<GlobalStats>,
     },
+    /// After `background` (RFC 0056).
+    Background(Box<BackgroundInfo>),
     /// The language servers, after `lsp_status`, `lsp_restart`, `lsp_stop`.
     Lsp {
         servers: Vec<LspServerInfo>,
@@ -381,6 +397,18 @@ impl From<crate::config::DefaultFrom> for DefaultFrom {
             crate::config::DefaultFrom::Env => DefaultFrom::Env,
         }
     }
+}
+
+/// The background commands of a session (RFC 0056).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BackgroundInfo {
+    /// Running and ended, in the order they were started.
+    pub commands: Vec<crate::tools::jobs::JobInfo>,
+    /// The command asked for; `None` when it is not kept any more.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub details: Option<crate::tools::jobs::JobDetails>,
+    /// The server's clock, in milliseconds since 1970, for durations.
+    pub now: u64,
 }
 
 /// A language server as `/lsp` shows it.
@@ -756,6 +784,9 @@ pub struct SessionInfo {
     /// older server.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub git: Option<GitInfo>,
+    /// Background commands that run now (RFC 0056); 0 for a saved session.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub background_running: usize,
 }
 
 /// The git state of a session's workspace (RFC 0050).

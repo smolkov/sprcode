@@ -504,6 +504,41 @@ fn the_server_hello_may_name_its_user() {
         serde_json::to_value(&old).unwrap(),
         json!({"version": VERSION, "pid": 7})
     );
-    let read: ServerHello = serde_json::from_value(json!({"version": 17, "pid": 7})).unwrap();
+    let read: ServerHello = serde_json::from_value(json!({"version": 18, "pid": 7})).unwrap();
     assert_eq!(read.user, None);
+}
+
+#[test]
+fn background_requests_and_answers() {
+    let list = Request::Background {
+        session: "s".into(),
+        id: None,
+        full: false,
+    };
+    assert_eq!(
+        serde_json::to_value(&list).unwrap(),
+        json!({"command": "background", "session": "s"})
+    );
+    assert_eq!(round_trip(&list), list);
+    let info = crate::tools::jobs::JobInfo {
+        id: "bg1".into(),
+        command: "npm run dev".into(),
+        started: 1,
+        end: None,
+        ended: None,
+        bytes: 3,
+    };
+    let payload = Payload::Background(Box::new(BackgroundInfo {
+        commands: vec![info.clone()],
+        details: Some(crate::tools::jobs::JobDetails {
+            info,
+            cwd: "~/ws".into(),
+            pid: Some(7),
+            read: 1,
+            output: "hi".into(),
+            cut: false,
+        }),
+        now: 9,
+    }));
+    assert_eq!(round_trip(&payload), payload);
 }

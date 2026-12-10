@@ -210,7 +210,10 @@ impl Op {
                 return ToolOutput::error(e);
             }
             return match self.spawn() {
-                Ok(started) => env.jobs.start(&self.command, started, cancel).await,
+                Ok(started) => {
+                    let cwd = env.workspace.tilde(&self.cwd);
+                    env.jobs.start(&self.command, cwd, started, cancel).await
+                }
                 Err(e) => ToolOutput::error(
                     crate::child::start_error(&self.children, &e)
                         .unwrap_or_else(|| format!("cannot run the command: {e}")),

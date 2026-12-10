@@ -30,6 +30,13 @@ pub fn clean(text: &str) -> String {
     lines.join("\n")
 }
 
+/// The output as the user reads it: as [`clean`], but with every line.
+pub fn plain(text: &str) -> String {
+    let plain = strip_escapes(text);
+    let lines: Vec<&str> = plain.split('\n').map(last_state).collect();
+    crate::text::safe::terminal(&lines.join("\n")).into_owned()
+}
+
 /// Removes ANSI escape sequences (CSI, OSC, two-byte escapes) and control
 /// characters other than newline, tab and carriage return.
 fn strip_escapes(text: &str) -> String {
