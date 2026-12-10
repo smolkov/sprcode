@@ -5,7 +5,9 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseEvent, MouseEventKind};
+use crossterm::event::{
+    KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use ratatui::layout::Rect;
 
 use crate::clock::now_secs;
@@ -21,6 +23,7 @@ use indexmap::IndexMap;
 
 use super::activity::Activity;
 use super::agents::AgentsBox;
+use super::background::BackgroundBox;
 use super::clipboard::Clip;
 use super::commands::{self, Command};
 use super::conversation::{Choices, Conversation, Kind};
@@ -40,6 +43,7 @@ use super::themes::{self, ThemeList};
 use super::view;
 
 mod agents;
+mod background;
 mod copying;
 
 /// `Ctrl-C` twice within this time detaches.
@@ -368,6 +372,8 @@ pub struct App {
     pub status_box: Option<StatusBox>,
     /// The box of `/lsp`.
     pub lsp_box: Option<LspBox>,
+    /// The box of `/background` (RFC 0056).
+    pub background_box: Option<BackgroundBox>,
     /// A theme taken in this run: it wins over `SPRCODE_THEME` on a reload.
     chosen_theme: Option<String>,
     /// What the save on its way is for.
@@ -429,6 +435,9 @@ pub struct App {
     pub ask_area: Option<Rect>,
     /// Where a box at the bottom is, from the last layout (RFC 0024).
     pub panel_area: Option<Rect>,
+    /// Where the status row names the background commands, from the last
+    /// layout (RFC 0056).
+    pub background_area: Option<Rect>,
     pub details_area: Rect,
     /// The current time; the shell sets it before each input.
     pub now: Instant,
@@ -488,6 +497,7 @@ impl App {
             settings_box: None,
             status_box: None,
             lsp_box: None,
+            background_box: None,
             theme_list: None,
             chosen_theme: None,
             saving: None,
@@ -518,6 +528,7 @@ impl App {
             conversation_area: Rect::default(),
             ask_area: None,
             panel_area: None,
+            background_area: None,
             details_area: Rect::default(),
             now,
             last_interrupt: None,
@@ -543,6 +554,7 @@ impl App {
         if asked_now.is_some() && asked_now != asked_before.as_deref() {
             self.status_box = None;
             self.lsp_box = None;
+            self.background_box = None;
             self.details = None;
             self.clear_selection();
             let mut restored = self.close_theme_boxes();
@@ -593,6 +605,7 @@ impl App {
             || self.theme_list.is_some()
             || self.status_box.is_some()
             || self.lsp_box.is_some()
+            || self.background_box.is_some()
             || self.prompt.is_some()
             || self.dialog.is_some()
             || self.ended.is_some();
@@ -1075,6 +1088,7 @@ impl App {
         self.command_list = None;
         self.status_box = None;
         self.lsp_box = None;
+        self.background_box = None;
         self.details = None;
         self.selection = None;
         self.ended = None;
@@ -1203,6 +1217,13 @@ impl App {
                     open.stale = true;
                 }
                 SessionEvent::Ended { .. } => self.status_box = None,
+                SessionEvent::TextDelta { .. } => {}
+                _ => open.stale = true,
+            }
+        }
+        if !replay && let Some(open) = &mut self.background_box {
+            match &event {
+                SessionEvent::Ended { .. } => self.background_box = None,
                 SessionEvent::TextDelta { .. } => {}
                 _ => open.stale = true,
             }
@@ -1406,6 +1427,14 @@ impl App {
                     Ok(_) => {}
                 }
             }
+            (Request::Background { full: true, .. }, result) => {
+                self.background_output(result, lost);
+            }
+            (Request::Background { .. }, result) => {
+                let mut effects = self.background_answer(result, lost);
+                effects.push(Effect::Redraw);
+                return effects;
+            }
             (Request::SessionStatus { session }, result) => {
                 if let Ok(Payload::SessionStatus { status }) = &result
                     && status.session.id == self.session.id
@@ -1434,6 +1463,14 @@ impl App {
             }
             (Request::StopCommand { session, id }, result) => {
                 if let Some(open) = self.status_box.as_mut().filter(|b| b.name == session) {
+                    open.stale = true;
+                    open.notice = match result {
+                        Ok(_) => Some(format!("{id} stopped")),
+                        Err(message) => Some(message),
+                    };
+                } else if let Some(open) = &mut self.background_box
+                    && session == self.session.name
+                {
                     open.stale = true;
                     open.notice = match result {
                         Ok(_) => Some(format!("{id} stopped")),
@@ -1973,6 +2010,7 @@ impl App {
         effects.extend(self.ask_start());
         if self.lost_since.is_none() {
             effects.extend(self.status_asks());
+            effects.extend(self.background_asks());
         }
         effects
     }
@@ -2093,6 +2131,9 @@ impl App {
         }
         if self.lsp_box.is_some() {
             return self.lsp_box_key(key);
+        }
+        if self.background_box.is_some() {
+            return self.background_key(key);
         }
         if self.theme_list.is_some() {
             return self.theme_list_key(key);
@@ -2697,6 +2738,7 @@ impl App {
             || self.theme_list.is_some()
             || self.status_box.is_some()
             || self.lsp_box.is_some()
+            || (self.background_box.is_some() && self.details.is_none())
             || self.dialog.is_some()
             || self.prompt.as_ref().is_some_and(Prompt::is_ask);
         match mouse.kind {
@@ -2735,6 +2777,20 @@ impl App {
                     None if up => self.scroll_up(step),
                     None => self.scroll_down(step),
                 }
+            }
+            MouseEventKind::Down(MouseButton::Left)
+                if !boxed
+                    && self.ended.is_none()
+                    && self.prompt.is_none()
+                    && self.details.is_none()
+                    && self.background_area.is_some_and(|a| {
+                        a.contains(ratatui::layout::Position::new(mouse.column, mouse.row))
+                    }) =>
+            {
+                self.clear_selection();
+                let mut effects = self.open_background();
+                effects.push(Effect::Redraw);
+                return effects;
             }
             MouseEventKind::Down(_) | MouseEventKind::Drag(_) | MouseEventKind::Up(_)
                 if !boxed && self.ended.is_none() =>
@@ -2925,6 +2981,7 @@ impl App {
                 self.lsp_box = Some(LspBox::default());
                 vec![Effect::Request(Request::LspStatus)]
             }
+            ("background", _) => self.open_background(),
             ("status", "") => self.open_status(session),
             ("status", name) => {
                 if !self.sessions.iter().any(|s| s.name == name) && name != session {
@@ -2985,9 +3042,11 @@ impl App {
             open.max_top = max_top;
             open.top = open.top.min(max_top);
         }
+        self.background_area = None;
         let Some(areas) = view::areas(self, size) else {
             return;
         };
+        self.background_area = view::background_area(self, areas.status);
         let width = usize::from(areas.conversation.width);
         self.view_height = usize::from(areas.conversation.height);
         self.conversation_area = areas.conversation;

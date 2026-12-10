@@ -306,8 +306,9 @@ images: #1 PNG 1366×306 33 KB · #2 GIF 20×10 1 KB
 
 ## Details view
 
-`o` on a selected call, a click on its `… N lines` row, or `/diff` opens a
-view over the whole screen:
+`o` on a selected call, a click on its `… N lines` row, `/diff`, or `Enter`
+in the [background box](tui-boxes.md#background-commands) opens a view
+over the whole screen:
 
 ```
 ┌ edit src/parse.rs ─ ✓ edited src/parse.rs: replaced 1 occurrence ──────────┐

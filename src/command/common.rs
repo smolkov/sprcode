@@ -345,6 +345,7 @@ mod last_session_tests {
             tmp: None,
             running: None,
             git: None,
+            background_running: 0,
             agent: "build".into(),
         }
     }

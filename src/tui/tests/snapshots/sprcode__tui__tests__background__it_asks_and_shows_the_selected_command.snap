@@ -1,0 +1,34 @@
+---
+source: src/tui/tests/background.rs
+expression: "screen(&mut app, 100, 30)"
+---
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+── Background commands ─ 2 running ─────────────────────────────────────────────────────────────────
+▶ bg2  npm run dev  running 2m 05s       300 B                                                      
+  bg4  cargo watch  running 40s          300 B                                                      
+  bg3  cargo test   killed by signal 15  300 B                                                      
+  bg1  cargo build  exit code 0          300 B                                                      
+                                                                                                    
+Command    npm run dev                                                                              
+Directory  ~/ws/project                                                                             
+Started    00:57 ─ running 2m 05s ─ pid 4711                                                        
+Output     300 B ─ the model has read 120 B                                                         
+  > vite dev                                                                                        
+  Local:    http://localhost:5173/                                                                  
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+Up Down select ─ Enter full output ─ s stop ─ Esc close                                             
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  idle · /help · Ctrl-D detach                                                                      
+  ~/ws/project · build · anthropic/sonnet · session 1/1 · 0/200k 0%

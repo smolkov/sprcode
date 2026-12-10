@@ -102,6 +102,7 @@ impl Meta {
             tmp: None,
             running: None,
             git: None,
+            background_running: 0,
             agent: if self.agent.is_empty() {
                 crate::config::DEFAULT_AGENT.to_owned()
             } else {

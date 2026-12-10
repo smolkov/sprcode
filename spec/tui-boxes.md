@@ -124,6 +124,57 @@ Changing the model of a running session:
 (`✓ 3 references`, `✓ 1 error, 2 warnings`, `✓ 12 symbols`); see
 [`tools-lsp.md`](tools-lsp.md), "lsp".
 
+## Background commands
+
+`/background`, or a click on `▶ 2 background` in the status row, opens a box
+with the background commands of the session (see
+[`tools-run.md`](tools-run.md), "Background commands"; RFC 0056):
+
+```
+── Background commands ─ 2 running ───────────────────────────────────────────
+▶ bg2  npm run dev    running 2m 05s  300 B
+  bg3  cargo watch    running 40s     12 kB
+  bg1  cargo build    exit code 0     2 kB
+
+Command    npm run dev
+Directory  ~/ws/project
+Started    14:02 ─ running 2m 05s ─ pid 4711
+Output     300 B ─ the model has read 120 B
+  > vite dev
+  Local: http://localhost:5173/
+
+Up Down select ─ Enter full output ─ s stop ─ Esc close
+──────────────────────────────────────────────────────────────────────────────
+```
+
+- A row has the command's id, the command on one line, cut at 40 cells, its
+  state (`running 2m 05s`, `exit code 2`, `killed by signal 15`) and the
+  size of its output. The running ones come first, in the order they were
+  started, then the ended ones, the newest first. At most 6 rows show at
+  once, around the selected one.
+- Below: all about the selected command. Of one that ended, `Started`
+  also says when, and after how long. Then the last lines of its output,
+  up to 10, without escape sequences and with its secrets hidden. On a
+  small screen there are fewer rows of output, then of the list.
+- `Up` / `Down`, `Home` / `End` select; `Esc`, `q` and `Ctrl-C` close. The
+  selection stays on its command when the order changes.
+- `Enter` opens all the kept output of the selected command (at most 1 MiB)
+  in the [details view](tui-conversation.md#details-view), from its end,
+  under the command and its directory. It shows the output as it was then.
+- `s` stops the selected command if it runs, after a yes: the last row
+  becomes `stop bg2 (npm run dev)? y yes ─ any other key no`, then says
+  `bg2 stopped`, or the error, until the next key.
+- The box asks again every second while a command runs, else at the next
+  second after an event of the session. A refresh that fails keeps what is
+  shown and says why in the last row; a first answer that fails closes the
+  box.
+- Reading the output here does not count as read by the model
+  (`command_output`).
+- A question that opens closes the box; so do a switch to another session
+  and the end of the session.
+- Without any: "No background commands. The model starts one with
+  run_command."
+
 ## Skills
 
 `/skills` opens a box with the skills found for the session's workspace and

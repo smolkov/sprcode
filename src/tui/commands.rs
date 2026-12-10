@@ -83,6 +83,10 @@ pub const COMMANDS: &[Command] = &[
         command("stats", "Show statistics over all sessions"),
         "[7d|30d|all]",
     ),
+    command(
+        "background",
+        "Show the background commands and their output",
+    ),
     command("lsp", "Show the language servers; restart or stop one"),
     optional(
         command(

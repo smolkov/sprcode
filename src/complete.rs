@@ -184,6 +184,7 @@ mod tests {
             tmp: None,
             running: None,
             git: None,
+            background_running: 0,
             agent: "build".into(),
         };
         let sessions = [info("sprcode"), info("sprcode-2"), info("docs")];

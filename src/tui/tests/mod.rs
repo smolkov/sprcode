@@ -96,6 +96,7 @@ fn info() -> SessionInfo {
         tmp: None,
         running: None,
         git: None,
+        background_running: 0,
         agent: "build".into(),
     }
 }
@@ -335,6 +336,7 @@ use crate::config::edit::Setting;
 // imports (see `AGENTS.md`, keep test files small).
 mod activity;
 mod agents;
+mod background;
 mod boxes;
 mod calls;
 mod clicks;

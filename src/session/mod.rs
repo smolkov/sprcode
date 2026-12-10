@@ -65,6 +65,13 @@ pub struct Report {
     pub git: Option<crate::protocol::GitStatus>,
 }
 
+/// The background commands of a session, and what hides the secrets in
+/// their output.
+pub struct Background {
+    pub jobs: Arc<crate::tools::jobs::Jobs>,
+    pub secrets: Option<Arc<crate::secrets::Redactor>>,
+}
+
 /// Commands to a session.
 enum Msg {
     /// `/image-gen` (RFC 0047).
@@ -74,7 +81,7 @@ enum Msg {
         reply: oneshot::Sender<Result<(), String>>,
     },
     Jobs {
-        reply: oneshot::Sender<Arc<crate::tools::jobs::Jobs>>,
+        reply: oneshot::Sender<Background>,
     },
     Attach {
         outbox: Outbox,
@@ -290,9 +297,9 @@ impl SessionHandle {
         rx.await.unwrap_or_else(|_| Err(GONE.to_owned()))
     }
 
-    /// The session's background commands, to stop one for a client
+    /// The session's background commands, to read or stop one for a client
     /// without holding the session up while it ends.
-    pub async fn jobs(&self) -> Option<Arc<crate::tools::jobs::Jobs>> {
+    pub async fn jobs(&self) -> Option<Background> {
         let (reply, rx) = oneshot::channel();
         self.send(Msg::Jobs { reply }).ok()?;
         rx.await.ok()
@@ -678,7 +685,10 @@ impl Actor {
                 let _ = reply.send(self.info());
             }
             Msg::Jobs { reply } => {
-                let _ = reply.send(self.jobs.clone());
+                let _ = reply.send(Background {
+                    jobs: self.jobs.clone(),
+                    secrets: self.secrets.clone(),
+                });
             }
             Msg::GenerateImage {
                 path,
@@ -777,6 +787,7 @@ impl Actor {
                 activity,
             });
         info.git = self.git.info();
+        info.background_running = self.jobs.running();
         info
     }
 

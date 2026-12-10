@@ -90,7 +90,7 @@ pub(crate) fn count(n: u64, one: &str, many: &str) -> String {
 }
 
 /// `1.2 MB`, `340 kB`, `512 B`.
-fn bytes(n: u64) -> String {
+pub(crate) fn bytes(n: u64) -> String {
     match n {
         0..1000 => format!("{n} B"),
         1000..1_000_000 => format!("{} kB", n / 1000),
@@ -699,6 +699,7 @@ pub(crate) mod tests {
                 tmp: None,
                 running: None,
                 git: None,
+                background_running: 0,
                 agent: "build".into(),
             },
             stats,

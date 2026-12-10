@@ -235,3 +235,51 @@ async fn ids_go_on_after_a_resume() {
     ];
     assert_eq!(last_started(&log), 12);
 }
+
+#[tokio::test]
+async fn the_user_reads_beside_the_model() {
+    let f = Fixture::new();
+    start(
+        &f,
+        "echo a; sleep 2.5; printf '\\033[31mb\\033[0m\\n'; sleep 30",
+    )
+    .await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let jobs = &f.env.jobs;
+    assert_eq!(jobs.running(), 1);
+    let seen = jobs.details("bg1", false).unwrap().finish(None);
+    assert_eq!(seen.output, "a\nb");
+    assert_eq!((seen.read, seen.cut), (2, false));
+    assert_eq!(seen.cwd, f.env.workspace.tilde(f.root()));
+    assert!(alive(seen.pid.unwrap()));
+    assert_eq!(seen.info.ended, None);
+    // The model still gets what the user has seen.
+    assert_eq!(read(&f, "bg1", false, 0).await.text, "b\nrunning");
+    jobs.stop_all().await;
+    assert_eq!(jobs.running(), 0);
+    let seen = jobs.details("bg1", true).unwrap().finish(None);
+    assert!(seen.info.ended.unwrap() >= seen.info.started);
+    assert_eq!(seen.info.end, Some(End::Signal(15)));
+    assert!(jobs.details("bg2", false).is_none());
+}
+
+#[tokio::test]
+async fn the_user_sees_the_end_or_all_that_is_kept() {
+    let f = Fixture::new();
+    start(&f, "seq 1 300").await;
+    let tail = f.env.jobs.details("bg1", false).unwrap().finish(None);
+    assert!(tail.cut);
+    assert!(tail.output.starts_with("201\n"), "{}", tail.output);
+    assert!(tail.output.ends_with("\n300"));
+    let all = f.env.jobs.details("bg1", true).unwrap().finish(None);
+    assert!(!all.cut);
+    assert!(all.output.starts_with("1\n2\n"));
+    // Past 1 MiB, whole lines from the end. The `seq` of macOS writes
+    // such numbers as `1e+06` without a format.
+    start(&f, "seq -f %.0f 1000000 1200000").await;
+    let all = f.env.jobs.details("bg2", true).unwrap().finish(None);
+    assert!(all.cut);
+    assert!(all.output.ends_with("\n1200000"));
+    let first = all.output.lines().next().unwrap();
+    assert_eq!(first.len(), 7, "{first}");
+}

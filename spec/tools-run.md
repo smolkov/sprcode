@@ -117,7 +117,9 @@ the call: a development server, a watcher, a long build (RFC 0046).
   outside it keeps running (see [`security.md`](security.md), "Accepted
   risks").
 - The status box lists them, and the user can stop one there (see
-  [`tui-status.md`](tui-status.md), "Status box").
+  [`tui-status.md`](tui-status.md), "Status box"). The background box
+  shows what they print (see [`tui-boxes.md`](tui-boxes.md), "Background
+  commands"); what the user reads there still comes to the model.
 
 ## command_output
 

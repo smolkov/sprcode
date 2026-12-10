@@ -6,6 +6,7 @@
 mod activity;
 mod agents;
 mod ask;
+mod background;
 mod commands;
 mod conversation;
 mod day_chart;
@@ -83,6 +84,7 @@ pub struct Areas {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Panel {
     Status,
+    Background,
     Lsp,
     Themes,
     Picker,
@@ -96,6 +98,8 @@ pub enum Panel {
 pub fn panel(app: &App) -> Option<Panel> {
     if app.status_box.is_some() {
         Some(Panel::Status)
+    } else if app.background_box.is_some() {
+        Some(Panel::Background)
     } else if app.lsp_box.is_some() {
         Some(Panel::Lsp)
     } else if app.theme_list.is_some() {
@@ -119,6 +123,7 @@ pub fn panel(app: &App) -> Option<Panel> {
 fn panel_rows(app: &App, panel: Panel, width: usize) -> usize {
     match panel {
         Panel::Status => status_box::wanted(app, width),
+        Panel::Background => background::wanted(app),
         Panel::Lsp => lsp::wanted(app, width),
         Panel::Themes => themes::wanted(app, width),
         Panel::Picker => picker::wanted(app, width),
@@ -142,6 +147,16 @@ pub fn ask_max_top(app: &App, area: Rect) -> usize {
 /// Where the details view shows its text on a screen of `size`.
 pub fn details_area(app: &App, size: Rect) -> Rect {
     details::area(app, size)
+}
+
+/// Where the status row in `status` names the background commands, for a
+/// click (RFC 0056).
+pub fn background_area(app: &App, status: Rect) -> Option<Rect> {
+    let (before, text) = status::background(app)?;
+    let room = usize::from(status.width).checked_sub(before)?;
+    let width = u16::try_from(text.width().min(room)).ok()?;
+    let x = status.x + u16::try_from(before).ok()?;
+    (width > 0).then(|| Rect::new(x, status.y, width, 1))
 }
 
 /// The areas for a screen of `size`; `None` if it is too small.
@@ -332,6 +347,9 @@ pub fn draw(app: &App, frame: &mut Frame<'_>) {
     }
     let buffer = frame.buffer_mut();
     footer_row(buffer, areas.status, &status::text(app), look);
+    if let Some(area) = background_area(app, areas.status) {
+        buffer.set_style(area, look.styles.accent);
+    }
     buffer.set_line(
         areas.info.x,
         areas.info.y,
@@ -349,6 +367,7 @@ pub fn draw(app: &App, frame: &mut Frame<'_>) {
                 && app.settings_box.is_none()
                 && app.status_box.is_none()
                 && app.lsp_box.is_none()
+                && app.background_box.is_none()
                 && app.details.is_none()
                 && app.theme_list.is_none() =>
         {
@@ -365,6 +384,7 @@ pub fn draw(app: &App, frame: &mut Frame<'_>) {
     if let Some(area) = areas.panel {
         match panel(app) {
             Some(Panel::Status) => status_box::draw(app, frame, area),
+            Some(Panel::Background) => background::draw(app, frame, area),
             Some(Panel::Lsp) => lsp::draw(app, frame, area),
             Some(Panel::Themes) => themes::draw(app, frame, area),
             Some(Panel::Picker) => picker::draw(app, frame, area),
