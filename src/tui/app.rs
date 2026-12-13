@@ -1422,6 +1422,21 @@ impl App {
                 }
                 self.conversation.error(message);
             }
+            (Request::McpStatus | Request::McpRestart { .. } | Request::McpStop { .. }, result) => {
+                let Some(open) = &mut self.status_box else {
+                    return Vec::new();
+                };
+                open.mcp_asking = false;
+                match result {
+                    Ok(Payload::Mcp { servers, errors }) => {
+                        open.set_mcp(servers);
+                        open.mcp_error = (!errors.is_empty()).then(|| errors.join("; "));
+                    }
+                    Err(_) if lost => {}
+                    Err(message) => open.mcp_error = Some(message),
+                    Ok(_) => {}
+                }
+            }
             (Request::LspStatus | Request::LspRestart { .. } | Request::LspStop { .. }, result) => {
                 let Some(open) = &mut self.lsp_box else {
                     return Vec::new();
@@ -1793,6 +1808,13 @@ impl App {
         self.status_asks()
     }
 
+    /// `/mcp`: the status box opens at once on its MCP tab (RFC 0057) and
+    /// fills with the answer.
+    fn open_mcp(&mut self) -> Vec<Effect> {
+        self.status_box = Some(StatusBox::mcp(self.session.name.clone()));
+        self.status_asks()
+    }
+
     /// A key while the box of `/lsp` is open.
     fn lsp_box_key(&mut self, key: KeyEvent) -> Vec<Effect> {
         let mut effects = vec![Effect::Redraw];
@@ -1835,6 +1857,7 @@ impl App {
         };
         let page = isize::try_from(self.view_height.max(2) - 1).unwrap_or(isize::MAX);
         let global = open.tab == Tab::Global;
+        let mcp = open.tab == Tab::Mcp;
         // Stopping a background command waits for a yes (RFC 0046).
         if let Some((id, _)) = open.confirm.take() {
             if matches!(key.code, KeyCode::Char('y' | 'Y')) {
@@ -1851,8 +1874,28 @@ impl App {
             KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                 self.status_box = None;
             }
-            KeyCode::Tab | KeyCode::BackTab | KeyCode::Left | KeyCode::Right => open.switch(),
-            KeyCode::Char(c @ '1'..='9') if !global => {
+            KeyCode::Tab | KeyCode::Right => open.switch(true),
+            KeyCode::BackTab | KeyCode::Left => open.switch(false),
+            // The MCP tab (RFC 0057): choose a process, restart or stop
+            // its server, ask again.
+            KeyCode::Up if mcp => open.mcp_step(-1),
+            KeyCode::Down if mcp => open.mcp_step(1),
+            KeyCode::Char(c @ ('r' | 'k')) if mcp && !open.mcp_asking => {
+                if let Some(name) = open.mcp_chosen().map(|s| s.name.clone()) {
+                    open.mcp_asking = true;
+                    open.mcp_error = None;
+                    effects.push(Effect::Request(if c == 'r' {
+                        Request::McpRestart { name }
+                    } else {
+                        Request::McpStop { name }
+                    }));
+                }
+            }
+            KeyCode::Char('R') | KeyCode::Enter | KeyCode::F(5) if mcp && !open.mcp_asking => {
+                open.mcp_asking = true;
+                effects.push(Effect::Request(Request::McpStatus));
+            }
+            KeyCode::Char(c @ '1'..='9') if open.tab == Tab::Session => {
                 let n = c
                     .to_digit(10)
                     .and_then(|n| usize::try_from(n).ok())
@@ -2044,6 +2087,10 @@ impl App {
             effects.push(Effect::Request(Request::SessionStatus {
                 session: open.name.clone(),
             }));
+        }
+        if open.mcp_due() {
+            open.mcp_asking = true;
+            effects.push(Effect::Request(Request::McpStatus));
         }
         if open.global_due() {
             open.global_asking.insert(open.range);
@@ -2994,6 +3041,7 @@ impl App {
                     return Vec::new();
                 }
             },
+            ("mcp", _) => self.open_mcp(),
             ("lsp", _) => {
                 self.lsp_box = Some(LspBox::default());
                 vec![Effect::Request(Request::LspStatus)]

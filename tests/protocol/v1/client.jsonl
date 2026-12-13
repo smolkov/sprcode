@@ -33,3 +33,6 @@
 {"id":42,"request":{"command":"watch","on":true},"type":"request"}
 {"id":43,"request":{"command":"new","labels":["ri3","ws-2"],"name":"ri3-1","workspace":"/home/u/ws"},"type":"request"}
 {"id":44,"request":{"command":"list","label":"ri3"},"type":"request"}
+{"id":45,"request":{"command":"mcp_status"},"type":"request"}
+{"id":46,"request":{"command":"mcp_restart","name":"ri3"},"type":"request"}
+{"id":47,"request":{"command":"mcp_stop","name":"ri3"},"type":"request"}

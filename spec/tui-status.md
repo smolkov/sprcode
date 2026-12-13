@@ -29,8 +29,9 @@ When the provider retries a request, the conversation shows a notice:
 
 ## Status box
 
-The status box has two tabs, named in its title: the session's name, and
-**Global**. `/status` opens it on the first, `/stats` on the second.
+The status box has three tabs, named in its title: the session's name,
+**Global** and **MCP**. `/status` opens it on the first, `/stats` on the
+second, `/mcp` on the third.
 
 `/status [NAME]` opens a box with the status of a session and statistics over
 its whole log, from the `session_status` request (see
@@ -141,9 +142,10 @@ answer; a first answer that fails closes it with the error.
   and the end of the session it shows.
 - With ASCII symbols, the bar is `[####......]`, separators are `-` and the
   warning mark is `!`.
-- `Tab`, `Shift-Tab`, `Left` and `Right` switch the tab. Each tab keeps its
-  scroll position. The tab in use is bold in the title. A box opened by
-  `/stats` asks for the session's status when its tab is first shown.
+- `Tab` and `Right` show the next tab, `Shift-Tab` and `Left` the one
+  before, round the end (Session, Global, MCP). Each tab keeps its scroll
+  position. The tab in use is bold in the title. A box opened by `/stats`
+  or `/mcp` asks for the session's status when its tab is first shown.
 
 ### Global tab
 
@@ -218,6 +220,44 @@ all sessions, whichever is attached.
   has no answer yet, and when the range changes ("counting the logs of all
   sessions…" until it comes). It does not poll: `R` counts again, and the
   title says how old an answer is once it is older than a minute
-  (`Global ─ 2m 30s old`). A refresh that fails keeps what is shown; a first
+  (`MCP ─ 2m 30s old`, after the tab names). A refresh that fails keeps what is shown; a first
   answer that fails shows the error in the tab, or closes the box with it when
   nothing else is shown.
+
+### MCP tab
+
+`/mcp` opens the status box on the MCP tab: the MCP servers of the user
+file and their processes (RFC 0057), from the `mcp_status` request (see
+[`tools-mcp.md`](tools-mcp.md), "Status"). It works for all sessions,
+whichever is attached.
+
+```
+┌ Status ─ project │ Global │ MCP ─────────────────────────────────────────────┐
+│ ▶ ri3  .  ready  ─ 2 tools  ─ project                                        │
+│   web  -  failed: exited: no config                                          │
+│                                                                              │
+│ Left out of ri3:                                                             │
+│   bad name: the name is not 1 to 64 characters of A-Z, a-z, 0-9, `_` and `-` │
+│                                                                              │
+│ Last lines of ri3:                                                           │
+│ listening on stdio                                                           │
+│                                                                              │
+│ Tab session ─ r restart ─ k stop ─ R ask again ─ Up Down choose ─ Esc close  │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+- A row has the server's name, its workspace (`.` for the session's,
+  `~/…` in the home directory, `-` for a server without a process), its
+  state (`stopped`, `starting`, `ready`, `failed: <reason>`), with `ready`
+  the number of tools, and the sessions that used it, by name. A failed
+  process is red.
+- Below the rows, for the chosen process: the tools left out with the
+  reason, and the last 6 lines of standard error.
+- `Up` / `Down` choose a process (`PgUp` / `PgDn` still scroll). `r`
+  restarts the chosen server (all its processes; they forget their exits),
+  `k` stops it; the tab shows the new list, or the error under it. `R`,
+  `Enter` or `F5` ask again. One request at a time.
+- The tab asks when it is shown without an answer, and every second while
+  a process is `starting`; it does not poll otherwise. A first answer that
+  fails shows the error in the tab.
+- With no server: "No MCP server in [mcp] of the user file."

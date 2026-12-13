@@ -1,13 +1,16 @@
-//! The status box (see `spec/tui-status.md`, "Status box"): two tabs in the title;
-//! on the Session tab the sections of `text::status`, on the Global tab those
-//! of `text::global` and the chart of tokens per day. Labels are dimmed and
-//! warnings marked; the tab scrolls when the screen is too small.
+//! The status box (see `spec/tui-status.md`, "Status box"): three tabs in the
+//! title; on the Session tab the sections of `text::status`, on the Global tab
+//! those of `text::global` and the chart of tokens per day, on the MCP tab the
+//! MCP servers (RFC 0057). Labels are dimmed and warnings marked; the tab
+//! scrolls when the screen is too small.
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use unicode_width::UnicodeWidthStr;
+
+use std::path::Path;
 
 use crate::protocol::{GlobalStats, Range};
 use crate::text::global::{self, SHARE_CELLS, percent, share_bar};
@@ -21,6 +24,9 @@ use super::day_chart;
 
 /// The rows that are not status: a blank line and the keys.
 const CHROME: usize = 2;
+
+/// Lines of the chosen MCP server's standard error shown on its tab.
+const MCP_STDERR_SHOWN: usize = 6;
 
 fn options(app: &App) -> Options<'_> {
     Options {
@@ -67,6 +73,13 @@ fn lines(app: &App, width: usize) -> Vec<Line<'static>> {
         .is_some_and(|open| open.tab == Tab::Global)
     {
         return global_lines(app, width);
+    }
+    if app
+        .status_box
+        .as_ref()
+        .is_some_and(|open| open.tab == Tab::Mcp)
+    {
+        return mcp_lines(app, width);
     }
     let Some(sections) = shown(app) else {
         return vec![Line::styled("asking the server…", styles.dim)];
@@ -132,6 +145,117 @@ fn global_lines(app: &App, width: usize) -> Vec<Line<'static>> {
     lines
 }
 
+/// A workspace as the MCP tab shows it: `.` for the session's, `~/…`
+/// in the home directory, else absolute; `-` for none.
+fn shown_workspace(path: Option<&Path>, app: &App) -> String {
+    let Some(path) = path else {
+        return "-".to_owned();
+    };
+    if path == app.session.path {
+        return ".".to_owned();
+    }
+    let shown = match app
+        .settings
+        .theming
+        .home
+        .as_deref()
+        .and_then(|h| path.strip_prefix(h).ok())
+    {
+        Some(rest) => format!("~/{}", rest.display()),
+        None => path.display().to_string(),
+    };
+    crate::text::safe::terminal(&shown).into_owned()
+}
+
+/// The MCP tab: one row per process, then the chosen one's tools left out
+/// and the last lines of its standard error.
+fn mcp_lines(app: &App, width: usize) -> Vec<Line<'static>> {
+    let look = &app.settings.look;
+    let symbols = &look.symbols;
+    let styles = &look.styles;
+    let Some(open) = &app.status_box else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let Some(servers) = &open.mcp else {
+        out.push(match &open.mcp_error {
+            Some(error) => Line::styled(error.clone(), styles.error),
+            None => Line::styled("asking the server…", styles.dim),
+        });
+        return out;
+    };
+    if servers.is_empty() {
+        out.push(Line::styled(
+            "No MCP server in [mcp] of the user file.",
+            styles.dim,
+        ));
+    }
+    let places: Vec<String> = servers
+        .iter()
+        .map(|s| shown_workspace(s.workspace.as_deref(), app))
+        .collect();
+    let name_width = servers.iter().map(|s| s.name.width()).max().unwrap_or(0);
+    let place_width = places.iter().map(|p| p.width()).max().unwrap_or(0).min(40);
+    let rule = symbols.rule;
+    for (i, (server, place)) in servers.iter().zip(&places).enumerate() {
+        let chosen = i == open.mcp_selected;
+        let pointer = if chosen { symbols.pointer } else { " " };
+        let place = fit(place, place_width, symbols.more);
+        let mut text = format!(
+            "{pointer} {name:<name_width$}  {place:<place_width$}  {}",
+            server.state_text(),
+            name = server.name,
+        );
+        if server.state == "ready" {
+            let tools = match server.tools.len() {
+                1 => "1 tool".to_owned(),
+                n => format!("{n} tools"),
+            };
+            text.push_str(&format!("  {rule} {tools}"));
+        }
+        if !server.sessions.is_empty() {
+            text.push_str(&format!("  {rule} {}", server.sessions.join(", ")));
+        }
+        let style = if chosen {
+            styles.selection
+        } else if server.state == "failed" {
+            styles.error
+        } else {
+            styles.text
+        };
+        out.push(Line::styled(fit(&text, width, symbols.more), style));
+    }
+    if let Some(server) = open.mcp_chosen() {
+        if !server.left_out.is_empty() {
+            out.push(Line::raw(""));
+            out.push(Line::styled(
+                format!("Left out of {}:", server.name),
+                styles.heading,
+            ));
+            for left in &server.left_out {
+                let text = format!("  {}: {}", left.name, left.reason);
+                out.push(Line::styled(fit(&text, width, symbols.more), styles.text));
+            }
+        }
+        let skip = server.stderr.len().saturating_sub(MCP_STDERR_SHOWN);
+        if server.stderr.len() > skip {
+            out.push(Line::raw(""));
+            out.push(Line::styled(
+                format!("Last lines of {}:", server.name),
+                styles.heading,
+            ));
+            for line in server.stderr.iter().skip(skip) {
+                out.push(Line::styled(fit(line, width, symbols.more), styles.dim));
+            }
+        }
+    }
+    if let Some(error) = &open.mcp_error {
+        out.push(Line::raw(""));
+        out.push(Line::styled(fit(error, width, symbols.more), styles.error));
+    }
+    out
+}
+
 /// The Models table, with the share as a bar in the `user` colour.
 fn model_lines(stats: &GlobalStats, width: usize, look: &Look) -> Vec<Line<'static>> {
     let styles = &look.styles;
@@ -173,13 +297,14 @@ fn model_lines(stats: &GlobalStats, width: usize, look: &Look) -> Vec<Line<'stat
 fn keys(app: &App) -> Line<'static> {
     let look = &app.settings.look;
     let rule = look.symbols.rule;
-    let global = app
-        .status_box
-        .as_ref()
-        .is_some_and(|open| open.tab == Tab::Global);
-    let text = if global {
+    let tab = app.status_box.as_ref().map(|open| open.tab);
+    let text = if tab == Some(Tab::Global) {
         format!(
-            "Tab session {rule} 7 3 a range {rule} R count again {rule} Up Down scroll {rule} Esc close"
+            "Tab MCP {rule} 7 3 a range {rule} R count again {rule} Up Down scroll {rule} Esc close"
+        )
+    } else if tab == Some(Tab::Mcp) {
+        format!(
+            "Tab session {rule} r restart {rule} k stop {rule} R ask again {rule} Up Down choose {rule} Esc close"
         )
     } else if let Some((id, command)) = app.status_box.as_ref().and_then(|b| b.confirm.as_ref()) {
         // What stopping means, until the answer.
@@ -262,9 +387,11 @@ fn title(app: &App, cells: u16) -> (Line<'static>, Option<Line<'static>>) {
     let global = open.tab == Tab::Global;
     let mut spans = vec![
         Span::raw(format!(" Status {rule} ")),
-        tab(open.name.clone(), !global),
+        tab(open.name.clone(), open.tab == Tab::Session),
         Span::raw(format!(" {bar} ")),
         tab("Global".to_owned(), global),
+        Span::raw(format!(" {bar} ")),
+        tab("MCP".to_owned(), open.tab == Tab::Mcp),
     ];
     if global
         && let Some(counted) = open.global.get(&open.range)

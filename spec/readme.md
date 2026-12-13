@@ -155,6 +155,7 @@ When a spec file is added, renamed or removed, update this table and
 | [`tools-files.md`](tools-files.md) | draft | The file tools: reading, listing, searching, editing, writing, moving, deleting. |
 | [`tools-run.md`](tools-run.md) | draft | `run_command`. |
 | [`tools-lsp.md`](tools-lsp.md) | draft | `lsp`, and the errors after an edit. |
+| [`tools-mcp.md`](tools-mcp.md) | draft | MCP servers (RFC 0057): servers of the user file, their lifetime, transport, handshake, tools, calls and limits. |
 | [`tools-web.md`](tools-web.md) | draft | `fetch_url`: limits, redirects, local addresses, HTML as text. |
 | [`tools-images.md`](tools-images.md) | draft | `generate_image` and `/image-gen`: image models, files, reference images, the question, the image back to the model. |
 | [`tools-model.md`](tools-model.md) | draft | `ask_user`, `todo`, `report`. |

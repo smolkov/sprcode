@@ -33,6 +33,7 @@
   - [Files](tools-files.md)
   - [Commands](tools-run.md)
   - [Language servers](tools-lsp.md)
+  - [MCP servers](tools-mcp.md)
   - [Web](tools-web.md)
   - [Images](tools-images.md)
   - [Questions, tasks and reports](tools-model.md)

@@ -128,6 +128,13 @@ env        = { RUFF_CACHE_DIR = "/tmp/ruff" }
 [lsp.servers.pyright]
 command = []
 
+# MCP servers (RFC 0057): only in the user file.
+[mcp.servers.ri3]
+command = ["ri3-mcp", "--stdio"]
+env     = { RI3_LOG = "warn" }
+timeout = 30
+start   = "first-use"
+
 [skills]
 dirs         = ["~/ws/team-skills", "/opt/skills"]
 default_dirs = true

@@ -105,6 +105,8 @@ struct Shared {
     questions: Arc<AtomicU64>,
     /// The language servers of all sessions (RFC 0019).
     lsp: crate::lsp::pool::Pool,
+    /// The MCP servers of all sessions (RFC 0057).
+    mcp: crate::mcp::pool::Pool,
     /// The `git` program for the git state (RFC 0050).
     git: crate::git::Program,
     stop: CancellationToken,
@@ -195,6 +197,7 @@ pub async fn serve(options: Options) -> Result<()> {
         next_client: AtomicU64::new(crate::clock::now_ms()),
         questions: Arc::new(AtomicU64::new(0)),
         lsp: crate::lsp::pool::Pool::new(),
+        mcp: crate::mcp::pool::Pool::new(),
         git: options.git.clone(),
         stop: options.stop.clone(),
         summaries: Mutex::new(HashMap::new()),
@@ -213,6 +216,14 @@ pub async fn serve(options: Options) -> Result<()> {
     tokio::spawn(reload_watch(shared.clone(), options.reload_every));
     shared.lsp.apply_config(&initial.lsp).await;
     let reaper = shared.lsp.spawn_reaper();
+    shared
+        .mcp
+        .apply_config(
+            &initial.mcp,
+            crate::mcp::server::removed_env(&initial, options.load.env.vars()),
+        )
+        .await;
+    let mcp_reaper = shared.mcp.spawn_reaper();
 
     loop {
         tokio::select! {
@@ -238,7 +249,9 @@ pub async fn serve(options: Options) -> Result<()> {
         .map(|handle| async move { handle.kill("server stopped", true).await });
     futures_util::future::join_all(kills).await;
     reaper.abort();
+    mcp_reaper.abort();
     shared.lsp.stop_all().await;
+    shared.mcp.stop_all().await;
     // Give the connections a moment to send what is queued.
     tokio::time::sleep(Duration::from_millis(100)).await;
     drop(listener);
@@ -408,7 +421,13 @@ fn refresh(shared: &Shared) {
                 Ok(config) => {
                     // A changed [lsp] stops the language servers.
                     let pool = shared.lsp.clone();
-                    tokio::spawn(async move { pool.apply_config(&config.lsp).await });
+                    let mcp = shared.mcp.clone();
+                    let removed = crate::mcp::server::removed_env(&config, shared.load.env.vars());
+                    tokio::spawn(async move {
+                        pool.apply_config(&config.lsp).await;
+                        // A changed [mcp.servers.NAME] stops that server.
+                        mcp.apply_config(&config.mcp, removed).await;
+                    });
                     Ok(text)
                 }
                 Err(e) => Err(error_lines(&e)),

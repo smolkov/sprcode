@@ -82,6 +82,49 @@ struct Built {
 }
 
 impl Shared {
+    /// The MCP servers, with the names of the sessions that use them.
+    fn mcp_status(&self, errors: Vec<String>) -> Payload {
+        use crate::mcp::pool::PoolState;
+        let sessions = lock(&self.sessions);
+        let servers = self
+            .mcp
+            .status()
+            .into_iter()
+            .map(|s| {
+                let (state, reason) = match s.state {
+                    PoolState::Stopped => ("stopped", None),
+                    PoolState::Starting => ("starting", None),
+                    PoolState::Ready => ("ready", None),
+                    PoolState::Failed(why) => ("failed", Some(crate::mcp::one_line(&why))),
+                };
+                let names = s
+                    .sessions
+                    .iter()
+                    .filter_map(|id| id.parse::<u64>().ok())
+                    .filter_map(|id| sessions.get(id).map(|e| e.name.clone()))
+                    .collect();
+                crate::protocol::McpServerInfo {
+                    name: s.name,
+                    workspace: s.workspace,
+                    state: state.to_owned(),
+                    reason,
+                    sessions: names,
+                    tools: s.tools,
+                    left_out: s
+                        .left_out
+                        .into_iter()
+                        .map(|l| crate::protocol::McpLeftOut {
+                            name: l.name,
+                            reason: l.reason,
+                        })
+                        .collect(),
+                    stderr: s.stderr,
+                }
+            })
+            .collect();
+        Payload::Mcp { servers, errors }
+    }
+
     /// The language servers, with the names of the sessions that use them.
     fn lsp_status(&self) -> Payload {
         use crate::lsp::pool::PoolState;
@@ -316,6 +359,9 @@ impl Shared {
         ));
         let place = ws.tilde(ws.root());
         let path = ws.root().to_path_buf();
+        // MCP servers with `start = "session"` (RFC 0057).
+        self.mcp
+            .prepare(&path, &id.to_string(), crate::config::McpStart::Session);
         let mut agent = Runner::new(Setup {
             provider,
             model: model_config.clone(),
@@ -959,6 +1005,20 @@ impl Conn {
             Request::GlobalStats { range, offset } => Ok(shared.global_stats(range, offset)),
             Request::Models { workspace } => shared.models(workspace.as_deref()),
             Request::LspStatus => Ok(shared.lsp_status()),
+            Request::McpStatus => Ok(shared.mcp_status(Vec::new())),
+            Request::McpRestart { name } => match shared.mcp.restart(&name).await {
+                Ok(errors) => Ok(shared.mcp_status(
+                    errors
+                        .iter()
+                        .map(|e| crate::mcp::one_line(&e.to_string()))
+                        .collect(),
+                )),
+                Err(e) => Err(ErrorReply::usage(e.to_string())),
+            },
+            Request::McpStop { name } => match shared.mcp.stop(&name).await {
+                Ok(()) => Ok(shared.mcp_status(Vec::new())),
+                Err(e) => Err(ErrorReply::usage(e.to_string())),
+            },
             Request::LspRestart { name, root } => match shared.lsp.restart(&name, &root).await {
                 Ok(_) => Ok(shared.lsp_status()),
                 Err(e) => Err(ErrorReply::failed(format!("{name}: {e}"))),
@@ -1193,6 +1253,7 @@ impl Conn {
         }
         let entry = lock(&shared.sessions).remove(id);
         shared.lsp.forget_session(&id.to_string());
+        shared.mcp.forget_session(&id.to_string());
         let store = entry.and_then(|e| e.store);
         if let Err(e) = shared.scratch(id, store.as_ref()).remove() {
             tracing::warn!("removing the scratch directory of {name}: {e}");
@@ -1272,6 +1333,14 @@ impl Conn {
                  or choose another model",
                 info.model
             )));
+        }
+        // A turn starts: the MCP servers of the workspace (RFC 0057).
+        if let Some(info) = handle.info().await {
+            shared.mcp.prepare(
+                &info.path,
+                &info.id.to_string(),
+                crate::config::McpStart::FirstUse,
+            );
         }
         let duplicate = handle.message(input).await.map_err(session::error)?;
         Ok(Payload::Done { duplicate })

@@ -32,6 +32,7 @@ Statements marked **(assumption)** need a decision from the user.
                                                │   ┌─ session "docs" ─┐  …            │
                                                │   └──────────────────┘               │
                                                │ lsp pool (shared by sessions) ───────┼──▶ language servers
+                                               │ mcp pool (by server and workspace) ──┼──▶ MCP servers
                                                │ config (loaded, watched, reloaded)   │
                                                └──────────────────────────────────────┘
 
@@ -47,12 +48,13 @@ Statements marked **(assumption)** need a decision from the user.
 | Adapters | Encoding and decoding for one API type (`anthropic`, `openai-compatible`). | Provider types, HTTP | [`providers.md`](providers.md), "Adapters" |
 | Tools | The tools: arguments, execution, results, question details. | Permissions (per-entry checks), file system, `sh`, LSP | [`tools.md`](tools.md) |
 | LSP | Language server processes: the pool, one process per server and root, shared by sessions; JSON-RPC over standard input and output; files in sync; diagnostics. | Config | [`config.md`](config.md), "LSP"; [`tools-lsp.md`](tools-lsp.md), "lsp" |
+| MCP | MCP server processes (RFC 0057): the pool, one process per server and workspace, shared by its sessions; JSON-RPC over lines on standard input and output; the handshake, tools, calls and cancellation. | Config, the LSP JSON-RPC connection | [`config.md`](config.md), "MCP"; [`tools-mcp.md`](tools-mcp.md) |
 | Permissions | Rule matching, path resolution, command splitting, the decision and its reason. | Config | [`config.md`](config.md), "Permissions" |
 | Context | System prompt, project instructions, history size and truncation. | Config | `context.md` (planned) |
 | Events | Session events and questions, as the loop emits them and sessions, the protocol and clients pass them on. | Tools (question details) | [`agent-loop.md`](agent-loop.md), "Events"; [`sessions.md`](sessions.md), "Questions" |
 | Agent loop | One turn (`src/turn/`, `Runner`): requests, streaming, tool calls, limits, cancellation, questions. | Provider, tools, permissions, context, events | [`agent-loop.md`](agent-loop.md) |
 | Session | State (`idle`, `working`, `waiting`), history, model, session rules, open question, event log, message queue. | Agent loop | [`sessions.md`](sessions.md) |
-| Server | Socket, session registry, start on demand, idle exit, config reload; the LSP pool. | Session, protocol, LSP | [`sessions.md`](sessions.md), "Server" |
+| Server | Socket, session registry, start on demand, idle exit, config reload; the LSP and MCP pools. | Session, protocol, LSP, MCP | [`sessions.md`](sessions.md), "Server" |
 | Protocol | Client–server messages, framing, version handshake. | — | [Protocol](#protocol) |
 | Client | Connecting, starting the server, request/response, event stream. | Protocol | [`sessions.md`](sessions.md) |
 | TUI | View state: layout, scroll, expanded entries, input editor, prompts. | Client | [`tui.md`](tui.md) |
@@ -114,17 +116,23 @@ sprcode/
 │   ├── command/                one file per command, with its arguments and `run`
 │   │   ├── mod.rs              `Command`: name, run
 │   │   └── run.rs, new.rs, attach.rs, ls.rs, kill.rs, send.rs, export.rs, import.rs,
-│   │       models.rs, skills.rs, commit.rs, server.rs, completion.rs
+│   │       models.rs, skills.rs, mcp.rs, commit.rs, server.rs, completion.rs
 │   │   └── chat/               sprcode chat: mod.rs (options, --list, script form),
 │   │                           talk.rs (conversation), questions.rs (--questions)
 │   ├── lsp/                    language servers (config.md, "LSP")
 │   │   ├── mod.rs              `lsp::Error`
-│   │   ├── transport.rs        Content-Length framing, JSON-RPC, cancellation
+│   │   ├── transport.rs        JSON-RPC over Content-Length or line framing, cancellation
 │   │   ├── server.rs           one process: start, initialize, progress, requests, stop
 │   │   ├── docs.rs             open files, versions, positions in UTF-8 and UTF-16
 │   │   ├── config.rs           built-in servers, `[lsp]` merged, project roots
 │   │   ├── pool.rs             servers by name and root; idle stop, crashes
 │   │   ├── fake.rs             a language server in the process, for tests
+│   │   └── tests.rs
+│   ├── mcp/                    MCP servers (tools-mcp.md, RFC 0057)
+│   │   ├── mod.rs              `mcp::Error`, the limits, `one_line`
+│   │   ├── server.rs           one process: start, handshake, tools, calls, stop
+│   │   ├── pool.rs             servers by name and workspace; idle stop, exits
+│   │   ├── fake.rs             an MCP server in the process, for tests
 │   │   └── tests.rs
 │   ├── git.rs                  the safe git runner; the git state of a workspace (RFC 0050)
 │   ├── commit/                 commit messages (commit.md)
@@ -140,6 +148,7 @@ sprcode/
 │   │   ├── secret.rs           API keys, never shown
 │   │   ├── tui.rs              `[tui]` and `[themes]`
 │   │   ├── lsp.rs              `[lsp]` and its checks
+│   │   ├── mcp.rs              `[mcp]` and its checks
 │   │   └── example.toml        example printed when no config exists
 │   ├── provider/               Provider and adapters (providers.md)
 │   │   ├── mod.rs              `Provider` trait
@@ -279,6 +288,7 @@ need the network. Build output goes to `target/`, the spec book to
 | History, model, session rules, open question, limits | The session | Events; the full event log on attach. Saved to `$XDG_STATE_HOME/sprcode/sessions/` as it changes (see [`sessions.md`](sessions.md), "Persistence"). |
 | Session list and names | Server registry | `sprcode ls`, the TUI session list. |
 | Language server processes | The server's LSP pool (one-shot: its process) | `/lsp` (`lsp_status`). Which servers a session may use is the session's: the start question is asked per session. |
+| MCP server processes | The server's MCP pool | `sprcode mcp` and the MCP tab (`mcp_status`). |
 | Scroll position, expanded entries, unsent input, theme | Each TUI | Nobody. |
 | API keys | Provider, in memory, after first use | Nobody; never logged or sent to clients. |
 

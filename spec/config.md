@@ -11,8 +11,8 @@ Statements marked **(assumption)** need a decision from the user.
 
 | File                          | Scope   | May define |
 |-------------------------------|---------|------------|
-| `~/.config/sprcode/config.toml`  | User    | Everything: providers, models, defaults, `[limits]`, `[history]`, `[session]`, `[secrets]`, `[permissions]`, `[commit]`, `[tui]`, `[themes]`, `[lsp]`, `[skills]`, `[run_command]`, `[sandbox]`, `[tools]`. |
-| `<workspace>/.sprcode/config.toml` | Project | Defaults and limits only: `default_model`, `[limits]` (only lower, see [Limits](#limits)), `[permissions]` (restricted, see [Permissions](#permissions)), `[commit]`, `[lsp]` (restricted, see [LSP](#lsp)), `[secrets]` (only `patterns` and `values_env`, see [Secrets](#secrets)), `[tui]` (only `git = false`). Not providers, models, `[history]`, `[session]`, the rest of `[tui]`, `[themes]`, `[skills]`, `[run_command]`, `[sandbox]` or `[tools]`. |
+| `~/.config/sprcode/config.toml`  | User    | Everything: providers, models, defaults, `[limits]`, `[history]`, `[session]`, `[secrets]`, `[permissions]`, `[commit]`, `[tui]`, `[themes]`, `[lsp]`, `[mcp]`, `[skills]`, `[run_command]`, `[sandbox]`, `[tools]`. |
+| `<workspace>/.sprcode/config.toml` | Project | Defaults and limits only: `default_model`, `[limits]` (only lower, see [Limits](#limits)), `[permissions]` (restricted, see [Permissions](#permissions)), `[commit]`, `[lsp]` (restricted, see [LSP](#lsp)), `[secrets]` (only `patterns` and `values_env`, see [Secrets](#secrets)), `[tui]` (only `git = false`). Not providers, models, `[history]`, `[session]`, the rest of `[tui]`, `[themes]`, `[skills]`, `[run_command]`, `[sandbox]`, `[tools]` or `[mcp]`. |
 
 `$XDG_CONFIG_HOME` replaces `~/.config` when it is set.
 
@@ -557,6 +557,9 @@ repository:
 - Its `[tui]` may only have `git = false`, which keeps the server from
   running `git` for sessions there (RFC 0050); any other key or value is an
   error naming it.
+- It may not have `[mcp]`: an MCP server is a program that runs as the
+  user, outside the sandbox (RFC 0057). Such a file is rejected with
+  `mcp: only allowed in the user file`.
 
 An `except` in a project file only narrows that file's own rule; it cannot
 lift a rule of the user file.
@@ -804,6 +807,28 @@ per server and project root, shared by its sessions:
 - A malformed message fails the server, never the session: a header
   without `Content-Length`, a header line over 1 KiB, a body over 64 MiB or
   a body that is not JSON-RPC.
+
+## MCP
+
+MCP servers whose tools `sprcode` can use (RFC 0057; see
+[`tools-mcp.md`](tools-mcp.md)). Only in the user file: a project file,
+an agent file, a skill or an imported session cannot add or change one.
+
+```toml
+[mcp.servers.ri3]
+command = ["ri3-mcp", "--stdio"] # program and arguments; no shell
+env     = { RI3_LOG = "warn" }   # added to the environment
+timeout = 30                     # seconds per call, 1–600; default 30
+start   = "first-use"            # "first-use" (a turn starts) or "session"
+```
+
+- A server name is 1 to 32 characters of `a-z`, `0-9` and `-`; another
+  name is a load error.
+- `command` is required and its program must not be empty. An `env` name
+  must not be empty or hold `=`.
+- Unknown keys are load errors.
+- A reload that changes or removes a server's table stops its processes;
+  the other servers keep running.
 
 ## Commit
 

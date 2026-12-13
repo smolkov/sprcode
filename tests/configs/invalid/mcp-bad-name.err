@@ -1,0 +1,1 @@
+sprcode: CONFIG:11: mcp.servers.My_Server: name `My_Server` may only have lowercase letters, digits and `-`, at most 32 characters

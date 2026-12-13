@@ -23,6 +23,7 @@ pub struct UserFile {
     #[serde(default)]
     pub themes: IndexMap<String, Spanned<ThemeFile>>,
     pub lsp: Option<Spanned<LspFile>>,
+    pub mcp: Option<McpFile>,
     pub skills: Option<SkillsFile>,
     pub agents: Option<AgentsFile>,
     pub history: Option<HistoryFile>,
@@ -98,6 +99,8 @@ pub struct ProjectFile {
     pub themes: Option<Spanned<toml::Value>>,
     /// Only `enabled = false` and `start = "deny"`; checked by hand.
     pub lsp: Option<Spanned<toml::Value>>,
+    /// Never allowed: an MCP server is a program that runs (RFC 0057).
+    pub mcp: Option<Spanned<toml::Value>>,
     pub skills: Option<Spanned<toml::Value>>,
     pub agents: Option<Spanned<toml::Value>>,
     pub history: Option<Spanned<toml::Value>>,
@@ -286,4 +289,21 @@ pub struct LspServerFile {
     pub roots: Option<Spanned<Vec<Spanned<String>>>>,
     pub settings: Option<Spanned<toml::Table>>,
     pub env: Option<Spanned<IndexMap<String, String>>>,
+}
+
+/// `[mcp]` of the user file (RFC 0057).
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct McpFile {
+    #[serde(default)]
+    pub servers: IndexMap<String, Spanned<McpServerFile>>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct McpServerFile {
+    pub command: Option<Spanned<Vec<Spanned<String>>>>,
+    pub env: Option<Spanned<IndexMap<String, String>>>,
+    pub timeout: Option<Spanned<i64>>,
+    pub start: Option<Spanned<String>>,
 }

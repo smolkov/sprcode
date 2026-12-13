@@ -351,6 +351,7 @@ mod frames;
 mod git;
 mod images;
 mod keys;
+mod mcp;
 mod models;
 mod prompts;
 mod session_row;

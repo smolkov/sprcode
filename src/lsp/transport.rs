@@ -1,4 +1,5 @@
-//! JSON-RPC over `Content-Length` framing (the base protocol of LSP).
+//! JSON-RPC over `Content-Length` framing (the base protocol of LSP), or
+//! over lines (the `stdio` transport of MCP, RFC 0057): see [`Dialect`].
 //!
 //! A [`Connection`] runs two tasks: the writer sends queued messages; the
 //! reader routes responses to the waiting [`Connection::request`] and
@@ -30,6 +31,35 @@ pub const MAX_HEADER_LINE: usize = 1024;
 
 /// "Method not found", for server requests `sprcode` does not handle.
 pub const METHOD_NOT_FOUND: i64 = -32601;
+
+/// How messages are framed on the stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Framing {
+    /// `Content-Length` headers, then the body (LSP).
+    Headers,
+    /// One message per line, at most this many bytes without the line end
+    /// (the MCP `stdio` transport).
+    Lines { max: usize },
+}
+
+/// What differs between LSP and MCP on a connection: the framing, and the
+/// notification that withdraws a request (method and params for an id).
+#[derive(Debug, Clone, Copy)]
+pub struct Dialect {
+    pub framing: Framing,
+    pub cancel: fn(i64) -> (&'static str, Value),
+    /// Names the peer in the log.
+    pub peer: &'static str,
+}
+
+impl Dialect {
+    /// LSP: `Content-Length` framing, `$/cancelRequest`.
+    pub const LSP: Dialect = Dialect {
+        framing: Framing::Headers,
+        cancel: |id| ("$/cancelRequest", json!({"id": id})),
+        peer: "language server",
+    };
+}
 
 /// A message from the server that is not a response.
 #[derive(Debug, Clone, PartialEq)]
@@ -104,6 +134,58 @@ pub async fn read_message<R: AsyncBufRead + Unpin>(reader: &mut R) -> Result<Opt
     Ok(Some(value))
 }
 
+/// Reads one message of a line, at most `max` bytes without the line end.
+/// Empty lines are skipped. `Ok(None)` at the end of the stream before a
+/// message starts.
+pub async fn read_line_message<R: AsyncBufRead + Unpin>(
+    reader: &mut R,
+    max: usize,
+) -> Result<Option<Value>> {
+    loop {
+        let mut line = Vec::new();
+        let limit = u64::try_from(max).unwrap_or(u64::MAX).saturating_add(2);
+        let n = (&mut *reader)
+            .take(limit)
+            .read_until(b'\n', &mut line)
+            .await
+            .map_err(|e| Error::Closed(format!("read failed: {e}")))?;
+        if n == 0 {
+            return Ok(None);
+        }
+        if line.last() == Some(&b'\n') {
+            line.pop();
+            if line.last() == Some(&b'\r') {
+                line.pop();
+            }
+        } else if line.len() <= max {
+            return Err(Error::Closed("stream ended in a message".into()));
+        }
+        if line.len() > max {
+            return Err(Error::Closed(format!(
+                "malformed message: a message over {max} bytes"
+            )));
+        }
+        if line.iter().all(u8::is_ascii_whitespace) {
+            continue;
+        }
+        let value = serde_json::from_slice(&line)
+            .map_err(|e| Error::Closed(format!("malformed message: {e}")))?;
+        return Ok(Some(value));
+    }
+}
+
+/// Writes one message as a line.
+pub async fn write_line_message<W: AsyncWrite + Unpin>(
+    writer: &mut W,
+    message: &Value,
+) -> Result<()> {
+    let mut body = serde_json::to_vec(message).map_err(|e| Error::Protocol(e.to_string()))?;
+    body.push(b'\n');
+    let io = |e: std::io::Error| Error::Closed(format!("write failed: {e}"));
+    writer.write_all(&body).await.map_err(io)?;
+    writer.flush().await.map_err(io)
+}
+
 /// Writes one framed message.
 pub async fn write_message<W: AsyncWrite + Unpin>(writer: &mut W, message: &Value) -> Result<()> {
     let body = serde_json::to_vec(message).map_err(|e| Error::Protocol(e.to_string()))?;
@@ -140,6 +222,7 @@ struct Shared {
 
 struct Inner {
     out: mpsc::UnboundedSender<Value>,
+    dialect: Dialect,
     shared: Arc<Shared>,
     next_id: AtomicI64,
     tasks: Vec<AbortHandle>,
@@ -161,9 +244,23 @@ pub struct Connection {
 }
 
 impl Connection {
-    /// Starts the reader and writer tasks. Must be called inside a `tokio`
-    /// runtime.
+    /// Starts the reader and writer tasks of an LSP connection. Must be
+    /// called inside a `tokio` runtime.
     pub fn new<R, W>(reader: R, writer: W) -> (Connection, mpsc::UnboundedReceiver<Incoming>)
+    where
+        R: AsyncRead + Unpin + Send + 'static,
+        W: AsyncWrite + Unpin + Send + 'static,
+    {
+        Connection::with_dialect(reader, writer, Dialect::LSP)
+    }
+
+    /// Starts the reader and writer tasks of a connection that speaks
+    /// `dialect`. Must be called inside a `tokio` runtime.
+    pub fn with_dialect<R, W>(
+        reader: R,
+        writer: W,
+        dialect: Dialect,
+    ) -> (Connection, mpsc::UnboundedReceiver<Incoming>)
     where
         R: AsyncRead + Unpin + Send + 'static,
         W: AsyncWrite + Unpin + Send + 'static,
@@ -173,14 +270,21 @@ impl Connection {
         let shared = Arc::new(Shared {
             pending: Mutex::new(Pending::default()),
         });
-        let writer_task = tokio::spawn(write_loop(writer, out_rx, Arc::clone(&shared)));
+        let writer_task = tokio::spawn(write_loop(
+            writer,
+            out_rx,
+            Arc::clone(&shared),
+            dialect.framing,
+        ));
         let reader_task = tokio::spawn(read_loop(
             BufReader::new(reader),
             in_tx,
             Arc::clone(&shared),
+            dialect,
         ));
         let inner = Inner {
             out: out_tx,
+            dialect,
             shared,
             next_id: AtomicI64::new(1),
             tasks: vec![writer_task.abort_handle(), reader_task.abort_handle()],
@@ -199,8 +303,8 @@ impl Connection {
     }
 
     /// Sends a request and waits for its response, at most `timeout`. On
-    /// a timeout, or when the future is dropped, the server gets
-    /// `$/cancelRequest`.
+    /// a timeout, or when the future is dropped, the server gets the
+    /// dialect's cancel notification (`$/cancelRequest` for LSP).
     pub async fn request(&self, method: &str, params: Value, timeout: Duration) -> Result<Value> {
         let id = self.inner.next_id.fetch_add(1, Ordering::Relaxed);
         let (reply_tx, reply_rx) = oneshot::channel();
@@ -289,9 +393,8 @@ impl Drop for CancelOnDrop<'_> {
             .remove(&self.id)
             .is_some();
         if was_waiting {
-            let _ = self
-                .connection
-                .notify("$/cancelRequest", json!({"id": self.id}));
+            let (method, params) = (self.connection.inner.dialect.cancel)(self.id);
+            let _ = self.connection.notify(method, params);
         }
     }
 }
@@ -300,9 +403,14 @@ async fn write_loop<W: AsyncWrite + Unpin>(
     mut writer: W,
     mut queue: mpsc::UnboundedReceiver<Value>,
     shared: Arc<Shared>,
+    framing: Framing,
 ) {
     while let Some(message) = queue.recv().await {
-        if let Err(err) = write_message(&mut writer, &message).await {
+        let written = match framing {
+            Framing::Headers => write_message(&mut writer, &message).await,
+            Framing::Lines { .. } => write_line_message(&mut writer, &message).await,
+        };
+        if let Err(err) = written {
             lock(&shared.pending).close(&err.to_string());
             return;
         }
@@ -313,9 +421,14 @@ async fn read_loop<R: AsyncBufRead + Unpin>(
     mut reader: R,
     incoming: mpsc::UnboundedSender<Incoming>,
     shared: Arc<Shared>,
+    dialect: Dialect,
 ) {
     let reason = loop {
-        let message = match read_message(&mut reader).await {
+        let read = match dialect.framing {
+            Framing::Headers => read_message(&mut reader).await,
+            Framing::Lines { max } => read_line_message(&mut reader, max).await,
+        };
+        let message = match read {
             Ok(Some(message)) => message,
             Ok(None) => break "the server closed the connection".to_string(),
             Err(err) => break err.to_string(),
@@ -333,7 +446,7 @@ async fn read_loop<R: AsyncBufRead + Unpin>(
             Err(err) => break err.to_string(),
         }
     };
-    tracing::debug!(%reason, "language server connection closed");
+    tracing::debug!(%reason, peer = dialect.peer, "JSON-RPC connection closed");
     lock(&shared.pending).close(&reason);
 }
 

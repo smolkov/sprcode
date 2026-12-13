@@ -375,7 +375,7 @@ fn stats_opens_the_global_tab_and_asks() {
     let text = screen(&mut app, 80, 50);
     assert!(text.contains("12 active of 31"), "{text}");
     // The Session tab asks for the status once it is shown.
-    let effects = app.update(key(KeyCode::Tab));
+    let effects = app.update(key(KeyCode::BackTab));
     assert_eq!(
         status_requests(&effects),
         [Request::SessionStatus {
@@ -385,7 +385,7 @@ fn stats_opens_the_global_tab_and_asks() {
     app.update(status_answer(status_of(State::Idle)));
     assert!(screen(&mut app, 80, 50).contains("Tool calls"));
     // Back again: the answer is kept.
-    assert!(requests(&app.update(key(KeyCode::Left))).is_empty());
+    assert!(requests(&app.update(key(KeyCode::Right))).is_empty());
     assert!(screen(&mut app, 80, 50).contains("12 active of 31"));
 }
 
@@ -481,7 +481,7 @@ fn an_old_answer_says_its_age() {
     assert!(!screen(&mut app, 80, 50).contains(" old "));
     app.now += Duration::from_secs(150);
     let text = screen(&mut app, 80, 50);
-    assert!(text.contains("Global ─ 2m 30s old"), "{text}");
+    assert!(text.contains("MCP ─ 2m 30s old"), "{text}");
 }
 
 #[test]

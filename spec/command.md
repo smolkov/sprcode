@@ -21,6 +21,7 @@ Statements marked **(assumption)** need a decision from the user.
 | [`sprcode models`](#sprcode-models) | List configured providers and models. | [`config.md`](config.md) |
 | [`sprcode skills`](#sprcode-skills) | List the skills the current directory finds. | [`skills.md`](skills.md) |
 | [`sprcode agents`](#sprcode-agents) | List the agents a workspace finds. | [`agents.md`](agents.md) |
+| [`sprcode mcp`](#sprcode-mcp) | List, restart or stop the MCP servers of the user file. | [`tools-mcp.md`](tools-mcp.md) |
 | [`sprcode commit`](#sprcode-commit) | Print a commit message for the staged changes of a repository, or with `-a` all changes of tracked files. | [`commit.md`](commit.md) |
 | [`sprcode export`](#sprcode-export), [`sprcode import`](#sprcode-import) | Write a session to a file, add one from a file. | [`sessions.md`](sessions.md), "Persistence" |
 | [`sprcode server`](#sprcode-server) | Run, stop or check the background server. | [`sessions.md`](sessions.md) |
@@ -590,6 +591,43 @@ built-in
 `shadowed_by`, `color`; fields that are empty or `false` are left out),
 `dirs` and `warnings`, with absolute paths, except `shadowed_by`, which is
 as the list shows it.
+
+## sprcode mcp
+
+```sh
+sprcode mcp [--json]       # the MCP servers and their processes
+sprcode mcp restart NAME   # stop all processes of NAME and start them again
+sprcode mcp stop NAME      # stop them; they start when a session needs them
+```
+
+Lists the MCP servers of the user file (RFC 0057, see
+[`tools-mcp.md`](tools-mcp.md), "Status"), from the `mcp_status` request:
+a head row, then one row per process, a server without a process with `-`
+as its workspace: name, workspace (`~/…` in the home directory), state
+(`failed: <reason>`), the number of tools offered and the sessions that
+used it. Under a row, indented, the tools left out (`left out NAME:
+REASON`) and the last 5 lines of standard error (`| LINE`). Text from the
+MCP server is printed without escape sequences. Without servers it prints
+`no MCP servers in [mcp] of the user file`. Listing starts the sprcode
+server, as `sprcode ls` does.
+
+```
+NAME  WORKSPACE  STATE                      TOOLS  SESSIONS
+ri3   ~/ws/a     ready                          2  s, t
+    left out bad name: the name is not 1 to 64 characters of A-Z, a-z, 0-9, `_` and `-`
+    | listening on stdio
+web   -          failed: exited: no config      0
+```
+
+`--json` prints an array, one object per process: `name`, `workspace`
+(absolute, or `null`), `state`, `reason`, `sessions`, `tools`, `left_out`
+(each with `name` and `reason`) and all kept lines of `stderr`.
+
+`restart` and `stop` act on all processes of the server and then print the
+list. They need a running sprcode server and fail with `1` without one; a
+name not in `[mcp]`, and `restart` of a server that has no process, fail
+with `2`. `restart` prints why each process that did not start again
+failed, on standard error, and exits `1`.
 
 ## sprcode commit
 

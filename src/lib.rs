@@ -17,6 +17,7 @@ pub mod git;
 pub mod image;
 pub mod log;
 pub mod lsp;
+pub mod mcp;
 pub mod output;
 pub mod paths;
 pub mod permissions;

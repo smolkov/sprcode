@@ -8,7 +8,7 @@ How clients and the server talk (see [`architecture.md`](architecture.md),
 Clients and the server exchange JSON messages over the Unix socket, one
 message per line (at most 16 MiB). Every message is an object with a
 `type`. The first message in each direction is `hello` with the protocol
-version (now `19`, with the bridge contract of RFC 0055; RFC 0056 made it `18` with the `background` request; RFC 0036 made it `17` with the `agents` and `set_agent` requests and the `agent_changed` event; RFC 0046 made it `12` with the `todo_changed` event, `13` with the question details of `move_file` and `delete_file`, `14` with those of `fetch_url`, and `15` with `stop_command`; RFC 0047 made it `16` with the `images_made` event, the question details of `generate_image` and the `generate_image` request); a bridge sends its bridge version instead (see "Bridges"). On a mismatch the server sends `error` and closes the
+version (now `20`, with the `mcp_status`, `mcp_restart` and `mcp_stop` requests of RFC 0057; RFC 0055 made it `19` with the bridge contract; RFC 0056 made it `18` with the `background` request; RFC 0036 made it `17` with the `agents` and `set_agent` requests and the `agent_changed` event; RFC 0046 made it `12` with the `todo_changed` event, `13` with the question details of `move_file` and `delete_file`, `14` with those of `fetch_url`, and `15` with `stop_command`; RFC 0047 made it `16` with the `images_made` event, the question details of `generate_image` and the `generate_image` request); a bridge sends its bridge version instead (see "Bridges"). On a mismatch the server sends `error` and closes the
 connection, and the message tells the user to restart the server with
 `sprcode server stop` (see [`sessions.md`](sessions.md), "Server").
 
@@ -17,7 +17,7 @@ Message kinds:
 | Direction | Kind | Content |
 |-----------|------|---------|
 | client → server | `hello` | Protocol version (a bridge may leave it out and send `bridge` instead); client kind (`tui`, `chat`, `cli`, `bridge`) and name (e.g. `tui pts/3`, `sprcode chat`), which is shown as who answered; whether it answers questions; optionally `auth`, a string that the Unix socket ignores and a later transport checks. |
-| client → server | `request` | An id and a command: `new`, `list`, `kill`, `rename`, `attach`, `detach`, `send` (message, with images in base64, RFC 0034, and optionally `client_id`, see below), `set_model`, `skills`, `set_skills`, `agents`, `set_agent`, `cancel`, `answer`, `export`, `import` (answered with the session and the session rules it left out, RFC 0035, and the names of the active skills and the number of queued messages it left out, RFC 0048; both optional on the wire, so the protocol version stays the same), `status`, `session_status`, `global_stats`, `models`, `lsp_status`, `lsp_restart`, `lsp_stop`, `stop_command` (a session and the id of a background command, RFC 0046), `generate_image` (a session, a path and a prompt: `/image-gen`, RFC 0047), `watch` (see "Watching all sessions"), `stop`. Each gets exactly one `response`. Sessions are named by their current name; `attach`, `send`, `set_model`, `set_skills` and `set_agent` resume a saved session. |
+| client → server | `request` | An id and a command: `new`, `list`, `kill`, `rename`, `attach`, `detach`, `send` (message, with images in base64, RFC 0034, and optionally `client_id`, see below), `set_model`, `skills`, `set_skills`, `agents`, `set_agent`, `cancel`, `answer`, `export`, `import` (answered with the session and the session rules it left out, RFC 0035, and the names of the active skills and the number of queued messages it left out, RFC 0048; both optional on the wire, so the protocol version stays the same), `status`, `session_status`, `global_stats`, `models`, `lsp_status`, `lsp_restart`, `lsp_stop`, `mcp_status`, `mcp_restart`, `mcp_stop` (RFC 0057), `stop_command` (a session and the id of a background command, RFC 0046), `generate_image` (a session, a path and a prompt: `/image-gen`, RFC 0047), `watch` (see "Watching all sessions"), `stop`. Each gets exactly one `response`. Sessions are named by their current name; `attach`, `send`, `set_model`, `set_skills` and `set_agent` resume a saved session. |
 | server → client | `hello` | Protocol version, `bridges` (the bridge versions it speaks), `features` (see "Bridges"), `connection` (the number of this connection), the server's PID, and the OS user it runs as (`user`: `uid` and `name`, from `USER`, `LOGNAME` or the user database; optional, so an older server's `hello` still reads; RFC 0052). The TUI shows the name in the session row when the uid is not its own. |
 | server → client | `response` | The request's id and its `result`: `ok` with a payload (`done`, a session, the session list, the status, a session's status, the global statistics, the models; a session is its id, name, workspace, model, state, created and last updated time, turns, queued messages, open question, token totals, agent, and for a session in a turn what it does now and when the turn started, RFC 0036) or `error` with a message for people, a `code` for programs (see "Errors"), and `usage` when the request itself was wrong or the configuration is invalid (the command then exits `2`). |
 | server → client | `event` | Something that happened in an attached session, with the session's id (stable over restarts), its number `seq` in the session, and `replay` when it is part of the log sent on attach (see below and [`sessions.md`](sessions.md), "Ids and event numbers"). |
@@ -153,6 +153,21 @@ answer like `lsp_status`. A deleted session is removed from the servers'
 lists. They came with protocol 8, as the `lsp_start` details of a
 permission question (see [`tools.md`](tools.md), "Questions").
 
+The `mcp_status` request answers with the MCP servers of the user file
+(see [`tools-mcp.md`](tools-mcp.md), "Status"), in file order, one entry
+per process: its name, its workspace (absolute; absent for a server
+without a process), its state (`stopped`, `starting`, `ready`, `failed`
+with the `reason`), the names of the sessions that used it, the names of
+the tools offered, the tools left out (`left_out`, each with `name` and
+`reason`), and the last lines of its standard error. Text from the MCP
+server is free of escape sequences and control characters. `mcp_restart`
+(a name) stops all processes of a server, forgets their exits and starts
+them again, and answers like `mcp_status`, with `errors` for the processes
+that did not start; `mcp_stop` (a name) stops them, and they start again
+when a session needs them. A name not in `[mcp]` is a `usage` error, and so
+is `mcp_restart` of a server that has no process. They came with protocol
+20 and the feature `mcp`.
+
 The `skills` request names a workspace and, optionally, a session, and
 answers with the skills the server finds there (see [`skills.md`](skills.md)):
 each with its name, description, directory, source (`config`, `project`,
@@ -210,7 +225,7 @@ carries one message per frame and needs no new bridge version.
 A client checks `features`, not the protocol number. They are named as the
 server gains them: `seq` (event numbers, stable session ids, `attach
 since`), `client_id` (safe retries of `send`), `watch` (see "Watching all
-sessions"), `labels`.
+sessions"), `labels`, `mcp` (the `mcp_*` requests, RFC 0057).
 
 `new` may carry `labels`: at most 8, each 1 to 32 characters of `a-z`,
 `0-9`, `.`, `_` and `-` (another is a `usage` error). They are saved with

@@ -60,6 +60,7 @@ Tab then completes commands, options, and the configured models for
 | `sprcode models` | List configured providers and models. |
 | `sprcode skills` | List the skills found for the current directory. |
 | `sprcode agents` | List the agents found for the current directory (`-C DIR` for another). |
+| `sprcode mcp` | List the MCP servers of the user file (`--json`); `mcp restart NAME`, `mcp stop NAME`. |
 | `sprcode commit` | Print a commit message for the staged changes (`-a`: all changes of tracked files): `sprcode commit -a \| git commit -a -F -`. |
 | `sprcode export`, `sprcode import` | Write a session to a file, add one from a file. |
 | `sprcode server` | Run, start, stop or check the background server; `server socket` prints its socket. |
@@ -102,7 +103,7 @@ widens the rule, `Enter` confirms), `n` no, `e` no with a message to the model,
 Commands: `/help`, `/model [PROVIDER/MODEL]` (without one, choose it as with
 `Ctrl-O`; with `--default` also make it the default of new sessions), `/sessions`, `/new [NAME]` (a session in the same workspace; the model
 picker starts on `default_model`, so `Enter` takes it), `/attach [NAME]`,
-`/rename NAME`, `/status [NAME]`, `/stats [7d|30d|all]`, `/background` (the background commands and what they print), `/lsp` (the language servers; `r` restart, `k` stop), `/skills [NAME]` (choose the session's skills; with a name, turn one on or off), `/agent [NAME]` (choose the session's agent; with a name, set it), `/agents running` (every running session with its agent and what it does now; `Enter` attaches, `a` changes its agent), `/settings`, `/theme [NAME]`, `/kill`, `/copy [N|code]`
+`/rename NAME`, `/status [NAME]`, `/stats [7d|30d|all]`, `/background` (the background commands and what they print), `/lsp` (the language servers; `r` restart, `k` stop), `/mcp` (the MCP servers; `r` restart, `k` stop), `/skills [NAME]` (choose the session's skills; with a name, turn one on or off), `/agent [NAME]` (choose the session's agent; with a name, set it), `/agents running` (every running session with its agent and what it does now; `Enter` attaches, `a` changes its agent), `/settings`, `/theme [NAME]`, `/kill`, `/copy [N|code]`
 (the last answer, the one N back, or its last code block), `/diff` (the changes of the last turn), `/image-gen PATH PROMPT` (an image from the image model, see [Images](#images)), `/detach`, `/quit`. `/` in the empty input lists them:
 type to search, `Up` / `Down` select, `Enter` runs, `Tab` completes, `Esc` closes
 the list and keeps the text. After `/attach `, `/model `, `/skills ` and `/agent ` a list
@@ -303,7 +304,7 @@ socat - UNIX-CONNECT:"$(sprcode server socket)"
 
 ```
 → {"type":"hello","bridge":1,"kind":"bridge","name":"my-panel","answers":true}
-← {"type":"hello","version":19,"bridges":[1],"features":["seq","client_id","watch","labels"],"connection":1797183363325,"pid":4242,...}
+← {"type":"hello","version":20,"bridges":[1],"features":["seq","client_id","watch","labels","mcp"],"connection":1797183363325,"pid":4242,...}
 → {"type":"request","id":1,"request":{"command":"new","workspace":"/home/me/ws/api","name":"panel-1","labels":["my-panel"]}}
 ← {"type":"response","id":1,"result":{"ok":{"kind":"session","session":{"id":1797183363354,"name":"panel-1",...}}}}
 → {"type":"request","id":2,"request":{"command":"watch","on":true}}
@@ -558,6 +559,38 @@ Sessions on the same project share one server; it stops after 10 minutes
 without use. `/lsp` shows the servers, their state and last error lines,
 and restarts or stops one. Details: [`spec/tools-lsp.md`](spec/tools-lsp.md),
 "lsp", and [`spec/config.md`](spec/config.md), "LSP".
+
+## MCP servers
+
+`sprcode` speaks the client side of the Model Context Protocol, over
+standard input and output, tools only. Name servers in the user file
+(a project's `.sprcode/config.toml` may not: a server is a program that
+runs as you, outside the sandbox):
+
+```toml
+[mcp.servers.ri3]
+command = ["ri3-mcp", "--stdio"] # no shell
+env     = { RI3_LOG = "warn" }
+timeout = 30                     # seconds per call, 1–600
+start   = "first-use"            # or "session": when a session starts
+```
+
+The background server starts one process per server and workspace when a
+turn starts there (or with the session), and stops it after 5 minutes
+without use. A server that exits is started again once; a second exit
+within a minute leaves it failed until you restart it. It gets your
+environment without provider keys and `SPRCODE_*` variables.
+
+```sh
+sprcode mcp                  # servers, state, tools, last lines of stderr
+sprcode mcp restart ri3      # stop and start again; forgets that it failed
+sprcode mcp stop ri3
+```
+
+`/mcp` shows the same in the status box; `r` restarts, `k` stops. The
+tools do not reach the model yet; that is
+[RFC 0054](rfcs/0054-external-clients-and-tools.md). Details:
+[`spec/tools-mcp.md`](spec/tools-mcp.md).
 
 ## Skills
 

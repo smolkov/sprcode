@@ -1,0 +1,34 @@
+---
+source: src/tui/tests/mcp.rs
+expression: "screen(&mut app, 80, 30)"
+---
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+── Status ─ project │ Global │ MCP ─────────────────────────────────────────────
+▶ ri3  .  ready  ─ 2 tools  ─ project                                           
+  web  -  failed: exited: no config                                             
+                                                                                
+Left out of ri3:                                                                
+  bad name: the name is not 1 to 64 characters of A-Z, a-z, 0-9, `_` and `-`    
+                                                                                
+Last lines of ri3:                                                              
+listening on stdio                                                              
+                                                                                
+Tab session ─ r restart ─ k stop ─ R ask again ─ Up Down choose ─ Esc close     
+────────────────────────────────────────────────────────────────────────────────
+  idle · /help · Ctrl-D detach                                                  
+  ~/ws/project · build · anthropic/sonnet · session 1/1 · 0/200k 0%

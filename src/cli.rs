@@ -18,6 +18,7 @@ use crate::command::export::Export;
 use crate::command::import::Import;
 use crate::command::kill::Kill;
 use crate::command::ls::Ls;
+use crate::command::mcp::Mcp;
 use crate::command::models::Models;
 use crate::command::new::New;
 #[cfg(test)]
@@ -129,6 +130,8 @@ pub enum Command {
     Skills(Skills),
     /// List the agents found for the current directory.
     Agents(Agents),
+    /// List, restart or stop the MCP servers of the user file.
+    Mcp(Mcp),
     /// Print a commit message for the changes in a directory.
     Commit(Commit),
     /// Run, stop or check the background server.
@@ -153,6 +156,7 @@ impl Command {
             Command::Models(c) => c,
             Command::Skills(c) => c,
             Command::Agents(c) => c,
+            Command::Mcp(c) => c,
             Command::Commit(c) => c,
             Command::Server(c) => c,
             Command::Completion(c) => c,

@@ -12,7 +12,7 @@ expression: "screen(&mut app, 80, 40)"
                                                                                 
                                                                                 
                                                                                 
--- Status - project | Global ------------------------- 7 days | 30 days | all --
+-- Status - project | Global | MCP ------------------- 7 days | 30 days | all --
 Totals         2026-11-04 - 2026-11-10                                          
   sessions     12 active of 31 - 4 running                                      
   turns        87: 80 done, 3 cancelled, 2 limit, 2 failed                      
@@ -38,7 +38,7 @@ Tokens per day  # in  + out
        Wed      Thu      Fri      Sat      Sun      Mon      Tue                
        max 4.1M on Sun 11-08 - avg 1.6M                                         
                                                                                 
-Tab session - 7 3 a range - R count again - Up Down scroll - Esc close          
+Tab MCP - 7 3 a range - R count again - Up Down scroll - Esc close              
 --------------------------------------------------------------------------------
   idle - /help - Ctrl-D detach                                                  
   ~/ws/project - build - anthropic/sonnet - session 1/1 - 0/200k 0%
