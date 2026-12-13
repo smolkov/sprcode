@@ -15,6 +15,7 @@ pub(super) fn thinking() -> App {
     let mut app = app();
     app.update(state_event(State::Working));
     app.update(live(SessionEvent::UserMessage {
+        origin: Default::default(),
         text: "fix the failing test".into(),
         images: Vec::new(),
     }));
@@ -157,6 +158,7 @@ fn the_activity_line_hides_while_a_prompt_is_open() {
     app.update(live(SessionEvent::QuestionClosed {
         id: "q1".into(),
         closed: Closed::Answered {
+            connection: None,
             answer: Answer::Allow,
             by: "tui pts/3".into(),
         },
@@ -298,6 +300,7 @@ fn an_attach_to_a_working_session_takes_the_start_from_the_server() {
                     state: State::Working,
                 }),
                 replayed(SessionEvent::UserMessage {
+                    origin: Default::default(),
                     text: "go".into(),
                     images: Vec::new(),
                 }),

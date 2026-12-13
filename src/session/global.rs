@@ -513,6 +513,7 @@ mod tests {
             (
                 Some(TODAY + HOUR),
                 SessionEvent::UserMessage {
+                    origin: Default::default(),
                     text: "hi".into(),
                     images: Vec::new(),
                 },

@@ -461,8 +461,7 @@ turn ends, the session starts a new turn with the next queued message.
 
 ## Events
 
-The loop emits these session events (see [`architecture.md`](architecture.md),
-"Protocol"):
+The loop emits these session events (see [`protocol.md`](protocol.md)):
 
 | Event | When |
 |-------|------|

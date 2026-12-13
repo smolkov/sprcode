@@ -394,7 +394,7 @@ for [`sprcode`](#sprcode), before anything else.
 ## sprcode ls
 
 ```sh
-sprcode ls [--json]
+sprcode ls [--json] [--label LABEL]
 ```
 
 Lists the sessions, running and saved, one per line: name, workspace, git
@@ -417,7 +417,8 @@ session has git state, the column is left out.
 
 | Option | Meaning |
 |--------|---------|
-| `--json` | Print a JSON array instead of the table: per session `name`, `workspace` (absolute), `model`, `agent`, `state`, `created` (seconds since 1970), `queued` (messages waiting for the turn), `question` (`id`, `kind`, `summary`, or `null`), `input_tokens`, `output_tokens` and `cache_read_tokens` (used so far, see [`tui-status.md`](tui-status.md), "Token counters"), `tmp`, the scratch directory (see [`sessions.md`](sessions.md), "Scratch directory"), or `null` when it does not exist, and `git` (RFC 0050): `branch`, `detached`, `ahead`, `behind` (`null` without an upstream), `operation` (`merge`, `rebase`, `cherry-pick`, `revert`, `bisect`, or `null`), or `null` without git state. |
+| `--label LABEL` | Only the sessions with this label (RFC 0055; a program gives them when it creates a session, see [`protocol.md`](protocol.md), "Bridges"). |
+| `--json` | Print a JSON array instead of the table: per session `name`, `workspace` (absolute), `model`, `agent`, `labels`, `state`, `created` (seconds since 1970), `queued` (messages waiting for the turn), `question` (`id`, `kind`, `summary`, or `null`), `input_tokens`, `output_tokens` and `cache_read_tokens` (used so far, see [`tui-status.md`](tui-status.md), "Token counters"), `tmp`, the scratch directory (see [`sessions.md`](sessions.md), "Scratch directory"), or `null` when it does not exist, and `git` (RFC 0050): `branch`, `detached`, `ahead`, `behind` (`null` without an upstream), `operation` (`merge`, `rebase`, `cherry-pick`, `revert`, `bisect`, or `null`), or `null` without git state. |
 
 ## sprcode kill
 
@@ -628,6 +629,8 @@ sprcode commit -a | git commit -a -F -
 sprcode server             # run the server in the foreground
 sprcode server stop        # stop the running server; its sessions stay saved
 sprcode server status      # print whether a server runs, its PID and session count
+sprcode server start       # start it in the background unless one runs
+sprcode server socket      # print the path of its socket
 ```
 
 `sprcode server` fails with `1` if a server is already running, and with `2`
@@ -639,6 +642,14 @@ the server has stopped its sessions, and fails with `1` if no server runs.
 `status` prints `running, pid 4242, 3 sessions (2 running, 1 busy), version
 0.1.0` and exits `0`, or prints `not running` and exits `1`. Busy sessions
 are working or waiting for an answer.
+
+`start` (RFC 0055, for programs) starts the server in the background unless
+one runs, waits until it answers `hello`, and exits `0`; a running server
+of another version counts, as a program speaks the bridge contract (see
+[`protocol.md`](protocol.md), "Bridges"). It prints nothing. It fails with
+`2` for an invalid configuration and with `1` when the server does not
+answer within 10 s, as every start waits. `socket` prints the path of the
+socket (whether a server runs or not) and exits `0`.
 
 ## sprcode completion
 

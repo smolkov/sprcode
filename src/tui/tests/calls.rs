@@ -86,10 +86,12 @@ fn tool_preview_all_and_zero_means_no_limit() {
 fn up_and_down_select_entries_in_the_conversation() {
     let mut app = app_with(vec![
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "a".into(),
             images: Vec::new(),
         },
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "b".into(),
             images: Vec::new(),
         },
@@ -209,6 +211,7 @@ pub(super) fn edited() -> Vec<SessionEvent> {
     running.details = Some(Box::new(edit_details()));
     vec![
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "fix it".into(),
             images: Vec::new(),
         },
@@ -320,6 +323,7 @@ fn enter_on_a_preview_expands_and_a_collapsed_call_stays_collapsed() {
 #[test]
 fn y_copies_the_selected_entry() {
     let mut events = vec![SessionEvent::UserMessage {
+        origin: Default::default(),
         text: "hello".into(),
         images: Vec::new(),
     }];
@@ -388,6 +392,7 @@ fn copy_commands() {
             text: "first\n\n```\ncode one\n```".into(),
         },
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "more".into(),
             images: Vec::new(),
         },
@@ -436,6 +441,7 @@ fn copying_off_and_the_message_goes_by_itself() {
 fn a_drag_selects_and_a_release_copies() {
     let mut app = previewing(vec![
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "first line".into(),
             images: Vec::new(),
         },

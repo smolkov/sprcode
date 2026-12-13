@@ -10,6 +10,7 @@ use super::*;
 fn replay_builds_entries() {
     let app = app_with(vec![
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "hi".into(),
             images: Vec::new(),
         },
@@ -139,6 +140,7 @@ fn model_rename_and_usage_update_the_session() {
 fn events_of_other_sessions_are_ignored() {
     let mut app = app();
     let effects = app.update(Input::Server(ServerMessage::Event {
+        seq: None,
         session: 2,
         replay: false,
         event: SessionEvent::Notice { text: "x".into() },
@@ -179,7 +181,10 @@ fn an_idle_tick_draws_nothing() {
     let mut app = app();
     assert!(app.update(Input::Tick).is_empty());
     // Every second tick asks for the session list, for the session row.
-    assert_eq!(requests(&app.update(Input::Tick)), [Request::List]);
+    assert_eq!(
+        requests(&app.update(Input::Tick)),
+        [Request::List { label: None }]
+    );
     app.update(live(SessionEvent::ToolCall(call(
         "c1",
         "read_file",
@@ -199,7 +204,7 @@ fn the_session_row_counts_sessions_and_waiting_ones() {
         sessions: vec![waiting, info()],
     });
     app.update(Input::Response {
-        request: Request::List,
+        request: Request::List { label: None },
         result,
     });
     let place = app.place.unwrap();
@@ -217,6 +222,7 @@ fn enter_sends_and_shows_it_as_queued() {
     assert_eq!(
         requests(&effects),
         [Request::Send {
+            client_id: None,
             session: "project".into(),
             text: "hello".into(),
             images: Vec::new(),
@@ -226,6 +232,7 @@ fn enter_sends_and_shows_it_as_queued() {
     assert_eq!(app.conversation.queued, ["hello"]);
     assert!(screen(&mut app, 80, 24).contains("> hello (queued)"));
     app.update(live(SessionEvent::UserMessage {
+        origin: Default::default(),
         text: "hello".into(),
         images: Vec::new(),
     }));
@@ -278,6 +285,7 @@ fn slash_slash_sends_a_message() {
     assert_eq!(
         requests(&app.update(key(KeyCode::Enter))),
         [Request::Send {
+            client_id: None,
             session: "project".into(),
             text: "/etc/passwd".into(),
             images: Vec::new(),
@@ -296,10 +304,12 @@ fn empty_input_sends_nothing() {
 fn message_history_comes_from_the_conversation() {
     let mut app = app_with(vec![
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "one".into(),
             images: Vec::new(),
         },
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "two".into(),
             images: Vec::new(),
         },

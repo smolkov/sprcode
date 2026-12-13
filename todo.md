@@ -484,6 +484,19 @@ suite runs in parallel, and passes alone.
   - [x] The box and `/background` (step 2)
   - [x] The count in the status row, a click (step 3)
   - [x] Full output and stop (step 4)
+- [x] Stable client API for other programs (RFC 0055)
+  - [x] Skipping the unknown, error codes (step 1)
+  - [x] Bridge version, features, the contract's tests (step 2)
+  - [x] Questions with plain text (step 3)
+  - [x] Stable session ids, event numbers, `attach since` (step 4)
+  - [x] `client_id` on `send` (step 5)
+  - [x] `watch` (step 6)
+  - [x] Labels, `ls --label` (step 7)
+  - [x] `server start`, `server socket` (step 8)
+  - [x] Docs and security (step 9)
+  - [ ] Use it from the `ri3` agent panel
+- [ ] MCP client (RFC 0057, draft); tools registered by a client (RFC 0054,
+      draft)
 - [x] Images from text: `generate_image` with an image model,
       `[tools] image_model` (RFC 0047)
   - [x] Image models: `kind = "image"`, `[tools] image_model` (step 1)

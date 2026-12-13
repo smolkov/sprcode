@@ -111,7 +111,7 @@ the list belongs to the session and is shown to the user.
 - The result is the counts, not the list again, to save tokens: `ok: 2
   done, 1 active, 2 pending`, or `ok: the list is empty`.
 - A valid call sends `todo_changed` with the list (see
-  [`architecture.md`](architecture.md), "Protocol"). The list is in the
+  [`protocol.md`](protocol.md)). The list is in the
   session log, so a client that attaches late, and a resumed session, show
   the last one. The model sees its own calls in the history; the list is
   not put into the system prompt, which would break its stable prefix.

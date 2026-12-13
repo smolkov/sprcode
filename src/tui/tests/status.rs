@@ -37,6 +37,7 @@ pub(super) fn status_of(state: State) -> crate::protocol::SessionStatus {
         (
             t,
             SessionEvent::UserMessage {
+                origin: Default::default(),
                 text: "go".into(),
                 images: Vec::new(),
             },
@@ -60,6 +61,7 @@ pub(super) fn status_of(state: State) -> crate::protocol::SessionStatus {
             SessionEvent::QuestionClosed {
                 id: "q1".into(),
                 closed: Closed::Answered {
+                    connection: None,
                     answer: Answer::Allow,
                     by: "tui pts/3".into(),
                 },
@@ -98,6 +100,7 @@ pub(super) fn status_of(state: State) -> crate::protocol::SessionStatus {
         stats.count(&SessionEvent::State { state }, Some(t + 100_000));
         stats.count(
             &SessionEvent::UserMessage {
+                origin: Default::default(),
                 text: "more".into(),
                 images: Vec::new(),
             },
@@ -401,7 +404,7 @@ fn background_commands_are_listed_and_stopped_with_a_digit() {
             session: "project".into(),
             id: "bg2".into(),
         },
-        result: Ok(Payload::Done),
+        result: Ok(Payload::done()),
     });
     assert!(screen(&mut app, 100, 70).contains("bg2 stopped"));
 }

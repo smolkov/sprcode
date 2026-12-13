@@ -684,6 +684,7 @@ pub(crate) mod tests {
         );
         SessionStatus {
             session: SessionInfo {
+                labels: Vec::new(),
                 id: 3,
                 name: "docs".into(),
                 workspace: "~/ws/docs".into(),

@@ -205,11 +205,12 @@ struct Attached {
 async fn attach(mut client: Client, name: &str) -> Result<Attached> {
     let session = match client
         .request(Request::Attach {
+            since: None,
             session: name.to_owned(),
         })
         .await?
     {
-        Payload::Session { session } => *session,
+        Payload::Session { session, .. } => *session,
         other => return Err(unexpected(&other)),
     };
     let sessions = client.list().await?;
@@ -340,9 +341,15 @@ fn parse_offset(text: &str) -> Option<i64> {
     })
 }
 
+impl Report {
+    fn input(input: Input) -> Report {
+        Report::Input(Box::new(input))
+    }
+}
+
 /// What the helper tasks report to the loop.
 enum Report {
-    Input(Input),
+    Input(Box<Input>),
     Attached(Box<Attached>),
 }
 
@@ -404,7 +411,7 @@ async fn event_loop(
         let reports = reports.clone();
         tokio::task::spawn_blocking(move || {
             highlight::load();
-            let _ = reports.send(Report::Input(Input::Highlighting));
+            let _ = reports.send(Report::input(Input::Highlighting));
         });
     }
 
@@ -441,7 +448,7 @@ async fn event_loop(
                 }
             },
             Some(report) = incoming.recv() => match report {
-                Report::Input(input) => Some(input),
+                Report::Input(input) => Some(*input),
                 Report::Attached(attached) => {
                     let Attached { client, attachment } = *attached;
                     // A new connection may reach a server started anew.
@@ -476,7 +483,7 @@ async fn event_loop(
                         |name| clipboard::on_path(name, path),
                     );
                     if let Err(e) = clipboard::copy(&plan, &text) {
-                        let _ = reports.send(Report::Input(Input::CopyFailed(e)));
+                        let _ = reports.send(Report::input(Input::CopyFailed(e)));
                     }
                 }
                 Effect::OpenFile(file) => {
@@ -493,7 +500,7 @@ async fn event_loop(
                             Err(e) => Err(e),
                         };
                         if let Err(e) = result {
-                            let _ = reports.send(Report::Input(Input::OpenFailed(e)));
+                            let _ = reports.send(Report::input(Input::OpenFailed(e)));
                         }
                     });
                 }
@@ -511,7 +518,7 @@ async fn event_loop(
                             Ok(reader) => clipboard::read(reader, path.as_deref(), &temp).await,
                             Err(e) => Err(e),
                         };
-                        let _ = reports.send(Report::Input(Input::Clipboard(result)));
+                        let _ = reports.send(Report::input(Input::Clipboard(result)));
                     });
                 }
                 Effect::ReadImage { path, base, text } => {
@@ -520,7 +527,7 @@ async fn event_loop(
                     tokio::spawn(async move {
                         let result = read_image(&file).await;
                         let _ =
-                            reports.send(Report::Input(Input::ImageFile { path, result, text }));
+                            reports.send(Report::input(Input::ImageFile { path, result, text }));
                     });
                 }
                 Effect::Mouse(on) => {
@@ -534,7 +541,7 @@ async fn event_loop(
                     changes,
                 } => {
                     let result = save(&options, &path, stamp, &changes);
-                    let _ = reports.send(Report::Input(Input::Saved(result)));
+                    let _ = reports.send(Report::input(Input::Saved(result)));
                 }
                 Effect::SaveDefault {
                     path,
@@ -546,18 +553,18 @@ async fn event_loop(
                         ..options.clone()
                     };
                     let result = config::save_default_model(&options, &path, &model);
-                    let _ = reports.send(Report::Input(Input::DefaultSaved(result)));
+                    let _ = reports.send(Report::input(Input::DefaultSaved(result)));
                 }
                 Effect::ReloadConfig => {
                     let reloaded = reload(&options);
-                    let _ = reports.send(Report::Input(Input::Reloaded(Box::new(reloaded))));
+                    let _ = reports.send(Report::input(Input::Reloaded(Box::new(reloaded))));
                 }
                 Effect::Switch(name) => {
                     let (connect, reports) = (connect.clone(), reports.clone());
                     tokio::spawn(async move {
                         let report = match switch(connect, name).await {
                             Ok(attached) => Report::Attached(Box::new(attached)),
-                            Err(e) => Report::Input(Input::SwitchFailed(e.to_string())),
+                            Err(e) => Report::input(Input::SwitchFailed(e.to_string())),
                         };
                         let _ = reports.send(report);
                     });
@@ -571,7 +578,7 @@ async fn event_loop(
                             Ok(attached) => Report::Attached(Box::new(attached)),
                             Err(e) => {
                                 tracing::info!("connecting again: {e}");
-                                Report::Input(Input::ReconnectFailed)
+                                Report::input(Input::ReconnectFailed)
                             }
                         };
                         let _ = reports.send(report);
@@ -632,7 +639,7 @@ fn send(
             },
             None => Err(LOST.to_owned()),
         };
-        let _ = reports.send(Report::Input(Input::Response { request, result }));
+        let _ = reports.send(Report::input(Input::Response { request, result }));
     });
 }
 

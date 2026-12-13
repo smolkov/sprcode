@@ -22,7 +22,8 @@ use crate::config::{self, LoadOptions};
 use crate::error::{Error, Result};
 use crate::events::State;
 use crate::protocol::{
-    self, ClientHello, ClientMessage, ErrorReply, Notice, ServerHello, ServerMessage, VERSION,
+    self, ClientHello, ClientMessage, ErrorCode, ErrorReply, Incoming, Notice, Outcome,
+    ServerHello, ServerMessage, VERSION,
 };
 use crate::provider::{self, Provider};
 use crate::session::store;
@@ -96,6 +97,9 @@ struct Shared {
     config: Mutex<UserConfig>,
     sessions: Mutex<Registry>,
     clients: Mutex<HashMap<ClientId, Outbox>>,
+    /// The connections that watch all sessions (RFC 0055).
+    watchers: crate::session::Watchers,
+    /// The largest session id given out (RFC 0055).
     next_session: AtomicU64,
     next_client: AtomicU64,
     questions: Arc<AtomicU64>,
@@ -184,8 +188,11 @@ pub async fn serve(options: Options) -> Result<()> {
         config: Mutex::new(user),
         sessions: Mutex::new(Registry::default()),
         clients: Mutex::new(HashMap::new()),
+        watchers: Arc::new(Mutex::new(HashMap::new())),
         next_session: AtomicU64::new(0),
-        next_client: AtomicU64::new(0),
+        // Connection numbers are not given out again after a restart
+        // (RFC 0055).
+        next_client: AtomicU64::new(crate::clock::now_ms()),
         questions: Arc::new(AtomicU64::new(0)),
         lsp: crate::lsp::pool::Pool::new(),
         git: options.git.clone(),
@@ -263,15 +270,32 @@ fn sweep_scratch(shared: &Shared) {
 /// made unique.
 fn load_saved(shared: &Shared) {
     let mut sessions = lock(&shared.sessions);
-    for (store, mut meta) in store::list(&shared.sessions_dir) {
+    let saved = store::list(&shared.sessions_dir);
+    // The ids in the files: new ones come after the largest (RFC 0055).
+    let mut taken = std::collections::HashSet::new();
+    let largest = saved.iter().map(|(_, meta)| meta.id).max().unwrap_or(0);
+    shared.next_session.fetch_max(largest, Ordering::Relaxed);
+    let in_files: std::collections::HashSet<u64> = saved.iter().map(|(_, m)| m.id).collect();
+    for (store, mut meta) in saved {
         let name = sessions.unique_name(&meta.name);
-        if name != meta.name {
-            meta.name.clone_from(&name);
-            if let Err(e) = store.write_meta(&meta) {
-                tracing::warn!("renaming saved session: {e}");
+        let mut changed = name != meta.name;
+        meta.name.clone_from(&name);
+        // A session of an older `sprcode`, or a copied directory, gets an
+        // id: its creation time in milliseconds, raised until free.
+        if meta.id == 0 || !taken.insert(meta.id) {
+            let mut id = meta.created.saturating_mul(1000).max(1);
+            while in_files.contains(&id) || taken.contains(&id) {
+                id += 1;
             }
+            taken.insert(id);
+            meta.id = id;
+            shared.next_session.fetch_max(id, Ordering::Relaxed);
+            changed = true;
         }
-        let id = shared.next_session.fetch_add(1, Ordering::Relaxed) + 1;
+        if changed && let Err(e) = store.write_meta(&meta) {
+            tracing::warn!("saving the name and id of a saved session: {e}");
+        }
+        let id = meta.id;
         sessions.insert(
             id,
             Entry {
@@ -282,6 +306,24 @@ fn load_saved(shared: &Shared) {
         );
     }
     tracing::info!(saved = sessions.len(), "saved sessions listed");
+}
+
+impl Shared {
+    /// A new session id (RFC 0055): now in milliseconds, raised until it is
+    /// after every id given out, so none is used again.
+    fn new_session_id(&self) -> u64 {
+        let mut last = self.next_session.load(Ordering::Relaxed);
+        loop {
+            let id = crate::clock::now_ms().max(last + 1);
+            match self
+                .next_session
+                .compare_exchange(last, id, Ordering::Relaxed, Ordering::Relaxed)
+            {
+                Ok(_) => return id,
+                Err(now) => last = now,
+            }
+        }
+    }
 }
 
 /// Whether a running session works or waits for an answer.
@@ -402,14 +444,18 @@ async fn connection(shared: Arc<Shared>, stream: UnixStream) {
     let mut reader = BufReader::new(read);
     let hello = match tokio::time::timeout(HELLO_TIMEOUT, hello(&mut reader)).await {
         Ok(Ok(hello)) => hello,
-        Ok(Err(message)) => {
-            let _ = protocol::write(&mut write, &ServerMessage::Error { message }).await;
+        Ok(Err((code, message))) => {
+            let _ = protocol::write(&mut write, &ServerMessage::Error { message, code }).await;
             return;
         }
         Err(_) => return,
     };
+    let id = shared.next_client.fetch_add(1, Ordering::Relaxed);
     let server_hello = ServerMessage::Hello(ServerHello {
         version: VERSION,
+        bridges: protocol::BRIDGES.to_vec(),
+        features: protocol::FEATURES.iter().map(|f| (*f).to_owned()).collect(),
+        connection: id,
         pid: std::process::id(),
         user: shared.user.clone(),
     });
@@ -417,7 +463,6 @@ async fn connection(shared: Arc<Shared>, stream: UnixStream) {
         return;
     }
 
-    let id = shared.next_client.fetch_add(1, Ordering::Relaxed) + 1;
     let (outbox, mut out_rx) = Outbox::new(id, hello.name.clone());
     let closed = outbox.closed();
     lock(&shared.clients).insert(id, outbox.clone());
@@ -442,25 +487,41 @@ async fn connection(shared: Arc<Shared>, stream: UnixStream) {
     loop {
         let message = tokio::select! {
             () = closed.cancelled() => break,
-            message = protocol::read::<ClientMessage, _>(&mut reader) => message,
+            message = protocol::read::<Value, _>(&mut reader) => message,
         };
-        match message {
-            Ok(Some(ClientMessage::Request { id, request })) => {
-                if let Some(result) = conn.request(id, request).await {
+        let incoming = match message {
+            Ok(Some(value)) => protocol::incoming(value),
+            Ok(None) => break,
+            Err(e) => Err(e.to_string()),
+        };
+        match incoming {
+            Ok(Incoming::Request { id, request }) => {
+                if let Some(result) = conn.request(id, *request).await {
                     conn.outbox
                         .send_always(ServerMessage::Response { id, result });
                 }
             }
-            Ok(Some(ClientMessage::Hello(_))) => {
-                conn.outbox.send_always(ServerMessage::Error {
-                    message: "hello sent twice".to_owned(),
+            Ok(Incoming::Refused { id, error }) => {
+                tracing::debug!(client = %hello.name, "request refused: {}", error.message);
+                conn.outbox.send_always(ServerMessage::Response {
+                    id,
+                    result: Outcome::Error(error),
                 });
             }
-            Ok(None) => break,
-            Err(e) => {
-                tracing::debug!(client = %hello.name, "bad message: {e}");
+            Ok(Incoming::Hello) => {
                 conn.outbox.send_always(ServerMessage::Error {
-                    message: e.to_string(),
+                    message: "hello sent twice".to_owned(),
+                    code: ErrorCode::Invalid,
+                });
+            }
+            Ok(Incoming::Ignored(kind)) => {
+                tracing::debug!(client = %hello.name, "message of unknown type `{kind}` ignored");
+            }
+            Err(message) => {
+                tracing::debug!(client = %hello.name, "bad message: {message}");
+                conn.outbox.send_always(ServerMessage::Error {
+                    message,
+                    code: ErrorCode::Invalid,
                 });
                 break;
             }
@@ -473,6 +534,7 @@ async fn connection(shared: Arc<Shared>, stream: UnixStream) {
         }
     }
     lock(&shared.clients).remove(&id);
+    lock(&shared.watchers).remove(&id);
     // Let the writer send what is queued (an error, the last response).
     drop(conn);
     let _ = tokio::time::timeout(Duration::from_millis(200), writer).await;
@@ -482,22 +544,45 @@ async fn connection(shared: Arc<Shared>, stream: UnixStream) {
 /// Reads the client's hello and checks its version.
 async fn hello(
     reader: &mut BufReader<tokio::net::unix::OwnedReadHalf>,
-) -> std::result::Result<ClientHello, String> {
+) -> std::result::Result<ClientHello, (ErrorCode, String)> {
+    let invalid = |message: String| (ErrorCode::Invalid, message);
     let value: Value = match protocol::read(reader).await {
         Ok(Some(value)) => value,
-        Ok(None) => return Err("no hello".to_owned()),
-        Err(e) => return Err(e.to_string()),
+        Ok(None) => return Err(invalid("no hello".to_owned())),
+        Err(e) => return Err(invalid(e.to_string())),
     };
-    let version = value.get("version").and_then(Value::as_u64);
-    if version != Some(u64::from(VERSION)) {
-        let theirs = version.map_or_else(|| "none".to_owned(), |v| v.to_string());
-        return Err(version_mismatch(VERSION, &theirs));
+    let bridge = value
+        .get("bridge")
+        .filter(|_| value.get("kind").and_then(Value::as_str) == Some("bridge"));
+    if let Some(bridge) = bridge {
+        // A bridge speaks a contract, not the exact version (RFC 0055).
+        if !bridge
+            .as_u64()
+            .is_some_and(|b| protocol::BRIDGES.iter().any(|&known| u64::from(known) == b))
+        {
+            return Err((ErrorCode::Unsupported, bridge_mismatch(bridge)));
+        }
+    } else {
+        let version = value.get("version").and_then(Value::as_u64);
+        if version != Some(u64::from(VERSION)) {
+            let theirs = version.map_or_else(|| "none".to_owned(), |v| v.to_string());
+            return Err((ErrorCode::Version, version_mismatch(VERSION, &theirs)));
+        }
     }
     match serde_json::from_value(value) {
         Ok(ClientMessage::Hello(hello)) => Ok(hello),
-        Ok(_) => Err("the first message must be hello".to_owned()),
-        Err(e) => Err(format!("invalid hello: {e}")),
+        Ok(_) => Err(invalid("the first message must be hello".to_owned())),
+        Err(e) => Err(invalid(format!("invalid hello: {e}"))),
     }
+}
+
+/// The error for a bridge version this server does not speak.
+fn bridge_mismatch(bridge: &Value) -> String {
+    let spoken: Vec<String> = protocol::BRIDGES.iter().map(u32::to_string).collect();
+    format!(
+        "this server speaks bridge version {}, not {bridge}",
+        spoken.join(", ")
+    )
 }
 
 /// The error for clients and servers of different versions.

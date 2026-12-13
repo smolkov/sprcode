@@ -443,7 +443,14 @@ mod tests {
         ));
         assert!(matches!(
             parse(&["ls", "--json"]).command,
-            Some(Command::Ls(Ls { json: true }))
+            Some(Command::Ls(Ls {
+                json: true,
+                label: None
+            }))
+        ));
+        assert!(matches!(
+            parse(&["ls", "--label", "ri3"]).command,
+            Some(Command::Ls(Ls { json: false, label: Some(l) })) if l == "ri3"
         ));
         assert!(matches!(
             parse(&["models"]).command,

@@ -275,6 +275,7 @@ mod tests {
         let arguments = json!({ "questions": questions });
         let asked = ask_user::check(&arguments).unwrap();
         Question {
+            plain: String::new(),
             id: "q1".into(),
             session: SessionRef::default(),
             opened: 0,

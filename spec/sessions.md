@@ -215,6 +215,12 @@ Every question has:
 | `turn` | Number of the turn, and how many model requests and tool calls it has used. |
 | `summary` | One line for lists and notifications, e.g. `run_command: cargo test parse` or `edit_file: src/parse.rs (lines 12–14)`. |
 | `choices` | The answers this question accepts (see below). |
+| `plain` | The question as `sprcode chat` shows it, plain text without colours, at most 64 KiB (cut at a line, with a last line `… cut`); for a client that does not know the `kind` or its details (RFC 0055). Made when the question is sent to a client; the log does not keep it. |
+
+A client that does not know a question's `kind` or details shows `summary`
+and `plain` and may answer with any of its `choices` that needs no data:
+`allow`, `deny`, `cancel`, `continue`, `stop`, `decline`. The others
+(`allow_always`, `deny_message`, `reply`) need the details.
 
 A permission question also has:
 
@@ -311,6 +317,33 @@ Sessions are managed with `sprcode`, `sprcode new`, `sprcode attach`, `sprcode l
 
 ## Persistence
 
+### Ids and event numbers
+
+A session's `id` (RFC 0055) is its creation time in milliseconds, raised
+until it is after every id given out, and is never given out again; it is
+saved in `session.json` and stays over server restarts. A session saved by
+an older `sprcode`, and a copied directory whose id another session has,
+gets one when the server first lists it: its creation time in milliseconds,
+raised until free, written back. An import is another session with an id
+of its own. Events name the session by its id, as names can change.
+
+Each event has `seq`, its number in the session, from 1 and rising; the
+streamed pieces (`text_delta`, a command's output) have one too, though the
+log does not keep them, so a resumed log has gaps. Lines of an older
+`sprcode` are numbered in order, after the line before them. So that a
+crash during a streamed answer cannot give a number twice, a session
+reserves numbers 1000 at a time in `session.json` (`seq_reserved`) before
+it uses them; a resume goes on after the reserved ones and after the last
+saved line. If saving fails, this does not hold. The `text_delta` made up
+before each saved `text_done` of a resumed log has no number.
+
+`attach` with `since` sends only the events with a larger number, and
+leaves out those without one; its response says `replay: "since"`. A
+`since` beyond the last event (a number of a server before a crash, another
+session) gets the whole log and `replay: "full"`, as an `attach` without
+it does. The TUI and `sprcode chat` ask for the whole log: their reconnect
+rebuilds everything from it.
+
 Every session of the server is saved as it goes, so it survives a server
 stop, a crash or a reboot. `sprcode run` sessions are not saved. The
 [scratch directory](#scratch-directory) is not part of the saved session.
@@ -325,10 +358,10 @@ also queued messages; the values stay in the server's memory only.
 
   | File | Content | Written |
   |------|---------|---------|
-  | `session.json` | Format version, `sprcode` version, name, workspace, `provider/model`, created and updated time, number of turns, queued messages, tokens used (`usage`). | Replaced atomically (temporary file, then rename) on every change. |
+  | `session.json` | Format version, `sprcode` version, the session's `id`, name, workspace, `provider/model`, created and updated time, number of turns, queued messages, tokens used (`usage`), `seq_reserved`, the event numbers given out or reserved, and `labels` (RFC 0055, see [`protocol.md`](protocol.md), "Bridges"), `client_ids`, the last 64 `client_id`s of `send` (not exported; see [`protocol.md`](protocol.md), "Bridges"). | Replaced atomically (temporary file, then rename) on every change. |
   | `history.jsonl` | What the model sees: each message (text, tool calls, tool results), full tool outputs that were cut for the model, and allow rules added by `always` answers (as text). | Appended as the agent adds them. |
   | `images/` | The images of the messages (RFC 0034), one file `<sha256>.<ext>` per image, mode `0600`; `history.jsonl`, `events.jsonl` and the queue name them by hash. A file that went missing makes the image a note for the model. | Written before the line that names it, once per hash. |
-  | `events.jsonl` | What clients see: the event log. Streamed text is kept as whole blocks (`text_done`), a command's live output only as the call's final result; `ended` is not kept. Each line has `at`, the time it was logged in milliseconds since 1970. | Appended as events happen. |
+  | `events.jsonl` | What clients see: the event log. Streamed text is kept as whole blocks (`text_done`), a command's live output only as the call's final result; `ended` is not kept. Each line has `at`, the time it was logged in milliseconds since 1970, and `seq`, its number (see "Ids and event numbers"). An event this `sprcode` does not know fails the load: it may hold rules. | Appended as events happen. |
 
   Token totals are written after each model request. On resume they are summed
   from the log, which is the truth: this covers a session of an older `sprcode` (it
@@ -354,7 +387,7 @@ also queued messages; the values stay in the server's memory only.
   file of a newer format than the running `sprcode` reads is refused and left
   untouched.
 - **Statistics:** the session counts every event as it publishes it, for
-  `session_status` (see [`architecture.md`](architecture.md), "Protocol").
+  `session_status` (see [`protocol.md`](protocol.md)).
   Images made by an image model are counted per model (`images`, RFC 0047). On
   resume, and for a saved session, which is not resumed for it, the log is
   counted again: it is the truth, and the counts are not saved. A line without

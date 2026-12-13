@@ -108,7 +108,7 @@ async fn the_state_after_start_and_after_a_command() {
     status_until(&mut poll, |s| branch(s) == Some("feature")).await;
 
     // The list has it too.
-    let list = match poll.request(Request::List).await.unwrap() {
+    let list = match poll.request(Request::List { label: None }).await.unwrap() {
         Payload::Sessions { sessions } => sessions,
         other => panic!("{other:?}"),
     };

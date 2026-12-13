@@ -133,7 +133,8 @@ When a spec file is added, renamed or removed, update this table and
 | [`readme.md`](readme.md) | draft | This file: purpose, goals, terms, index, open questions. |
 | [`SUMMARY.md`](SUMMARY.md) | — | Table of contents for mdBook. |
 | [`book.toml`](book.toml) | — | mdBook configuration. |
-| [`architecture.md`](architecture.md) | draft | Roles (client, server, one-shot), components and layers, project tree, state ownership, protocol messages and events, data flow of a turn, concurrency, trust boundaries, errors. |
+| [`architecture.md`](architecture.md) | draft | Roles (client, server, one-shot), components and layers, project tree, state ownership, data flow of a turn, concurrency, trust boundaries, errors. |
+| [`protocol.md`](protocol.md) | draft | Messages between clients and the server: `hello`, requests, responses, events, notices, errors and their codes; the bridge contract for programs released apart from `sprcode`. |
 | [`security.md`](security.md) | draft | Threat model: assets, attackers, entry points and their guards, accepted risks, the checklist for new features, findings of the reviews. |
 | [`command.md`](command.md) | draft | All command-line commands: syntax, options, output, exit codes. |
 | [`command-chat.md`](command-chat.md) | draft | `sprcode chat`: the conversation, questions, the list and the script form. |

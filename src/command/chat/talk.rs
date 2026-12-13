@@ -144,11 +144,12 @@ const CLIENT_NAME: &str = "sprcode chat";
 async fn attach(client: &mut Client, name: &str) -> Result<SessionInfo> {
     let session = match client
         .request(Request::Attach {
+            since: None,
             session: name.to_owned(),
         })
         .await?
     {
-        Payload::Session { session } => *session,
+        Payload::Session { session, .. } => *session,
         other => return Err(unexpected(&other)),
     };
     note(&format!(
@@ -408,6 +409,7 @@ impl Talk {
                     session,
                     replay: true,
                     event,
+                    ..
                 } if session == self.session.id => match &event {
                     SessionEvent::Usage { .. } => self.count(&event),
                     SessionEvent::Question(q) => open = Some((**q).clone()),
@@ -531,6 +533,7 @@ impl Talk {
             "new" => match new_words(argument) {
                 Ok((name, model)) => {
                     let request = Request::New {
+                        labels: Vec::new(),
                         workspace: self.session.path.clone(),
                         name,
                         model,
@@ -638,9 +641,15 @@ impl Talk {
                 }
                 Notice::ConfigReloaded => self.note("configuration reloaded"),
                 Notice::Stopping => self.note("the server is stopping"),
-                Notice::SessionCreated { .. } => {}
+                Notice::SessionCreated { .. } | Notice::Unknown
+                // Only for watchers; this client does not watch.
+                | Notice::SessionState { .. }
+                | Notice::QuestionOpened { .. }
+                | Notice::QuestionClosed { .. }
+                | Notice::SessionEnded { .. } => {}
             },
-            ServerMessage::Error { message } => return Err(Error::Failed(message)),
+            ServerMessage::Error { message, .. } => return Err(Error::Failed(message)),
+            ServerMessage::Unknown => tracing::warn!("unknown message from the server"),
             ServerMessage::Hello(_) | ServerMessage::Response { .. } => {}
         }
         Ok(Flow::Go)
@@ -668,7 +677,7 @@ impl Talk {
                 if self.dialog.as_ref().is_some_and(|d| d.question().id == *id) {
                     self.dialog = None;
                     let text = match closed {
-                        Closed::Answered { answer, by } => {
+                        Closed::Answered { answer, by, .. } => {
                             format!("answered in {by}: {}", answer.choice().name())
                         }
                         Closed::Cancelled => "question closed: the turn was cancelled".to_owned(),
@@ -724,6 +733,7 @@ impl Talk {
         self.conversation.sent(text);
         self.session.state = State::Working;
         let request = Request::Send {
+            client_id: None,
             session: self.session.name.clone(),
             text: text.to_owned(),
             images: Vec::new(),
@@ -1048,6 +1058,7 @@ mod tests {
 
     fn info(id: u64, name: &str) -> SessionInfo {
         SessionInfo {
+            labels: Vec::new(),
             id,
             name: name.into(),
             workspace: "~/ws".into(),

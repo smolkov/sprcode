@@ -342,6 +342,7 @@ fn scratch_files_are_apart_from_the_changes() {
 fn hidden_secrets_are_counted() {
     let mut c = Collector::default();
     c.event(&SessionEvent::UserMessage {
+        origin: Default::default(),
         text: "key [secret: env K #0a0a]".into(),
         images: Vec::new(),
     });

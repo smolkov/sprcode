@@ -19,9 +19,10 @@ use tokio::task::{JoinError, JoinHandle};
 use tokio_util::sync::CancellationToken;
 
 use crate::config::Model;
-use crate::events::{Answer, EventSink, Question, Reply, SessionEvent, SessionRef, State};
+use crate::events::{Answer, Closed, EventSink, Question, Reply, SessionEvent, SessionRef, State};
 use crate::protocol::{
-    ClientInfo, ErrorReply, Outcome, Payload, ServerMessage, SessionInfo, Stats,
+    ClientInfo, ErrorCode, ErrorReply, Notice, Outcome, Payload, Replay, ServerMessage,
+    SessionInfo, Stats,
 };
 use crate::provider::Provider;
 use crate::skills::Active;
@@ -36,6 +37,18 @@ pub use store::{Meta, Store};
 
 const GONE: &str = "the session has ended";
 
+/// A connection that watches all sessions (RFC 0055).
+#[derive(Debug, Clone)]
+pub struct Watcher {
+    pub outbox: Outbox,
+    /// Whether it answers questions; one that does not gets them without
+    /// choices.
+    pub answers: bool,
+}
+
+/// The watchers of the server, shared by its sessions.
+pub type Watchers = Arc<std::sync::Mutex<HashMap<ClientId, Watcher>>>;
+
 /// What a new or resumed session starts with.
 pub struct Spec {
     pub id: u64,
@@ -47,10 +60,17 @@ pub struct Spec {
     pub agent: Runner,
     /// The event log so far, if resumed.
     pub log: Vec<SessionEvent>,
+    /// The number of each event of `log` (RFC 0055); `None` for one that has
+    /// none (the `text_delta` made up before a saved `text_done`).
+    pub seqs: Vec<Option<u64>>,
+    /// The number the next event gets.
+    pub next_seq: u64,
     /// Counted from the log, with its times.
     pub stats: Stats,
     /// Where the git state is read (RFC 0050); `None` never reads it.
     pub git: Option<GitSource>,
+    /// Who gets the session's state and questions without attaching.
+    pub watchers: Watchers,
 }
 
 /// What a running session says about itself for `session_status`.
@@ -89,12 +109,21 @@ enum Msg {
         /// The id of the attach request; the session sends its response
         /// before the log, so the client gets them in order.
         request: u64,
+        /// Only events after this number (RFC 0055).
+        since: Option<u64>,
     },
     Detach {
         client: ClientId,
     },
+    /// Sends a new watcher the session's state and open question.
+    Watch {
+        watcher: Watcher,
+        reply: oneshot::Sender<()>,
+    },
     Send {
         input: UserInput,
+        /// `true` when its `client_id` was seen before: not queued.
+        reply: oneshot::Sender<bool>,
     },
     Cancel,
     SetModel {
@@ -132,7 +161,8 @@ enum Msg {
         question: String,
         answer: Answer,
         by: String,
-        reply: oneshot::Sender<Result<(), String>>,
+        connection: ClientId,
+        reply: oneshot::Sender<Result<(), ErrorReply>>,
     },
     Info {
         reply: oneshot::Sender<SessionInfo>,
@@ -178,11 +208,19 @@ impl SessionHandle {
 
     /// Attaches a client: the session sends the response to request
     /// `request`, then its event log, then live events.
-    pub fn attach(&self, outbox: Outbox, answers: bool, request: u64) -> Result<(), String> {
+    /// With `since`, the log only after that event number (RFC 0055).
+    pub fn attach(
+        &self,
+        outbox: Outbox,
+        answers: bool,
+        request: u64,
+        since: Option<u64>,
+    ) -> Result<(), String> {
         self.send(Msg::Attach {
             outbox,
             answers,
             request,
+            since,
         })
     }
 
@@ -190,9 +228,22 @@ impl SessionHandle {
         let _ = self.send(Msg::Detach { client });
     }
 
+    /// Sends a new watcher the session's state and open question; returns
+    /// once they are queued (RFC 0055).
+    pub async fn watch(&self, watcher: Watcher) {
+        let (reply, rx) = oneshot::channel();
+        if self.send(Msg::Watch { watcher, reply }).is_ok() {
+            let _ = rx.await;
+        }
+    }
+
     /// A user message: starts a turn, or is queued while one runs.
-    pub fn message(&self, input: UserInput) -> Result<(), String> {
-        self.send(Msg::Send { input })
+    /// Returns `true` for a retry of a message with a `client_id` the
+    /// session already had, which is not queued again (RFC 0055).
+    pub async fn message(&self, input: UserInput) -> Result<bool, String> {
+        let (reply, rx) = oneshot::channel();
+        self.send(Msg::Send { input, reply })?;
+        rx.await.map_err(|_| GONE.to_owned())
     }
 
     pub fn cancel(&self) -> Result<(), String> {
@@ -268,15 +319,23 @@ impl SessionHandle {
 
     /// Answers question `question`; `Ok` once the answer counted, `Err`
     /// with the reason it did not.
-    pub async fn answer(&self, question: String, answer: Answer, by: String) -> Result<(), String> {
+    pub async fn answer(
+        &self,
+        question: String,
+        answer: Answer,
+        by: String,
+        connection: ClientId,
+    ) -> Result<(), ErrorReply> {
         let (reply, rx) = oneshot::channel();
         self.send(Msg::Answer {
             question,
             answer,
             by,
+            connection,
             reply,
-        })?;
-        rx.await.unwrap_or_else(|_| Err(GONE.to_owned()))
+        })
+        .map_err(error)?;
+        rx.await.unwrap_or_else(|_| Err(gone()))
     }
 
     pub async fn info(&self) -> Option<SessionInfo> {
@@ -424,6 +483,9 @@ struct Actor {
     activity: Option<String>,
     queue: VecDeque<UserInput>,
     log: Vec<SessionEvent>,
+    /// The number of each event of `log` (RFC 0055).
+    seqs: Vec<Option<u64>>,
+    next_seq: u64,
     stats: Stats,
     clients: HashMap<ClientId, Client>,
     questions: Questions,
@@ -442,6 +504,7 @@ struct Actor {
     /// The git state of the workspace (RFC 0050).
     git: GitWatch,
     git_rx: mpsc::UnboundedReceiver<git::Done>,
+    watchers: Watchers,
 }
 
 impl Actor {
@@ -512,6 +575,8 @@ impl Actor {
             activity: None,
             queue,
             log: spec.log,
+            seqs: spec.seqs,
+            next_seq: spec.next_seq.max(1),
             stats: spec.stats,
             clients: HashMap::new(),
             questions: Questions::default(),
@@ -524,10 +589,13 @@ impl Actor {
             tools_env,
             git,
             git_rx,
+            watchers: spec.watchers,
         }
     }
 
     async fn run(mut self) {
+        // A resumed session is no longer `saved` for the watchers.
+        self.notify_state();
         // Messages queued before a stop run now.
         self.next_turn();
         self.git.trigger(true);
@@ -582,15 +650,40 @@ impl Actor {
                 outbox,
                 answers,
                 request,
-            } => self.attach(outbox, answers, request),
+                since,
+            } => self.attach(outbox, answers, request, since),
             Msg::Detach { client } => {
                 self.clients.remove(&client);
             }
-            Msg::Send { input } => {
+            Msg::Watch { watcher, reply } => {
+                watcher.outbox.send(ServerMessage::Notice {
+                    notice: self.state_notice(),
+                });
+                if let Some(question) = self.questions.current() {
+                    watcher.outbox.send(ServerMessage::Notice {
+                        notice: self.question_notice(question, watcher.answers),
+                    });
+                }
+                let _ = reply.send(());
+            }
+            Msg::Send { input, reply } => {
+                if let Some(id) = &input.origin.client_id {
+                    if self.meta.client_ids.contains(id) {
+                        let _ = reply.send(true);
+                        return Flow::Go;
+                    }
+                    self.meta.client_ids.push_back(id.clone());
+                    while self.meta.client_ids.len() > store::CLIENT_IDS {
+                        self.meta.client_ids.pop_front();
+                    }
+                }
                 self.queue.push_back(input);
+                // Both write `session.json`, with the id, before the reply:
+                // a retry after a restart is safe too.
                 if !self.next_turn() {
                     self.save_meta();
                 }
+                let _ = reply.send(false);
             }
             Msg::Cancel => {
                 if let Some(turn) = &self.turn {
@@ -666,17 +759,20 @@ impl Actor {
                 self.save_meta();
                 self.questions.rename(&name);
                 self.publish(SessionEvent::Renamed { name });
+                self.notify_state();
             }
             Msg::Answer {
                 question,
                 answer,
                 by,
+                connection,
                 reply,
             } => self.questions.answer(
                 Pending {
                     question,
                     answer,
                     by,
+                    connection,
                     reply,
                 },
                 &self.meta.name,
@@ -777,7 +873,7 @@ impl Actor {
             self.id,
             self.state,
             self.queue.len(),
-            self.questions.current().cloned(),
+            self.questions.current().map(wire_question),
         );
         info.running = self
             .activity
@@ -791,16 +887,31 @@ impl Actor {
         info
     }
 
-    fn attach(&mut self, outbox: Outbox, answers: bool, request: u64) {
+    fn attach(&mut self, outbox: Outbox, answers: bool, request: u64, since: Option<u64>) {
+        // `since` beyond the last event: the client knows another log (the
+        // server's numbers before a crash, another session), so all of it.
+        let last = self.seqs.iter().flatten().max().copied().unwrap_or(0);
+        let since = since.filter(|&since| since <= last);
         outbox.send_always(ServerMessage::Response {
             id: request,
             result: Outcome::Ok(Payload::Session {
                 session: Box::new(self.info()),
+                replay: Some(if since.is_some() {
+                    Replay::Since
+                } else {
+                    Replay::Full
+                }),
             }),
         });
-        for event in &self.log {
+        for (event, seq) in self.log.iter().zip(&self.seqs) {
+            if let Some(since) = since
+                && seq.is_none_or(|seq| seq <= since)
+            {
+                continue;
+            }
             outbox.send_always(ServerMessage::Event {
                 session: self.id,
+                seq: *seq,
                 replay: true,
                 event: for_client(event, answers),
             });
@@ -808,20 +919,93 @@ impl Actor {
         self.clients.insert(outbox.id, Client { outbox, answers });
     }
 
+    /// The watchers now.
+    fn watchers(&self) -> Vec<Watcher> {
+        crate::sync::lock(&self.watchers)
+            .values()
+            .cloned()
+            .collect()
+    }
+
+    /// Sends a notice to every watcher.
+    fn notify(&self, notice: &Notice) {
+        for watcher in self.watchers() {
+            watcher.outbox.send(ServerMessage::Notice {
+                notice: notice.clone(),
+            });
+        }
+    }
+
+    /// Tells the watchers the session's state (RFC 0055).
+    fn notify_state(&self) {
+        self.notify(&self.state_notice());
+    }
+
+    fn state_notice(&self) -> Notice {
+        Notice::SessionState {
+            session: self.id,
+            name: self.meta.name.clone(),
+            state: self.state,
+            labels: self.meta.labels.clone(),
+        }
+    }
+
+    /// A question for a watcher: with its plain text, without choices for
+    /// one that does not answer.
+    fn question_notice(&self, question: &Question, answers: bool) -> Notice {
+        let mut question = wire_question(question);
+        if !answers {
+            question.choices.clear();
+        }
+        Notice::QuestionOpened {
+            session: self.id,
+            question: Box::new(question),
+        }
+    }
+
+    /// The next event number; reserves the next block in `session.json`
+    /// first when it is used up, so a resume after a crash never gives a
+    /// number twice (RFC 0055).
+    fn take_seq(&mut self) -> u64 {
+        let seq = self.next_seq;
+        self.next_seq += 1;
+        if seq > self.meta.seq_reserved {
+            self.meta.seq_reserved = seq + store::SEQ_BLOCK - 1;
+            self.write_meta();
+        }
+        seq
+    }
+
     /// Adds an event to the log and sends it to every attached client.
     fn publish(&mut self, mut event: SessionEvent) {
         self.activity = activity::next(self.activity.as_deref(), &event);
         match &mut event {
-            SessionEvent::State { state } => self.state = *state,
+            SessionEvent::State { state } => {
+                self.state = *state;
+                self.notify_state();
+            }
             SessionEvent::Question(question) => {
                 question.session = SessionRef {
                     name: self.meta.name.clone(),
                     workspace: self.meta.place.clone(),
                 };
                 self.questions.opened((**question).clone());
+                for watcher in self.watchers() {
+                    watcher.outbox.send(ServerMessage::Notice {
+                        notice: self.question_notice(question, watcher.answers),
+                    });
+                }
             }
             SessionEvent::QuestionClosed { id, closed } => {
+                if let Closed::Answered { connection, .. } = closed {
+                    *connection = self.questions.answering(id);
+                }
                 self.questions.closed(id, closed);
+                self.notify(&Notice::QuestionClosed {
+                    session: self.id,
+                    id: id.clone(),
+                    closed: Box::new(closed.clone()),
+                });
             }
             SessionEvent::ToolCall(call) if git::changes(&call.name, call.state) => {
                 self.git.trigger(false);
@@ -829,9 +1013,11 @@ impl Actor {
             SessionEvent::TurnEnd(_) => self.git.turn_ended(),
             _ => {}
         }
+        let seq = self.take_seq();
         for client in self.clients.values() {
             client.outbox.send(ServerMessage::Event {
                 session: self.id,
+                seq: Some(seq),
                 replay: false,
                 event: for_client(&event, client.answers),
             });
@@ -840,24 +1026,26 @@ impl Actor {
         // log has the count and the next resume sums it.
         let at = crate::clock::now_ms();
         self.stats.count(&event, Some(at));
-        self.save_event(&event, at);
+        self.save_event(&event, at, seq);
         if matches!(event, SessionEvent::Usage { .. }) {
             self.meta.usage.count(&event);
             self.save_meta();
         }
         self.log.push(event);
+        self.seqs.push(Some(seq));
     }
 
     /// Appends an event to the saved log. `ended` is never saved: a
     /// killed session's files are deleted, a stopped server's sessions
     /// are resumed.
-    fn save_event(&mut self, event: &SessionEvent, at: u64) {
+    fn save_event(&mut self, event: &SessionEvent, at: u64, seq: u64) {
         if matches!(event, SessionEvent::Ended { .. }) {
             return;
         }
         let result = match &self.store {
             Some(store) => store.append_stamped(&store::Stamped {
                 at: Some(at),
+                seq: Some(seq),
                 event: event.clone(),
             }),
             None => return,
@@ -888,6 +1076,7 @@ impl Actor {
                     None => input.text.clone(),
                 },
                 images: input.images.clone(),
+                origin: input.origin.clone(),
             })
             .collect();
         // The images of queued messages are saved before the meta that
@@ -919,14 +1108,19 @@ impl Actor {
         let event = SessionEvent::Notice {
             text: format!("cannot save the session: {error}; it goes on in memory"),
         };
+        // Not reserved: saving fails, so the numbers cannot be kept anyway.
+        let seq = self.next_seq;
+        self.next_seq += 1;
         for client in self.clients.values() {
             client.outbox.send(ServerMessage::Event {
                 session: self.id,
+                seq: Some(seq),
                 replay: false,
                 event: event.clone(),
             });
         }
         self.log.push(event);
+        self.seqs.push(Some(seq));
     }
 
     fn handle_ask(&mut self, msg: AskMsg) {
@@ -1011,7 +1205,12 @@ impl Actor {
     }
 
     fn finish(&mut self, reason: &str) {
-        self.questions.end(GONE);
+        self.questions.end(&gone());
+        self.notify(&Notice::SessionEnded {
+            session: self.id,
+            name: self.meta.name.clone(),
+            reason: reason.to_owned(),
+        });
         self.publish(SessionEvent::Ended {
             reason: reason.to_owned(),
         });
@@ -1019,17 +1218,27 @@ impl Actor {
     }
 }
 
-/// The event as a client gets it: clients that only watch see a question
-/// without choices.
+/// The event as a client gets it: a question with its text (RFC 0055),
+/// and without choices for clients that only watch.
 fn for_client(event: &SessionEvent, answers: bool) -> SessionEvent {
     match event {
-        SessionEvent::Question(question) if !answers => {
-            let mut question = question.clone();
-            question.choices.clear();
+        SessionEvent::Question(question) => {
+            let mut question = Box::new(wire_question(question));
+            if !answers {
+                question.choices.clear();
+            }
             SessionEvent::Question(question)
         }
         other => other.clone(),
     }
+}
+
+/// A question as it goes on the wire: with `plain`, its text, which the
+/// log does not keep (RFC 0055).
+fn wire_question(question: &Question) -> Question {
+    let mut question = question.clone();
+    question.plain = crate::text::wire_text(&question);
+    question
 }
 
 async fn join(turn: &mut Option<Turn>) -> Result<Runner, JoinError> {
@@ -1049,5 +1258,15 @@ fn join_error(e: &JoinError) -> String {
 
 /// The error reply for a request to a session that has ended.
 pub fn gone() -> ErrorReply {
-    ErrorReply::failed(GONE)
+    ErrorReply::new(ErrorCode::SessionEnded, GONE)
+}
+
+/// The error reply for an error of a [`SessionHandle`]: `session_ended`
+/// when the session is gone, otherwise `failed`.
+pub fn error(message: String) -> ErrorReply {
+    if message == GONE {
+        gone()
+    } else {
+        ErrorReply::failed(message)
+    }
 }

@@ -121,4 +121,7 @@ Sections that do not apply may be left out.
 | [0053](0053-gitlab-pipeline-parity.md) | GitLab pipeline with the behaviour of the GitHub pipelines | accepted |
 | [0051](0051-rename-to-sprcode.md) | Rename `codeagent` to `sprcode` | done |
 | [0052](0052-clearer-session-row.md) | Clearer session row | done |
+| [0054](0054-external-clients-and-tools.md) | MCP tools | draft |
+| [0055](0055-stable-client-api.md) | Stable client API | done |
 | [0056](0056-background-commands-panel.md) | Background commands in the status row | done |
+| [0057](0057-mcp-client.md) | MCP client | draft |

@@ -87,6 +87,18 @@ pub struct ToolCallEvent {
     pub details: Option<Box<Details>>,
 }
 
+/// Where a user message came from (RFC 0055); empty for one of
+/// `sprcode run` and of an older `sprcode`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Origin {
+    /// The connection that sent it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection: Option<u64>,
+    /// The client's id that makes a retried `send` safe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_id: Option<String>,
+}
+
 /// How a turn ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -126,6 +138,9 @@ pub enum SessionEvent {
         /// The images of the message, without their bytes (RFC 0034).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         images: Vec<crate::image::Numbered>,
+        /// Where it came from (RFC 0055).
+        #[serde(flatten)]
+        origin: Origin,
     },
     TextDelta {
         text: String,
@@ -218,6 +233,10 @@ pub enum SessionEvent {
     Ended {
         reason: String,
     },
+    /// An event this client does not know (RFC 0055): a newer server's.
+    /// Never in a saved log: loading one fails.
+    #[serde(other)]
+    Unknown,
 }
 
 /// The notice for a `retry` event: `retrying (2/3): rate limited`.

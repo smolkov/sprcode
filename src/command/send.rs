@@ -58,6 +58,7 @@ impl Execute for Send {
             };
             client
                 .request(Request::Send {
+                    client_id: None,
                     session,
                     text,
                     images: Vec::new(),

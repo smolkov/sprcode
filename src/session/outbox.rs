@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use crate::protocol::ServerMessage;
+use crate::protocol::{ErrorCode, ServerMessage};
 
 /// Live messages a client may have waiting before the server drops it
 /// (see `spec/architecture.md`, "Concurrency").
@@ -61,6 +61,19 @@ impl Outbox {
         if self.queued.load(Ordering::Relaxed) >= self.max {
             if !self.closed.is_cancelled() {
                 tracing::warn!(client = %self.name, "client too slow; closing its connection");
+                // Said last, so the client knows to come back with
+                // `attach since` (RFC 0055).
+                self.queued.fetch_add(1, Ordering::Relaxed);
+                let lagging = ServerMessage::Error {
+                    message: format!(
+                        "more than {} messages waited for this client; connect again",
+                        self.max
+                    ),
+                    code: ErrorCode::Lagging,
+                };
+                if self.tx.send(lagging).is_err() {
+                    self.queued.fetch_sub(1, Ordering::Relaxed);
+                }
                 self.closed.cancel();
             }
             return;
@@ -90,5 +103,39 @@ impl OutboxReceiver {
         let message = self.rx.recv().await?;
         self.queued.fetch_sub(1, Ordering::Relaxed);
         Some(message)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::Notice;
+
+    #[tokio::test]
+    async fn a_client_too_far_behind_is_told_and_closed() {
+        let (outbox, mut rx) = Outbox::with_limit(1, "slow".into(), 2);
+        for _ in 0..3 {
+            outbox.send(ServerMessage::Notice {
+                notice: Notice::Stopping,
+            });
+        }
+        assert!(outbox.closed().is_cancelled());
+        // Nothing more after the error, not even a response.
+        outbox.send_always(ServerMessage::Notice {
+            notice: Notice::Stopping,
+        });
+        drop(outbox);
+        let mut got = Vec::new();
+        while let Some(message) = rx.recv().await {
+            got.push(message);
+        }
+        assert_eq!(got.len(), 3, "{got:?}");
+        assert!(matches!(
+            got.last(),
+            Some(ServerMessage::Error {
+                code: ErrorCode::Lagging,
+                ..
+            })
+        ));
     }
 }

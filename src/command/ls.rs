@@ -17,6 +17,9 @@ pub struct Ls {
     /// Print a JSON array instead of the table.
     #[arg(long)]
     pub json: bool,
+    /// Only the sessions with this label.
+    #[arg(long, value_name = "LABEL")]
+    pub label: Option<String>,
 }
 
 impl Execute for Ls {
@@ -25,7 +28,11 @@ impl Execute for Ls {
     }
 
     fn run(&self, ctx: &Context) -> Result<()> {
-        let sessions = with_client(ctx, true, async |client| client.list().await)?;
+        let label = self.label.clone();
+        let sessions = with_client(ctx, true, async |client| match label {
+            Some(label) => client.list_labelled(label).await,
+            None => client.list().await,
+        })?;
         let text = if self.json {
             let list: Vec<Value> = sessions.iter().map(json_of).collect();
             format!("{}\n", Value::Array(list))
@@ -58,6 +65,7 @@ fn json_of(s: &SessionInfo) -> Value {
         "workspace": s.path,
         "model": s.model,
         "agent": s.agent,
+        "labels": s.labels,
         "state": state_name(s.state),
         "created": s.created,
         "queued": s.queued,
@@ -83,6 +91,7 @@ mod tests {
 
     fn session() -> SessionInfo {
         SessionInfo {
+            labels: Vec::new(),
             id: 1,
             name: "s".into(),
             workspace: "~/ws".into(),

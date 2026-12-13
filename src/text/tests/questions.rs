@@ -123,6 +123,7 @@ async fn line_answers() {
 #[tokio::test]
 async fn limit_answers_and_rejections() {
     let q = Question {
+        plain: String::new(),
         id: "q2".into(),
         session: Default::default(),
         opened: 0,

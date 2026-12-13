@@ -119,6 +119,7 @@ async fn permission_answers() {
     assert!(events.contains(&SessionEvent::QuestionClosed {
         id: "q2".into(),
         closed: Closed::Answered {
+            connection: None,
             answer: Answer::Deny,
             by: "test".into()
         }

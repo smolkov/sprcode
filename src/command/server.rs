@@ -38,6 +38,11 @@ pub enum ServerAction {
     },
     /// Print whether a server runs, its PID and session count.
     Status,
+    /// Start the server in the background unless one runs, and wait until
+    /// it answers.
+    Start,
+    /// Print the path of the server's socket.
+    Socket,
 }
 
 impl Execute for Server {
@@ -46,6 +51,8 @@ impl Execute for Server {
             None => "server",
             Some(ServerAction::Stop { .. }) => "server stop",
             Some(ServerAction::Status) => "server status",
+            Some(ServerAction::Start) => "server start",
+            Some(ServerAction::Socket) => "server socket",
         }
     }
 
@@ -54,6 +61,11 @@ impl Execute for Server {
             None => foreground(ctx, self.detached),
             Some(ServerAction::Stop { force }) => stop(ctx, force),
             Some(ServerAction::Status) => status(ctx),
+            Some(ServerAction::Start) => start(ctx),
+            Some(ServerAction::Socket) => write_stdout(&format!(
+                "{}\n",
+                server::socket_path(&ctx.paths.runtime).display()
+            )),
         }
     }
 }
@@ -109,6 +121,21 @@ fn watch_signals(stop: CancellationToken, detached: bool) -> Result<()> {
         }
     });
     Ok(())
+}
+
+/// Starts the server unless one runs and waits until it answers `hello`
+/// (RFC 0055). A server of another version that runs counts: a program
+/// that starts the server speaks the bridge contract.
+fn start(ctx: &Context) -> Result<()> {
+    ctx.block_on(Runtime::Client, async {
+        let options = Connect {
+            kind: crate::protocol::ClientKind::Bridge,
+            name: "sprcode server start".to_owned(),
+            bridge: true,
+            ..Connect::cli(ctx, true)
+        };
+        Client::connect(&options).await.map(drop)
+    })
 }
 
 fn status(ctx: &Context) -> Result<()> {

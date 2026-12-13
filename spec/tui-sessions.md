@@ -34,7 +34,10 @@ name:
 - It asks the server for the sessions when it opens and every 2 s while open;
   the selection stays on the same session.
 - `AGENT` is the session's agent (see [`agents.md`](agents.md)).
-- On a narrow terminal the time, then the agent, then the workspace, are left out; the key
+- `LABELS`, the last column, is shown only when a session shown has labels
+  (given by a program, see [`protocol.md`](protocol.md), "Bridges"),
+  joined by `,`.
+- On a narrow terminal the labels, then the time, then the agent, then the workspace, are left out; the key
   line leaves out `a all` first, then `r rename`, then `n new`.
 - A question that opens in the attached session closes the list: keys belong to
   the prompt bar then.

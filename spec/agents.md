@@ -14,7 +14,7 @@ Each session runs one agent. It is chosen with `--agent NAME` of
 ([`command.md`](command.md)). In the TUI, `/agent` opens the agent box,
 `/agent NAME` sets one and `Shift-Tab` in the input goes round them
 ([`tui-boxes.md`](tui-boxes.md), "Agents"). Clients use the protocol requests `agents` and `set_agent`
-([`architecture.md`](architecture.md), "Protocol").
+([`protocol.md`](protocol.md)).
 
 ## Format
 

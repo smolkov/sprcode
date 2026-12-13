@@ -9,6 +9,7 @@ use super::*;
 pub(super) fn idle_session() -> App {
     let mut app = app_with(vec![
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "fix the failing test".into(),
             images: Vec::new(),
         },
@@ -95,6 +96,7 @@ fn frame_command_with_cut_output() {
 fn frame_ascii_symbols() {
     let events = vec![
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "fix the failing test".into(),
             images: Vec::new(),
         },
@@ -185,6 +187,7 @@ fn ten_thousand_lines_scroll_quickly() {
         .collect();
     for i in 0..10 {
         app.update(live(SessionEvent::UserMessage {
+            origin: Default::default(),
             text: format!("question {i}"),
             images: Vec::new(),
         }));
@@ -318,6 +321,7 @@ fn a_model_without_a_known_window_shows_the_size_alone() {
 pub(super) fn answers() -> Vec<SessionEvent> {
     vec![
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "fix the failing test".into(),
             images: Vec::new(),
         },

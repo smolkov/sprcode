@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::events::Origin;
 use crate::image::{Numbered, placeholder};
 use crate::provider::Block;
 
@@ -12,6 +13,9 @@ pub struct UserInput {
     pub text: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<Numbered>,
+    /// Where it came from (RFC 0055).
+    #[serde(flatten)]
+    pub origin: Origin,
 }
 
 /// A queued message as `session.json` holds it: text alone from an older
@@ -24,6 +28,8 @@ enum Saved {
         text: String,
         #[serde(default)]
         images: Vec<Numbered>,
+        #[serde(flatten)]
+        origin: Origin,
     },
 }
 
@@ -31,7 +37,15 @@ impl From<Saved> for UserInput {
     fn from(saved: Saved) -> UserInput {
         match saved {
             Saved::Text(text) => UserInput::from(text),
-            Saved::Full { text, images } => UserInput { text, images },
+            Saved::Full {
+                text,
+                images,
+                origin,
+            } => UserInput {
+                text,
+                images,
+                origin,
+            },
         }
     }
 }
@@ -41,6 +55,7 @@ impl From<String> for UserInput {
         UserInput {
             text,
             images: Vec::new(),
+            origin: Origin::default(),
         }
     }
 }
@@ -118,6 +133,7 @@ mod tests {
     #[test]
     fn blocks_in_text_order() {
         let input = UserInput {
+            origin: Default::default(),
             text: "compare [Image #1] with [Image #3] please".into(),
             images: vec![image(1, 10), image(3, 30)],
         };
@@ -136,6 +152,7 @@ mod tests {
     #[test]
     fn images_alone_and_without_placeholder() {
         let input = UserInput {
+            origin: Default::default(),
             text: "[Image #1]".into(),
             images: vec![image(1, 10), image(2, 20)],
         };
@@ -152,6 +169,7 @@ mod tests {
         let old: UserInput = serde_json::from_str("\"hi\"").unwrap();
         assert_eq!(old, UserInput::from("hi"));
         let input = UserInput {
+            origin: Default::default(),
             text: "a [Image #1]".into(),
             images: vec![image(1, 10)],
         };

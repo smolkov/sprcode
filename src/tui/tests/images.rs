@@ -174,6 +174,7 @@ fn a_refused_send_and_the_history_bring_the_images_back() {
         .image()
         .unwrap();
     app.update(live(SessionEvent::UserMessage {
+        origin: Default::default(),
         text: "look [Image #1]".into(),
         images: vec![numbered],
     }));

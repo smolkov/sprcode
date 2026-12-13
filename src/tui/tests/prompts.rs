@@ -108,6 +108,7 @@ fn answered_elsewhere_closes_the_prompt_and_says_who() {
     app.update(live(SessionEvent::QuestionClosed {
         id: "q1".into(),
         closed: Closed::Answered {
+            connection: None,
             answer: Answer::Allow,
             by: "tui pts/4".into(),
         },
@@ -123,6 +124,7 @@ fn own_answers_add_no_notice() {
     app.update(live(SessionEvent::QuestionClosed {
         id: "q1".into(),
         closed: Closed::Answered {
+            connection: None,
             answer: Answer::Allow,
             by: "tui pts/3".into(),
         },
@@ -293,6 +295,7 @@ pub(super) fn ask_question(two: bool) -> Question {
     });
     let asked = crate::tools::ask_user::check(&arguments).unwrap();
     Question {
+        plain: String::new(),
         id: "q3".to_owned(),
         session: SessionRef::default(),
         opened: 0,
@@ -458,6 +461,7 @@ fn the_question_box_closes_when_another_client_answers() {
     app.update(live(SessionEvent::QuestionClosed {
         id: "q3".into(),
         closed: Closed::Answered {
+            connection: None,
             answer: Answer::Decline,
             by: "sprcode chat".into(),
         },
@@ -524,6 +528,7 @@ fn a_question_takes_the_place_of_the_input_and_keeps_its_text() {
     app.update(live(SessionEvent::QuestionClosed {
         id: "q3".into(),
         closed: Closed::Answered {
+            connection: None,
             answer: Answer::Decline,
             by: "tui pts/4".into(),
         },
@@ -547,6 +552,7 @@ fn the_input_comes_back_after_an_answer_a_skip_and_a_cancel() {
         app.update(live(SessionEvent::QuestionClosed {
             id: "q3".into(),
             closed: Closed::Answered {
+                connection: None,
                 answer: Answer::Decline,
                 by: "tui pts/3".into(),
             },

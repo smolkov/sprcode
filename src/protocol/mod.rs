@@ -1,5 +1,5 @@
-//! Messages between clients and the server (see `spec/architecture.md`,
-//! "Protocol"): one JSON object per line over the Unix socket. The first
+//! Messages between clients and the server (see `spec/protocol.md`): one
+//! JSON object per line over the Unix socket. The first
 //! message in each direction is `hello` with the protocol version.
 
 mod stats;
@@ -21,7 +21,16 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt, AsyncWrite, AsyncWr
 use crate::events::{Answer, Question, SessionEvent, State};
 
 /// The protocol version; a new message or event kind needs a new one.
-pub const VERSION: u32 = 18;
+/// Programs released apart from `sprcode` speak a bridge version instead
+/// (RFC 0055).
+pub const VERSION: u32 = 19;
+
+/// The bridge versions this server speaks (RFC 0055).
+pub const BRIDGES: &[u32] = &[1];
+
+/// The features this server has, for clients that check them instead of
+/// the protocol version (RFC 0055).
+pub const FEATURES: &[&str] = &["seq", "client_id", "watch", "labels"];
 
 /// The longest message accepted, in bytes.
 pub const MAX_LINE: usize = 16 << 20;
@@ -38,7 +47,15 @@ pub enum ClientKind {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClientHello {
-    pub version: u32,
+    /// The exact protocol version; a bridge may leave it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<u32>,
+    /// The bridge version a `bridge` client speaks (RFC 0055).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bridge: Option<u32>,
+    /// For a transport that checks it; ignored over the Unix socket.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth: Option<String>,
     pub kind: ClientKind,
     /// Shown as who answered a question: `tui pts/3`, `sprcode chat`.
     pub name: String,
@@ -50,6 +67,16 @@ pub struct ClientHello {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServerHello {
     pub version: u32,
+    /// The bridge versions it speaks; none from an older server.
+    #[serde(default)]
+    pub bridges: Vec<u32>,
+    /// Its features (RFC 0055).
+    #[serde(default)]
+    pub features: Vec<String>,
+    /// The number of this connection: the server's start time in
+    /// milliseconds, plus one for each connection after the first.
+    #[serde(default)]
+    pub connection: u64,
     pub pid: u32,
     /// The OS user the server runs as (RFC 0052); `None` from an older
     /// server.
@@ -124,8 +151,16 @@ pub enum Request {
         /// The agent (RFC 0036); `None` for `agents.default`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
+        /// Labels a program finds its sessions by (RFC 0055): at most 8,
+        /// each of `[a-z0-9._-]` and at most 32 characters.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        labels: Vec<String>,
     },
-    List,
+    List {
+        /// Only the sessions with this label (RFC 0055).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+    },
     Kill {
         session: String,
     },
@@ -137,6 +172,9 @@ pub enum Request {
     /// events.
     Attach {
         session: String,
+        /// Only the events after this number (RFC 0055).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        since: Option<u64>,
     },
     Detach {
         session: String,
@@ -148,6 +186,11 @@ pub enum Request {
         /// (RFC 0034).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         images: Vec<Upload>,
+        /// The client's id of this message, 1 to 64 printable ASCII
+        /// characters: a retry with the same id is not queued again
+        /// (RFC 0055).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        client_id: Option<String>,
     },
     SetModel {
         session: String,
@@ -258,6 +301,12 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "is_false")]
         full: bool,
     },
+    /// Starts or stops the server-wide notices of all sessions' states and
+    /// questions (RFC 0055). Turning it on first sends the whole state;
+    /// the response comes after it.
+    Watch {
+        on: bool,
+    },
     /// Stops the server; running sessions stop and stay saved.
     Stop,
 }
@@ -274,18 +323,69 @@ pub enum ServerMessage {
     Event {
         /// The session's id (names can change).
         session: u64,
+        /// The event's number in its session, rising (RFC 0055); `None` for
+        /// the `text_delta` made up before a saved `text_done`, and from an
+        /// older server.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seq: Option<u64>,
         /// Part of the log sent on attach, not a live event.
         #[serde(default, skip_serializing_if = "is_false")]
         replay: bool,
+        #[serde(deserialize_with = "lenient")]
         event: SessionEvent,
     },
     Notice {
+        #[serde(deserialize_with = "lenient")]
         notice: Notice,
     },
     /// The connection cannot go on, e.g. a version mismatch.
     Error {
         message: String,
+        /// `unsupported`, `version`, `invalid` or `lagging` (RFC 0055);
+        /// `failed` from an older server.
+        #[serde(default)]
+        code: ErrorCode,
     },
+    /// A message this client does not know (RFC 0055): a newer server's.
+    #[serde(other)]
+    Unknown,
+}
+
+/// A value that has a place for what a reader does not know (RFC 0055).
+pub trait HasUnknown {
+    fn unknown() -> Self;
+}
+
+impl HasUnknown for SessionEvent {
+    fn unknown() -> Self {
+        SessionEvent::Unknown
+    }
+}
+
+impl HasUnknown for Notice {
+    fn unknown() -> Self {
+        Notice::Unknown
+    }
+}
+
+impl HasUnknown for Payload {
+    fn unknown() -> Self {
+        Payload::Unknown
+    }
+}
+
+/// Reads a value from the wire; one that does not parse, also because a
+/// value nested in it is not known, is `Unknown` as a whole (RFC 0055).
+fn lenient<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: DeserializeOwned + HasUnknown,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).unwrap_or_else(|e| {
+        tracing::debug!("unknown value from the server: {e}");
+        T::unknown()
+    }))
 }
 
 fn is_zero(n: &usize) -> bool {
@@ -299,40 +399,97 @@ fn is_false(b: &bool) -> bool {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Outcome {
+    #[serde(deserialize_with = "lenient")]
     Ok(Payload),
     Error(ErrorReply),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ErrorReply {
+    /// For people; may change. Programs read `code`.
     pub message: String,
-    /// The request itself was wrong (unknown model, bad name): exit `2`.
+    /// The request itself was wrong (unknown model, bad name, invalid
+    /// configuration): exit `2`.
     #[serde(default, skip_serializing_if = "is_false")]
     pub usage: bool,
+    /// What went wrong (RFC 0055); `failed` from an older server.
+    #[serde(default)]
+    pub code: ErrorCode,
+}
+
+/// What went wrong, for programs (RFC 0055): the codes of an error reply
+/// and of the `error` that closes a connection. A code a client does not
+/// know reads as `failed`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ErrorCode {
+    /// The request is wrong: a bad name, an unknown model, agent or skill.
+    Usage,
+    /// The configuration is not valid.
+    Config,
+    /// An unknown command or bridge version.
+    Unsupported,
+    UnknownSession,
+    SessionEnded,
+    NameTaken,
+    /// The question is not open, or closed without an answer.
+    UnknownQuestion,
+    /// Another client answered first.
+    AlreadyAnswered,
+    /// The question does not accept the answer; it stays open.
+    InvalidAnswer,
+    /// `error` only: the client's exact protocol version differs.
+    Version,
+    /// `error` only: a message that cannot be read, a second `hello`.
+    Invalid,
+    /// `error` only: the client fell too far behind and is closed.
+    Lagging,
+    /// Everything else.
+    #[default]
+    #[serde(other)]
+    Failed,
+}
+
+impl Payload {
+    /// `done`, the answer to most requests.
+    pub const fn done() -> Payload {
+        Payload::Done { duplicate: false }
+    }
 }
 
 impl ErrorReply {
-    pub fn failed(message: impl Into<String>) -> ErrorReply {
+    pub fn new(code: ErrorCode, message: impl Into<String>) -> ErrorReply {
         ErrorReply {
             message: message.into(),
-            usage: false,
+            usage: matches!(code, ErrorCode::Usage | ErrorCode::Config),
+            code,
         }
     }
 
+    pub fn failed(message: impl Into<String>) -> ErrorReply {
+        ErrorReply::new(ErrorCode::Failed, message)
+    }
+
     pub fn usage(message: impl Into<String>) -> ErrorReply {
-        ErrorReply {
-            message: message.into(),
-            usage: true,
-        }
+        ErrorReply::new(ErrorCode::Usage, message)
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Payload {
-    Done,
+    Done {
+        /// After `send` with a `client_id` the session already had: nothing
+        /// was queued (RFC 0055).
+        #[serde(default, skip_serializing_if = "is_false")]
+        duplicate: bool,
+    },
     Session {
         session: Box<SessionInfo>,
+        /// After `attach`: whether the log follows from `since` or whole
+        /// (RFC 0055).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        replay: Option<Replay>,
     },
     Sessions {
         sessions: Vec<SessionInfo>,
@@ -377,6 +534,19 @@ pub enum Payload {
         #[serde(default)]
         default_from: DefaultFrom,
     },
+    /// A payload this client does not know (RFC 0055).
+    #[serde(other)]
+    Unknown,
+}
+
+/// What follows the response to `attach` (RFC 0055).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Replay {
+    /// The events after `since`.
+    Since,
+    /// The whole log: no `since`, or one beyond the last event.
+    Full,
 }
 
 /// Where the default model comes from; see `config::DefaultFrom`.
@@ -787,6 +957,9 @@ pub struct SessionInfo {
     /// Background commands that run now (RFC 0056); 0 for a saved session.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub background_running: usize,
+    /// The labels it was created with (RFC 0055).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<String>,
 }
 
 /// The git state of a session's workspace (RFC 0050).
@@ -871,6 +1044,38 @@ pub enum Notice {
         session: Box<SessionInfo>,
     },
     Stopping,
+    /// For a watcher (RFC 0055): a session's state now; it replaces what
+    /// the client knew of it.
+    SessionState {
+        /// The session's id.
+        session: u64,
+        name: String,
+        state: State,
+        #[serde(default)]
+        labels: Vec<String>,
+    },
+    /// For a watcher: a question opened, as in the `question` event.
+    QuestionOpened {
+        session: u64,
+        question: Box<Question>,
+    },
+    /// For a watcher: a question closed, as in the `question_closed` event.
+    QuestionClosed {
+        session: u64,
+        id: String,
+        #[serde(flatten)]
+        closed: Box<crate::events::Closed>,
+    },
+    /// For a watcher: a running session ended (`killed`, `failed`,
+    /// `server stopped`).
+    SessionEnded {
+        session: u64,
+        name: String,
+        reason: String,
+    },
+    /// A notice this client does not know (RFC 0055).
+    #[serde(other)]
+    Unknown,
 }
 
 /// Why reading a message failed.
@@ -910,6 +1115,125 @@ where
         }
         return Ok(Some(serde_json::from_slice(&line)?));
     }
+}
+
+/// The commands of [`Request`], as written in a request. A command not in
+/// it is `unsupported`; one in it with wrong fields is `usage` (RFC 0055).
+pub const COMMANDS: &[&str] = &[
+    "new",
+    "list",
+    "kill",
+    "rename",
+    "attach",
+    "detach",
+    "send",
+    "set_model",
+    "cancel",
+    "skills",
+    "set_skills",
+    "agents",
+    "set_agent",
+    "generate_image",
+    "answer",
+    "export",
+    "import",
+    "status",
+    "session_status",
+    "global_stats",
+    "models",
+    "lsp_status",
+    "lsp_restart",
+    "lsp_stop",
+    "stop_command",
+    "background",
+    "watch",
+    "stop",
+];
+
+/// What the server makes of a message from a client after its `hello`
+/// (RFC 0055, "Skipping the unknown").
+#[derive(Debug, Clone, PartialEq)]
+pub enum Incoming {
+    Hello,
+    Request {
+        id: u64,
+        request: Box<Request>,
+    },
+    /// A request that cannot be handled: answered with this error.
+    Refused {
+        id: u64,
+        error: ErrorReply,
+    },
+    /// A message of a type the server does not know: logged, not answered.
+    Ignored(String),
+}
+
+/// Sorts a message from a client. `Err` for one the connection cannot go
+/// on after: not an object with a `type`, a request without an id.
+pub fn incoming(value: serde_json::Value) -> Result<Incoming, String> {
+    let kind = value
+        .get("type")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "a message must be a JSON object with a `type`".to_owned())?;
+    match kind {
+        "hello" => Ok(Incoming::Hello),
+        "request" => {
+            let id = value
+                .get("id")
+                .and_then(serde_json::Value::as_u64)
+                .ok_or_else(|| "a request needs an `id`".to_owned())?;
+            let request = value.get("request").cloned().unwrap_or_default();
+            let refused = |code, message: String| {
+                Ok(Incoming::Refused {
+                    id,
+                    error: ErrorReply::new(code, message),
+                })
+            };
+            let Some(command) = request.get("command").and_then(serde_json::Value::as_str) else {
+                return refused(ErrorCode::Usage, "a request needs a `command`".to_owned());
+            };
+            if !COMMANDS.contains(&command) {
+                return refused(
+                    ErrorCode::Unsupported,
+                    format!("unknown command `{command}`"),
+                );
+            }
+            let command = command.to_owned();
+            match serde_json::from_value(request) {
+                Ok(request) => Ok(Incoming::Request {
+                    id,
+                    request: Box::new(request),
+                }),
+                Err(e) => refused(
+                    ErrorCode::Usage,
+                    format!("invalid `{command}` request: {e}"),
+                ),
+            }
+        }
+        other => Ok(Incoming::Ignored(other.to_owned())),
+    }
+}
+
+/// Reads the next message from the server; one that is JSON but does not
+/// parse is [`ServerMessage::Unknown`] (RFC 0055). `None` at the end of the
+/// stream.
+pub async fn read_server<R>(reader: &mut R) -> Result<Option<ServerMessage>, ReadError>
+where
+    R: AsyncBufRead + Unpin,
+{
+    let Some(value) = read::<serde_json::Value, _>(reader).await? else {
+        return Ok(None);
+    };
+    Ok(Some(server_message(value)))
+}
+
+/// A message from the server; [`ServerMessage::Unknown`] if it does not
+/// parse.
+pub fn server_message(value: serde_json::Value) -> ServerMessage {
+    serde_json::from_value(value).unwrap_or_else(|e| {
+        tracing::debug!("unknown message from the server: {e}");
+        ServerMessage::Unknown
+    })
 }
 
 /// Writes one message and its newline.

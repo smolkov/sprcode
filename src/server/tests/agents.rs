@@ -61,6 +61,7 @@ async fn new_with_agent(
     agent: Option<&str>,
 ) -> std::result::Result<Payload, Error> {
     c.request(Request::New {
+        labels: Vec::new(),
         workspace: fx.ws.clone(),
         name: Some(name.into()),
         model: None,
@@ -311,6 +312,7 @@ async fn a_model_given_wins_over_the_agent_model() {
     let mut c = fx.client("tui", true).await;
     let created = c
         .request(Request::New {
+            labels: Vec::new(),
             workspace: fx.ws.clone(),
             name: Some("given".into()),
             model: Some("fake/one".into()),

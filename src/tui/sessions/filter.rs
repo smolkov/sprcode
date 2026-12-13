@@ -82,6 +82,7 @@ mod tests {
 
     fn session(name: &str, state: State, updated: u64) -> SessionInfo {
         SessionInfo {
+            labels: Vec::new(),
             id: 1,
             name: name.to_owned(),
             workspace: "~/ws/Project".to_owned(),

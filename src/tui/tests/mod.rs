@@ -81,6 +81,7 @@ fn settings(unicode: bool, colour: bool) -> Settings {
 
 fn info() -> SessionInfo {
     SessionInfo {
+        labels: Vec::new(),
         id: 1,
         name: "project".to_owned(),
         workspace: "~/ws/project".to_owned(),
@@ -103,6 +104,7 @@ fn info() -> SessionInfo {
 
 fn replayed(event: SessionEvent) -> ServerMessage {
     ServerMessage::Event {
+        seq: None,
         session: 1,
         replay: true,
         event,
@@ -127,6 +129,7 @@ fn app() -> App {
 
 fn live(event: SessionEvent) -> Input {
     Input::Server(ServerMessage::Event {
+        seq: None,
         session: 1,
         replay: false,
         event,
@@ -225,6 +228,7 @@ fn permission() -> Question {
         area: "workspace".to_owned(),
     };
     Question {
+        plain: String::new(),
         id: "q1".to_owned(),
         session: SessionRef::default(),
         opened: 0,
@@ -268,6 +272,7 @@ fn permission() -> Question {
 
 fn limit() -> Question {
     Question {
+        plain: String::new(),
         id: "q2".to_owned(),
         session: SessionRef::default(),
         opened: 0,

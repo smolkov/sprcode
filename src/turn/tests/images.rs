@@ -5,6 +5,7 @@ use crate::image::{Image, Numbered, fixtures};
 
 fn with_image(text: &str) -> UserInput {
     UserInput {
+        origin: Default::default(),
         text: format!("{text} [Image #1]"),
         images: vec![Numbered {
             number: 1,
