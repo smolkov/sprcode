@@ -1152,6 +1152,7 @@ impl App {
                 session,
                 replay,
                 event,
+                ..
             } if session == self.session.id => {
                 self.conversation.stamp = if replay { None } else { self.stamp() };
                 let ended = matches!(event, SessionEvent::Ended { .. });
@@ -1185,13 +1186,22 @@ impl App {
                         self.stopping = true;
                         self.conversation.notice("the server is stopping");
                     }
-                    Notice::SessionCreated { .. } => return Vec::new(),
+                    Notice::SessionCreated { .. } | Notice::Unknown
+                // Only for watchers; this client does not watch.
+                | Notice::SessionState { .. }
+                | Notice::QuestionOpened { .. }
+                | Notice::QuestionClosed { .. }
+                | Notice::SessionEnded { .. } => return Vec::new(),
                 }
                 vec![Effect::Redraw]
             }
-            ServerMessage::Error { message } => {
+            ServerMessage::Error { message, .. } => {
                 self.conversation.error(message);
                 vec![Effect::Redraw]
+            }
+            ServerMessage::Unknown => {
+                tracing::warn!("unknown message from the server");
+                Vec::new()
             }
             ServerMessage::Event { .. }
             | ServerMessage::Hello(_)
@@ -1231,7 +1241,7 @@ impl App {
         let conversation = &mut self.conversation;
         match event {
             SessionEvent::State { state } => self.session.state = state,
-            SessionEvent::UserMessage { text, images } => {
+            SessionEvent::UserMessage { text, images, .. } => {
                 conversation.user(&text);
                 if !images.is_empty() {
                     conversation.notice(images_line(&images));
@@ -1303,6 +1313,8 @@ impl App {
                 self.prompt = None;
                 self.dialog = None;
             }
+            // A newer server's event: for `sprcode`'s own clients a bug.
+            SessionEvent::Unknown => tracing::warn!("unknown event from the server"),
         }
     }
 
@@ -1337,7 +1349,7 @@ impl App {
             self.follow = true;
         }
         match closed {
-            Closed::Answered { answer, by } if *by != self.settings.client => {
+            Closed::Answered { answer, by, .. } if *by != self.settings.client => {
                 let choice = answer.choice().name();
                 self.conversation
                     .notice(format!("answered by {by}: {choice}"));
@@ -1352,7 +1364,7 @@ impl App {
     fn response(&mut self, request: Request, result: Result<Payload, String>) -> Vec<Effect> {
         let lost = matches!(&result, Err(message) if message == LOST);
         match (request, result) {
-            (Request::List, Ok(Payload::Sessions { sessions })) => {
+            (Request::List { .. }, Ok(Payload::Sessions { sessions })) => {
                 let before = (self.place, self.sessions.clone());
                 self.set_place(sessions);
                 if let Some(open) = &mut self.agents_box {
@@ -1372,7 +1384,7 @@ impl App {
                     return Vec::new();
                 }
             }
-            (Request::New { .. }, Ok(Payload::Session { session })) => {
+            (Request::New { .. }, Ok(Payload::Session { session, .. })) => {
                 return self.created(&session);
             }
             (Request::Skills { .. } | Request::SetSkills { .. }, Ok(Payload::Skills(info))) => {
@@ -1535,7 +1547,7 @@ impl App {
                     }
                 }
             }
-            (Request::List, Err(_)) => {
+            (Request::List { .. }, Err(_)) => {
                 self.list_wanted = false;
                 return Vec::new();
             }
@@ -1570,7 +1582,10 @@ impl App {
                 if let Some(list) = &mut self.session_list
                     && list.deleted(&session, result)
                 {
-                    return vec![Effect::Redraw, Effect::Request(Request::List)];
+                    return vec![
+                        Effect::Redraw,
+                        Effect::Request(Request::List { label: None }),
+                    ];
                 }
             }
             // A refused name or a failed kill is shown where it was asked.
@@ -1874,7 +1889,7 @@ impl App {
     /// Asks for the sessions; the answer opens the list.
     fn open_sessions(&mut self) -> Vec<Effect> {
         self.list_wanted = true;
-        vec![Effect::Request(Request::List)]
+        vec![Effect::Request(Request::List { label: None })]
     }
 
     /// Opens the session list on the last `list`. After the attached session
@@ -1998,7 +2013,7 @@ impl App {
             && self.lost_since.is_none()
             && (self.ended.is_none() || self.session_list.is_some())
         {
-            effects.push(Effect::Request(Request::List));
+            effects.push(Effect::Request(Request::List { label: None }));
         }
         // While frames run, they move the spinners.
         if !self.animating() && self.conversation.tick() {
@@ -2246,6 +2261,7 @@ impl App {
                     Purpose::Change => {}
                     Purpose::New { workspace, name } => {
                         effects.push(Effect::Request(Request::New {
+                            labels: Vec::new(),
                             workspace,
                             name,
                             model: Some(model),
@@ -2842,6 +2858,7 @@ impl App {
             }
         }
         vec![Effect::Request(Request::Send {
+            client_id: None,
             session: self.session.name.clone(),
             text,
             images: uploads,

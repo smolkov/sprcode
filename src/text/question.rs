@@ -44,6 +44,50 @@ pub fn render_question(question: &Question, place: &str, unicode: bool) -> Strin
     )
 }
 
+/// The most a question's `text` holds on the wire (RFC 0055).
+pub const WIRE_TEXT_MAX: usize = 64 * 1024;
+
+/// The question as plain text, for a client that does not know its kind
+/// (RFC 0055): as `sprcode chat` shows it, without colours, at most
+/// [`WIRE_TEXT_MAX`] bytes, cut at a line with a last line `… cut`.
+pub fn wire_text(question: &Question) -> String {
+    let name = if question.session.name.is_empty() {
+        "sprcode".to_owned()
+    } else {
+        question.session.name.clone()
+    };
+    let text = render_question_styled(
+        question,
+        &Style {
+            name,
+            place: question.session.workspace.clone(),
+            unicode: true,
+            colour: false,
+            pager: false,
+        },
+    );
+    cut_text(text, WIRE_TEXT_MAX)
+}
+
+/// `text` cut to at most `max` bytes at the end of a line, with `… cut`
+/// as its last line.
+fn cut_text(text: String, max: usize) -> String {
+    const MARK: &str = "… cut\n";
+    if text.len() <= max {
+        return text;
+    }
+    let mut end = max.saturating_sub(MARK.len());
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    let kept = text.get(..end).unwrap_or_default();
+    let kept = match kept.rfind('\n') {
+        Some(newline) => kept.get(..=newline).unwrap_or_default(),
+        None => kept,
+    };
+    format!("{kept}{MARK}")
+}
+
 /// The question and its choices, in a given style.
 pub fn render_question_styled(question: &Question, style: &Style) -> String {
     let unicode = style.unicode;
@@ -501,4 +545,22 @@ pub(super) fn choices(choices: &[Choice]) -> String {
         })
         .collect::<Vec<_>>()
         .join("  ")
+}
+
+#[cfg(test)]
+mod wire_tests {
+    use super::cut_text;
+
+    #[test]
+    fn long_texts_are_cut_at_a_line() {
+        assert_eq!(cut_text("short\n".to_owned(), 100), "short\n");
+        let long = "a line of text\n".repeat(100);
+        let cut = cut_text(long, 64);
+        assert!(cut.len() <= 64, "{}", cut.len());
+        assert!(cut.ends_with("a line of text\n… cut\n"), "{cut}");
+        // Never inside a character.
+        let wide = "ü".repeat(100);
+        let cut = cut_text(wide, 21);
+        assert!(cut.ends_with("… cut\n") && cut.len() <= 21, "{cut}");
+    }
 }

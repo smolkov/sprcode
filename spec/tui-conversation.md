@@ -71,7 +71,7 @@ calls of the last turn (expanding calls without one), or collapses them all
 when any of them shows more than its summary.
 
 The details of an edit come with the call's `tool_call` event (see
-[`architecture.md`](architecture.md), "Protocol"), also when no question was
+[`protocol.md`](protocol.md)), also when no question was
 asked, so its diff is known after it ran.
 
 **Tool groups** (RFC 0043). With `tui.group_tools = true` (the default),

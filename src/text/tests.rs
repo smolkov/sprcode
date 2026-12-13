@@ -70,6 +70,7 @@ fn path(p: &str) -> PathDetails {
 
 fn permission(details: Details, proposals: Vec<Vec<String>>) -> Question {
     Question {
+        plain: String::new(),
         id: "q1".into(),
         session: Default::default(),
         opened: 0,

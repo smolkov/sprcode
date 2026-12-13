@@ -26,6 +26,7 @@ pub fn request(
 ) -> Result<Request> {
     let model = model.or_else(|| ctx.startup.model.clone());
     Ok(Request::New {
+        labels: Vec::new(),
         workspace: ctx.workspace(dir)?,
         name,
         model,
@@ -38,7 +39,7 @@ pub fn request(
 /// same workspace.
 pub async fn create(client: &mut Client, request: Request) -> Result<Box<SessionInfo>> {
     let session = match client.request(request).await? {
-        Payload::Session { session } => session,
+        Payload::Session { session, .. } => session,
         other => return Err(unexpected(&other)),
     };
     let others: Vec<String> = client
@@ -330,6 +331,7 @@ mod last_session_tests {
 
     fn session(id: u64, path: &str, updated: u64) -> SessionInfo {
         SessionInfo {
+            labels: Vec::new(),
             id,
             name: format!("s{id}"),
             workspace: path.to_owned(),

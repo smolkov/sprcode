@@ -110,7 +110,7 @@ async fn read_task(
     loop {
         let read = tokio::select! {
             () = stop.cancelled() => break,
-            read = protocol::read::<ServerMessage, _>(&mut reader) => read,
+            read = protocol::read_server(&mut reader) => read,
         };
         match read {
             Ok(Some(ServerMessage::Response { id, result })) => {

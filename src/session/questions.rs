@@ -8,13 +8,16 @@ use std::collections::{HashMap, VecDeque};
 use tokio::sync::oneshot;
 
 use crate::events::{Answer, Closed, Question, Reply};
+use crate::protocol::{ErrorCode, ErrorReply};
 
 /// An answer waiting for the agent to ask, or for its verdict.
 pub(super) struct Pending {
     pub question: String,
     pub answer: Answer,
     pub by: String,
-    pub reply: oneshot::Sender<Result<(), String>>,
+    /// The connection it came from (RFC 0055).
+    pub connection: u64,
+    pub reply: oneshot::Sender<Result<(), ErrorReply>>,
 }
 
 #[derive(Default)]
@@ -28,7 +31,7 @@ pub(super) struct Questions {
     answers: VecDeque<Pending>,
     checking: Option<Pending>,
     /// Closed questions and why, for late answers.
-    closed: HashMap<String, String>,
+    closed: HashMap<String, ErrorReply>,
 }
 
 impl Questions {
@@ -39,6 +42,15 @@ impl Questions {
     /// A question went out to the clients.
     pub fn opened(&mut self, question: Question) {
         self.open = Some(question);
+    }
+
+    /// The connection of the answer being checked for question `id`: the
+    /// one a closing `answered` came from.
+    pub fn answering(&self, id: &str) -> Option<u64> {
+        self.checking
+            .as_ref()
+            .filter(|p| p.question == id)
+            .map(|p| p.connection)
     }
 
     /// The session was renamed.
@@ -64,12 +76,22 @@ impl Questions {
             self.asking = None;
         }
         let why = match closed {
-            Closed::Answered { by, .. } => format!("already answered by {by}"),
-            Closed::NoOne => "the question was closed".to_owned(),
-            Closed::Cancelled => "the question was closed: the turn was cancelled".to_owned(),
+            Closed::Answered { by, .. } => ErrorReply::new(
+                ErrorCode::AlreadyAnswered,
+                format!("already answered by {by}"),
+            ),
+            Closed::NoOne => ErrorReply::new(ErrorCode::UnknownQuestion, "the question was closed"),
+            Closed::Cancelled => ErrorReply::new(
+                ErrorCode::UnknownQuestion,
+                "the question was closed: the turn was cancelled",
+            ),
         };
         if let Some(pending) = self.checking.take_if(|p| p.question == id) {
-            let counted = matches!(closed, Closed::Answered { by, .. } if *by == pending.by);
+            let counted = matches!(
+                closed,
+                Closed::Answered { by, connection, .. }
+                    if *by == pending.by && connection.is_none_or(|c| c == pending.connection)
+            );
             let _ = pending
                 .reply
                 .send(if counted { Ok(()) } else { Err(why.clone()) });
@@ -94,12 +116,15 @@ impl Questions {
                 .closed
                 .get(&pending.question)
                 .cloned()
-                .unwrap_or_else(|| match open {
-                    Some(open) => format!(
-                        "{} is not the open question; the open question is {open}",
-                        pending.question
-                    ),
-                    None => format!("{session} has no open question"),
+                .unwrap_or_else(|| {
+                    let message = match open {
+                        Some(open) => format!(
+                            "{} is not the open question; the open question is {open}",
+                            pending.question
+                        ),
+                        None => format!("{session} has no open question"),
+                    };
+                    ErrorReply::new(ErrorCode::UnknownQuestion, message)
                 });
             let _ = pending.reply.send(Err(why));
             return;
@@ -117,14 +142,16 @@ impl Questions {
     /// The agent did not accept the answer being checked.
     pub fn rejected(&mut self, question: &str, message: String) {
         if let Some(pending) = self.checking.take_if(|p| p.question == question) {
-            let _ = pending.reply.send(Err(message));
+            let _ = pending
+                .reply
+                .send(Err(ErrorReply::new(ErrorCode::InvalidAnswer, message)));
         }
     }
 
     /// The session ended: every waiting answer gets `why`.
-    pub fn end(&mut self, why: &str) {
+    pub fn end(&mut self, why: &ErrorReply) {
         for pending in self.answers.drain(..).chain(self.checking.take()) {
-            let _ = pending.reply.send(Err(why.to_owned()));
+            let _ = pending.reply.send(Err(why.clone()));
         }
     }
 
@@ -159,10 +186,11 @@ mod tests {
     use super::*;
     use crate::events::{LIMIT_CHOICES, Limit, QuestionKind, SessionRef, TurnInfo};
 
-    type Verdict = oneshot::Receiver<Result<(), String>>;
+    type Verdict = oneshot::Receiver<Result<(), ErrorReply>>;
 
     fn question(id: &str) -> Question {
         Question {
+            plain: String::new(),
             id: id.to_owned(),
             session: SessionRef::default(),
             opened: 0,
@@ -186,6 +214,7 @@ mod tests {
         let (reply, verdict) = oneshot::channel();
         (
             Pending {
+                connection: 0,
                 question: question.to_owned(),
                 answer: Answer::Continue,
                 by: by.to_owned(),
@@ -197,6 +226,7 @@ mod tests {
 
     fn answered(by: &str) -> Closed {
         Closed::Answered {
+            connection: None,
             answer: Answer::Continue,
             by: by.to_owned(),
         }
@@ -209,6 +239,37 @@ mod tests {
         let (reply, heard) = oneshot::channel();
         questions.ask(id.to_owned(), reply);
         (questions, heard)
+    }
+
+    #[test]
+    fn verdicts_carry_their_codes() {
+        let (mut questions, _heard) = asking("q1");
+        let (first, mut first_verdict) = pending("q1", "a");
+        let (second, mut second_verdict) = pending("q1", "b");
+        let (stray, mut stray_verdict) = pending("q9", "c");
+        questions.answer(first, "s");
+        questions.answer(second, "s");
+        questions.answer(stray, "s");
+        assert_eq!(
+            stray_verdict.try_recv().unwrap().unwrap_err().code,
+            ErrorCode::UnknownQuestion
+        );
+        questions.rejected("q1", "not allowed".to_owned());
+        assert_eq!(
+            first_verdict.try_recv().unwrap().unwrap_err().code,
+            ErrorCode::InvalidAnswer
+        );
+        questions.closed("q1", &answered("x"));
+        assert_eq!(
+            second_verdict.try_recv().unwrap().unwrap_err().code,
+            ErrorCode::AlreadyAnswered
+        );
+        let (late, mut late_verdict) = pending("q1", "d");
+        questions.answer(late, "s");
+        assert_eq!(
+            late_verdict.try_recv().unwrap().unwrap_err().code,
+            ErrorCode::AlreadyAnswered
+        );
     }
 
     #[test]
@@ -232,7 +293,7 @@ mod tests {
         questions.closed("q1", &answered("a"));
         assert_eq!(first_verdict.try_recv().unwrap(), Ok(()));
         assert_eq!(
-            second_verdict.try_recv().unwrap(),
+            second_verdict.try_recv().unwrap().map_err(|e| e.message),
             Err("already answered by a".to_owned())
         );
         assert!(questions.current().is_none());
@@ -253,7 +314,7 @@ mod tests {
 
         questions.rejected("q1", "not allowed".to_owned());
         assert_eq!(
-            bad_verdict.try_recv().unwrap(),
+            bad_verdict.try_recv().unwrap().map_err(|e| e.message),
             Err("not allowed".to_owned())
         );
         // The question stays open; the agent asks again and hears the next.
@@ -278,7 +339,7 @@ mod tests {
         let (late, mut verdict) = pending("q1", "a");
         questions.answer(late, "s");
         assert_eq!(
-            verdict.try_recv().unwrap(),
+            verdict.try_recv().unwrap().map_err(|e| e.message),
             Err("the question was closed: the turn was cancelled".to_owned())
         );
     }
@@ -289,7 +350,7 @@ mod tests {
         let (wrong, mut verdict) = pending("q1", "a");
         questions.answer(wrong, "s");
         assert_eq!(
-            verdict.try_recv().unwrap(),
+            verdict.try_recv().unwrap().map_err(|e| e.message),
             Err("q1 is not the open question; the open question is q2".to_owned())
         );
 
@@ -297,7 +358,7 @@ mod tests {
         let (wrong, mut verdict) = pending("q1", "a");
         none.answer(wrong, "s");
         assert_eq!(
-            verdict.try_recv().unwrap(),
+            verdict.try_recv().unwrap().map_err(|e| e.message),
             Err("s has no open question".to_owned())
         );
     }
@@ -389,8 +450,14 @@ mod tests {
         let (waiting, mut waiting_verdict) = pending("q1", "b");
         questions.answer(checked, "s");
         questions.answer(waiting, "s");
-        questions.end("gone");
-        assert_eq!(checked_verdict.try_recv().unwrap(), Err("gone".to_owned()));
-        assert_eq!(waiting_verdict.try_recv().unwrap(), Err("gone".to_owned()));
+        questions.end(&ErrorReply::failed("gone"));
+        assert_eq!(
+            checked_verdict.try_recv().unwrap().map_err(|e| e.message),
+            Err("gone".to_owned())
+        );
+        assert_eq!(
+            waiting_verdict.try_recv().unwrap().map_err(|e| e.message),
+            Err("gone".to_owned())
+        );
     }
 }

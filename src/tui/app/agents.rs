@@ -39,7 +39,7 @@ impl App {
                 open.now_ms = crate::clock::now_ms();
                 self.agents_box = Some(open);
                 vec![
-                    Effect::Request(Request::List),
+                    Effect::Request(Request::List { label: None }),
                     Effect::Request(self.agents_request()),
                 ]
             }
@@ -109,7 +109,7 @@ impl App {
             KeyCode::Tab | KeyCode::BackTab | KeyCode::Left | KeyCode::Right => {
                 open.switch_tab();
                 if open.tab == Tab::Running {
-                    effects.push(Effect::Request(Request::List));
+                    effects.push(Effect::Request(Request::List { label: None }));
                 }
             }
             _ if open.tab == Tab::Running => return self.running_key(key),

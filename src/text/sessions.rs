@@ -128,6 +128,7 @@ mod tests {
 
     fn info(name: &str, state: State, created: u64) -> SessionInfo {
         SessionInfo {
+            labels: Vec::new(),
             id: 1,
             name: name.into(),
             workspace: "~/ws/sprcode".into(),

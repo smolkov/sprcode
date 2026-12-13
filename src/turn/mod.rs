@@ -335,7 +335,11 @@ impl Runner {
         asker: &dyn Asker,
         cancel: CancellationToken,
     ) -> TurnEnd {
-        let UserInput { text, images } = message.into();
+        let UserInput {
+            text,
+            images,
+            origin,
+        } = message.into();
         self.turns += 1;
         if let Some(lsp) = &self.env.lsp {
             lsp.new_turn();
@@ -356,11 +360,13 @@ impl Runner {
         let input = UserInput {
             text: self.hide_in_message(text, events),
             images,
+            origin,
         };
         let had_images = has_images(self.history.messages());
         events.emit(SessionEvent::UserMessage {
             text: input.text.clone(),
             images: input.images.clone(),
+            origin: input.origin.clone(),
         });
         let (_, _, model_name) = self.model.get_named();
         if !input.images.is_empty() && self.refused_images.contains(&model_name) {

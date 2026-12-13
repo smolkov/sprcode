@@ -32,6 +32,9 @@ fn app_of(session: SessionInfo, context: u64, unicode: bool, colour: bool) -> Ap
 fn hello(uid: u32, name: &str) -> ServerHello {
     ServerHello {
         version: crate::protocol::VERSION,
+        bridges: Vec::new(),
+        features: Vec::new(),
+        connection: 1,
         pid: 1,
         user: Some(ServerUser {
             uid,

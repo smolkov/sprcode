@@ -34,7 +34,7 @@ The status box has two tabs, named in its title: the session's name, and
 
 `/status [NAME]` opens a box with the status of a session and statistics over
 its whole log, from the `session_status` request (see
-[`architecture.md`](architecture.md), "Protocol"). `NAME` is completed from the
+[`protocol.md`](protocol.md)). `NAME` is completed from the
 session list, the attached session included; a name that is not in the list
 stays in the input with a notice. A saved session is shown without being
 resumed. The box opens at once ("asking the server…") and fills with the
@@ -149,7 +149,7 @@ answer; a first answer that fails closes it with the error.
 
 `/stats [RANGE]` opens the status box on the Global tab: statistics over the
 logs of all saved sessions of the server, from the `global_stats` request (see
-[`architecture.md`](architecture.md), "Protocol"; how they are counted is in
+[`protocol.md`](protocol.md); how they are counted is in
 [`sessions.md`](sessions.md), "Statistics"). `RANGE` is `7d` (the default),
 `30d` or `all`; another word stays in the input with its usage. It works for
 all sessions, whichever is attached.

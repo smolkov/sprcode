@@ -16,6 +16,7 @@ async fn plain_answer() {
                 state: State::Working
             },
             SessionEvent::UserMessage {
+                origin: Default::default(),
                 text: "hi".into(),
                 images: Vec::new()
             },

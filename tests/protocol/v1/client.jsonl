@@ -1,0 +1,35 @@
+{"answers":true,"kind":"tui","name":"tui pts/3","type":"hello","version":19}
+{"answers":true,"auth":"token","bridge":1,"kind":"bridge","name":"ri3-agent","type":"hello"}
+{"id":1,"request":{"agent":"plan","command":"new","model":"fake/one","name":"s","skills":["review"],"workspace":"/home/u/ws"},"type":"request"}
+{"id":2,"request":{"command":"list"},"type":"request"}
+{"id":3,"request":{"command":"kill","session":"s"},"type":"request"}
+{"id":4,"request":{"command":"rename","name":"t","session":"s"},"type":"request"}
+{"id":5,"request":{"command":"attach","session":"s"},"type":"request"}
+{"id":6,"request":{"command":"detach","session":"s"},"type":"request"}
+{"id":7,"request":{"command":"send","images":[{"data":"iVBORw0KGgo=","number":1}],"session":"s","text":"look at [Image #1]"},"type":"request"}
+{"id":8,"request":{"command":"set_model","model":"fake/two","session":"s"},"type":"request"}
+{"id":9,"request":{"command":"cancel","session":"s"},"type":"request"}
+{"id":10,"request":{"command":"skills","session":"s","workspace":"/home/u/ws"},"type":"request"}
+{"id":11,"request":{"command":"set_skills","names":["review"],"session":"s"},"type":"request"}
+{"id":12,"request":{"command":"agents","session":"s","workspace":"/home/u/ws"},"type":"request"}
+{"id":13,"request":{"command":"set_agent","name":"plan","session":"s"},"type":"request"}
+{"id":14,"request":{"command":"generate_image","path":"logo.png","prompt":"a fox","session":"s"},"type":"request"}
+{"id":15,"request":{"answer":{"choice":"allow_always","rules":["run_command(cargo test)"]},"command":"answer","question":"q1","session":"s"},"type":"request"}
+{"id":16,"request":{"answer":{"answers":[{"selected":[0],"text":"yes"}],"choice":"reply"},"command":"answer","question":"q2","session":"s"},"type":"request"}
+{"id":17,"request":{"command":"export","path":"/home/u/s.json","session":"s"},"type":"request"}
+{"id":18,"request":{"command":"import","name":"u","path":"/home/u/s.json"},"type":"request"}
+{"id":19,"request":{"command":"status"},"type":"request"}
+{"id":20,"request":{"command":"session_status","session":"s"},"type":"request"}
+{"id":21,"request":{"command":"global_stats","offset":3600,"range":"7d"},"type":"request"}
+{"id":22,"request":{"command":"models","workspace":"/home/u/ws"},"type":"request"}
+{"id":23,"request":{"command":"lsp_status"},"type":"request"}
+{"id":24,"request":{"command":"lsp_restart","name":"rust-analyzer","root":"/home/u/ws"},"type":"request"}
+{"id":25,"request":{"command":"lsp_stop","name":"rust-analyzer","root":"/home/u/ws"},"type":"request"}
+{"id":26,"request":{"command":"stop_command","id":"b1","session":"s"},"type":"request"}
+{"id":27,"request":{"command":"background","full":true,"id":"b1","session":"s"},"type":"request"}
+{"id":28,"request":{"command":"stop"},"type":"request"}
+{"id":40,"request":{"command":"attach","session":"s","since":41},"type":"request"}
+{"id":41,"request":{"client_id":"ri3-7f3a","command":"send","session":"s","text":"hello"},"type":"request"}
+{"id":42,"request":{"command":"watch","on":true},"type":"request"}
+{"id":43,"request":{"command":"new","labels":["ri3","ws-2"],"name":"ri3-1","workspace":"/home/u/ws"},"type":"request"}
+{"id":44,"request":{"command":"list","label":"ri3"},"type":"request"}

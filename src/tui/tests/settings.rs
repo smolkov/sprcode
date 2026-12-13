@@ -429,6 +429,7 @@ fn frame_of_each_theme() {
     ] {
         let mut app = app_with(vec![
             SessionEvent::UserMessage {
+                origin: Default::default(),
                 text: "hi".into(),
                 images: Vec::new(),
             },
@@ -514,6 +515,7 @@ fn after_a_message_the_next_question_takes_keys() {
     app.update(live(SessionEvent::QuestionClosed {
         id: first.id.clone(),
         closed: Closed::Answered {
+            connection: None,
             answer: Answer::DenyMessage {
                 text: "use b.rs".into(),
             },
@@ -534,7 +536,7 @@ fn after_a_message_the_next_question_takes_keys() {
     // The answer to the first question comes back only now.
     app.update(Input::Response {
         request,
-        result: Ok(Payload::Done),
+        result: Ok(Payload::done()),
     });
     let effects = app.update(ch('y'));
     assert_eq!(
@@ -571,7 +573,7 @@ fn a_waiting_session_can_be_left() {
 fn the_session_list_opens_over_a_prompt() {
     let mut app = asked();
     let effects = app.update(ctrl('s'));
-    assert_eq!(requests(&effects), [Request::List]);
+    assert_eq!(requests(&effects), [Request::List { label: None }]);
     app.update(sessions_answer(three()));
     assert!(app.session_list.is_some());
     assert!(app.prompt.is_some());

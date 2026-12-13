@@ -21,6 +21,7 @@ where
 
 fn permission(details: Details) -> Question {
     Question {
+        plain: String::new(),
         id: "q7".into(),
         session: SessionRef {
             name: "sprcode".into(),
@@ -182,6 +183,7 @@ fn events_round_trip() {
         SessionEvent::QuestionClosed {
             id: "q1".into(),
             closed: Closed::Answered {
+                connection: None,
                 answer: Answer::AllowAlways {
                     rules: vec!["run_command(ls)".into()],
                 },
@@ -210,6 +212,7 @@ fn events_round_trip() {
     ];
     for event in events {
         let message = ServerMessage::Event {
+            seq: None,
             session: 3,
             replay: false,
             event,
@@ -236,16 +239,22 @@ fn wire_format() {
     );
     let response = ServerMessage::Response {
         id: 4,
-        result: Outcome::Error(ErrorReply::failed("already answered by sprcode chat")),
+        result: Outcome::Error(ErrorReply::new(
+            ErrorCode::AlreadyAnswered,
+            "already answered by sprcode chat",
+        )),
     };
     assert_eq!(
         serde_json::to_value(&response).unwrap(),
         json!({"type": "response", "id": 4,
-               "result": {"error": {"message": "already answered by sprcode chat"}}})
+               "result": {"error": {"message": "already answered by sprcode chat",
+                                    "code": "already_answered"}}})
     );
     assert_eq!(round_trip(&response), response);
     let hello = ClientMessage::Hello(ClientHello {
-        version: VERSION,
+        version: Some(VERSION),
+        bridge: None,
+        auth: None,
         kind: ClientKind::Chat,
         name: "sprcode chat".into(),
         answers: true,
@@ -260,7 +269,7 @@ async fn framing() {
         &mut out,
         &ClientMessage::Request {
             id: 1,
-            request: Request::List,
+            request: Request::List { label: None },
         },
     )
     .await
@@ -487,6 +496,9 @@ fn totals_count_cached_input_and_read_old_logs() {
 fn the_server_hello_may_name_its_user() {
     let hello = ServerHello {
         version: VERSION,
+        bridges: Vec::new(),
+        features: Vec::new(),
+        connection: 0,
         pid: 7,
         user: Some(ServerUser {
             uid: 1000,
@@ -502,8 +514,11 @@ fn the_server_hello_may_name_its_user() {
     };
     assert_eq!(
         serde_json::to_value(&old).unwrap(),
-        json!({"version": VERSION, "pid": 7})
+        json!({"version": VERSION, "bridges": [], "features": [], "connection": 0, "pid": 7})
     );
+    let older: ServerHello = serde_json::from_value(json!({"version": 18, "pid": 7})).unwrap();
+    assert_eq!(older.connection, 0);
+    assert!(older.bridges.is_empty());
     let read: ServerHello = serde_json::from_value(json!({"version": 18, "pid": 7})).unwrap();
     assert_eq!(read.user, None);
 }
@@ -541,4 +556,229 @@ fn background_requests_and_answers() {
         now: 9,
     }));
     assert_eq!(round_trip(&payload), payload);
+}
+
+#[test]
+fn the_command_list_names_every_request() {
+    // serde names the commands it knows in its error for an unknown one.
+    let e = serde_json::from_value::<Request>(json!({"command": "no-such-command"}))
+        .unwrap_err()
+        .to_string();
+    let expected = e
+        .split("expected one of ")
+        .nth(1)
+        .unwrap_or_else(|| panic!("{e}"));
+    let mut known: Vec<&str> = expected
+        .split(", ")
+        .map(|name| name.trim().trim_matches('`'))
+        .map(|name| name.split('`').next().unwrap_or(name))
+        .collect();
+    known.sort_unstable();
+    let mut listed = COMMANDS.to_vec();
+    listed.sort_unstable();
+    assert_eq!(listed, known);
+}
+
+#[test]
+fn incoming_messages_are_sorted_as_the_contract_says() {
+    let request = incoming(json!({"type": "request", "id": 3, "request": {"command": "list"}}));
+    assert_eq!(
+        request,
+        Ok(Incoming::Request {
+            id: 3,
+            request: Box::new(Request::List { label: None })
+        })
+    );
+    let refused = |value| match incoming(value) {
+        Ok(Incoming::Refused { id, error }) => (id, error.code, error.usage),
+        other => panic!("{other:?}"),
+    };
+    // An unknown command is unsupported, the connection goes on.
+    assert_eq!(
+        refused(json!({"type": "request", "id": 4, "request": {"command": "fly"}})),
+        (4, ErrorCode::Unsupported, false)
+    );
+    // A known command with a missing field, or no command, is usage.
+    assert_eq!(
+        refused(
+            json!({"type": "request", "id": 5, "request": {"command": "rename", "session": "a"}})
+        ),
+        (5, ErrorCode::Usage, true)
+    );
+    assert_eq!(
+        refused(json!({"type": "request", "id": 6, "request": {}})),
+        (6, ErrorCode::Usage, true)
+    );
+    assert_eq!(
+        refused(json!({"type": "request", "id": 7})),
+        (7, ErrorCode::Usage, true)
+    );
+    // Unknown fields of a known command are ignored.
+    assert!(matches!(
+        incoming(json!({"type": "request", "id": 8, "request": {"command": "list", "new": 1}})),
+        Ok(Incoming::Request { id: 8, .. })
+    ));
+    assert_eq!(
+        incoming(json!({"type": "ping"})),
+        Ok(Incoming::Ignored("ping".to_owned()))
+    );
+    assert_eq!(
+        incoming(json!({"type": "hello", "version": 1})),
+        Ok(Incoming::Hello)
+    );
+    // The connection cannot go on after these.
+    assert!(incoming(json!([1, 2])).is_err());
+    assert!(incoming(json!({"id": 1})).is_err());
+    assert!(incoming(json!({"type": "request", "request": {"command": "list"}})).is_err());
+    assert!(
+        incoming(json!({"type": "request", "id": "1", "request": {"command": "list"}})).is_err()
+    );
+}
+
+#[test]
+fn unknown_values_from_the_server_read_as_unknown() {
+    let event = |event| server_message(json!({"type": "event", "session": 1, "event": event}));
+    let unknown_event = ServerMessage::Event {
+        seq: None,
+        session: 1,
+        replay: false,
+        event: SessionEvent::Unknown,
+    };
+    assert_eq!(event(json!({"event": "new_thing", "x": 1})), unknown_event);
+    // A known event with an unknown nested value is unknown as a whole.
+    assert_eq!(
+        event(json!({"event": "state", "state": "dreaming"})),
+        unknown_event
+    );
+    // New fields of a known event are ignored.
+    assert_eq!(
+        event(json!({"event": "state", "state": "idle", "since": 3})),
+        ServerMessage::Event {
+            seq: None,
+            session: 1,
+            replay: false,
+            event: SessionEvent::State { state: State::Idle },
+        }
+    );
+    assert_eq!(
+        server_message(json!({"type": "notice", "notice": {"kind": "new_notice"}})),
+        ServerMessage::Notice {
+            notice: Notice::Unknown
+        }
+    );
+    assert_eq!(
+        server_message(
+            json!({"type": "response", "id": 2, "result": {"ok": {"kind": "new_payload"}}})
+        ),
+        ServerMessage::Response {
+            id: 2,
+            result: Outcome::Ok(Payload::Unknown),
+        }
+    );
+    assert_eq!(
+        server_message(json!({"type": "something_new"})),
+        ServerMessage::Unknown
+    );
+    // An unknown error code reads as failed; an older server sends none.
+    let error =
+        |result| match server_message(json!({"type": "response", "id": 3, "result": result})) {
+            ServerMessage::Response {
+                result: Outcome::Error(e),
+                ..
+            } => e.code,
+            other => panic!("{other:?}"),
+        };
+    assert_eq!(
+        error(json!({"error": {"message": "x", "code": "new_code"}})),
+        ErrorCode::Failed
+    );
+    assert_eq!(error(json!({"error": {"message": "x"}})), ErrorCode::Failed);
+    assert_eq!(
+        error(json!({"error": {"message": "x", "code": "already_answered"}})),
+        ErrorCode::AlreadyAnswered
+    );
+}
+
+#[test]
+fn errors_carry_their_code_on_the_wire() {
+    let reply = ErrorReply::new(ErrorCode::NameTaken, "the name a is taken");
+    assert_eq!(
+        serde_json::to_value(&reply).unwrap(),
+        json!({"message": "the name a is taken", "code": "name_taken"})
+    );
+    // `usage` and `config` set `usage`, so the command exits 2.
+    assert!(ErrorReply::new(ErrorCode::Config, "bad").usage);
+    assert!(ErrorReply::usage("bad").usage);
+    assert_eq!(ErrorReply::usage("bad").code, ErrorCode::Usage);
+    assert!(!ErrorReply::failed("x").usage);
+    let lagging = ServerMessage::Error {
+        message: "slow".into(),
+        code: ErrorCode::Lagging,
+    };
+    assert_eq!(
+        serde_json::to_value(&lagging).unwrap(),
+        json!({"type": "error", "message": "slow", "code": "lagging"})
+    );
+}
+
+/// Whether every field of `saved` is in `written`, with the same value;
+/// `written` may have more. The path of the first difference otherwise.
+fn keeps(saved: &serde_json::Value, written: &serde_json::Value, path: &str) -> Result<(), String> {
+    use serde_json::Value;
+    match (saved, written) {
+        (Value::Object(saved), Value::Object(written)) => {
+            for (key, value) in saved {
+                let at = format!("{path}.{key}");
+                let other = written.get(key).ok_or_else(|| format!("{at} is missing"))?;
+                keeps(value, other, &at)?;
+            }
+            Ok(())
+        }
+        (Value::Array(saved), Value::Array(written)) if saved.len() == written.len() => saved
+            .iter()
+            .zip(written)
+            .enumerate()
+            .try_for_each(|(i, (a, b))| keeps(a, b, &format!("{path}[{i}]"))),
+        (saved, written) if saved == written => Ok(()),
+        (saved, written) => Err(format!("{path}: {saved} became {written}")),
+    }
+}
+
+/// The contract of bridge version 1 (RFC 0055): each saved line of a
+/// released protocol must still parse and keep its fields when written
+/// again. A line is never edited after its release; new ones are added.
+#[test]
+fn bridge_version_one_lines_still_read() {
+    let lines = |text: &'static str| {
+        text.lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap())
+            .collect::<Vec<_>>()
+    };
+    let client = lines(include_str!("../../tests/protocol/v1/client.jsonl"));
+    for saved in &client {
+        let message: ClientMessage =
+            serde_json::from_value(saved.clone()).unwrap_or_else(|e| panic!("{e}: {saved}"));
+        let written = serde_json::to_value(&message).unwrap();
+        keeps(saved, &written, "").unwrap_or_else(|e| panic!("{e}: {saved}"));
+    }
+    let server = lines(include_str!("../../tests/protocol/v1/server.jsonl"));
+    for saved in &server {
+        let message = server_message(saved.clone());
+        let written = serde_json::to_value(&message).unwrap();
+        keeps(saved, &written, "").unwrap_or_else(|e| panic!("{e}: {saved}"));
+    }
+    // Every command, and the kinds of the server's messages, have a line.
+    for command in COMMANDS {
+        assert!(
+            client.iter().any(|l| l["request"]["command"] == *command),
+            "no line for {command}"
+        );
+    }
+    for kind in ["hello", "response", "event", "notice", "error"] {
+        assert!(
+            server.iter().any(|l| l["type"] == kind),
+            "no line for {kind}"
+        );
+    }
 }

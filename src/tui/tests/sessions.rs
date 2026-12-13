@@ -20,7 +20,7 @@ pub(super) fn three() -> Vec<SessionInfo> {
 
 pub(super) fn sessions_answer(sessions: Vec<SessionInfo>) -> Input {
     Input::Response {
-        request: Request::List,
+        request: Request::List { label: None },
         result: Ok(Payload::Sessions { sessions }),
     }
 }
@@ -50,6 +50,7 @@ pub(super) fn attached_to(id: u64, name: &str, events: Vec<SessionEvent>) -> Inp
         backlog: events
             .into_iter()
             .map(|event| ServerMessage::Event {
+                seq: None,
                 session: id,
                 replay: true,
                 event,
@@ -90,6 +91,7 @@ fn a_switch_keeps_the_view_of_each_session() {
         2,
         "docs",
         vec![SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "in docs".into(),
             images: Vec::new(),
         }],
@@ -138,7 +140,11 @@ fn the_session_list_opens_with_the_answer() {
         } else {
             command(&mut app, open)
         };
-        assert_eq!(requests(&effects), [Request::List], "{open}");
+        assert_eq!(
+            requests(&effects),
+            [Request::List { label: None }],
+            "{open}"
+        );
         assert!(app.session_list.is_none());
         app.update(sessions_answer(three()));
         let list = app.session_list.as_ref().expect(open);
@@ -242,6 +248,7 @@ fn new_starts_on_the_default_model() {
     assert_eq!(
         requests(&effects),
         [Request::New {
+            labels: Vec::new(),
             workspace: "/ws/project".into(),
             name: None,
             model: Some("anthropic/opus".into()),
@@ -254,6 +261,7 @@ fn new_starts_on_the_default_model() {
     let effects = app.update(Input::Response {
         request: requests(&effects).remove(0),
         result: Ok(Payload::Session {
+            replay: None,
             session: Box::new(session(4, "project-2")),
         }),
     });
@@ -274,6 +282,7 @@ fn new_with_a_name_and_another_model() {
     assert_eq!(
         requests(&app.update(key(KeyCode::Enter))),
         [Request::New {
+            labels: Vec::new(),
             workspace: "/ws/project".into(),
             name: Some("spike".into()),
             model: Some("local/qwen".into()),
@@ -321,13 +330,16 @@ fn the_list_opens_when_the_session_ended() {
     let effects = app.update(live(SessionEvent::Ended {
         reason: "killed".into(),
     }));
-    assert_eq!(requests(&effects), [Request::List]);
+    assert_eq!(requests(&effects), [Request::List { label: None }]);
     app.update(sessions_answer(vec![session(2, "docs"), session(3, "web")]));
     let list = app.session_list.as_ref().expect("list");
     assert!(list.exit_on_esc);
     // The list keeps up while it is open.
     app.update(Input::Tick);
-    assert_eq!(requests(&app.update(Input::Tick)), [Request::List]);
+    assert_eq!(
+        requests(&app.update(Input::Tick)),
+        [Request::List { label: None }]
+    );
     // Another session: attached, and the TUI goes on.
     assert_eq!(switches(&app.update(key(KeyCode::Enter))), ["docs"]);
     app.update(attached_to(2, "docs", Vec::new()));
@@ -522,12 +534,12 @@ fn deleting_marked_sessions_sends_one_kill_each() {
         result,
     };
     for name in ["project-2", "docs", "old"] {
-        let effects = app.update(answer(name, Ok(Payload::Done)));
+        let effects = app.update(answer(name, Ok(Payload::done())));
         assert!(requests(&effects).is_empty());
     }
     assert!(!screen(&mut app, 80, 24).contains("deleted"));
     let effects = app.update(answer("project", Err("no session named project".into())));
-    assert_eq!(requests(&effects), [Request::List]);
+    assert_eq!(requests(&effects), [Request::List { label: None }]);
     let text = screen(&mut app, 80, 24);
     assert!(
         text.contains("deleted 3 sessions; project: no session named project"),
@@ -551,4 +563,27 @@ fn frame_picker_for_a_new_session() {
     command(&mut app, "/new");
     app.update(models_answer(default_opus()));
     insta::assert_snapshot!(screen(&mut app, 80, 24));
+}
+
+#[test]
+fn frame_session_list_with_labels() {
+    let mut app = App::new(settings(true, true), attachment(Vec::new()), Instant::now());
+    app.update(ctrl('s'));
+    let mut sessions = various();
+    if let Some(docs) = sessions.get_mut(2) {
+        docs.labels = vec!["ri3".into(), "ws-2".into()];
+    }
+    app.update(sessions_answer(sessions));
+    let wide = screen(&mut app, 100, 24);
+    assert!(
+        wide.contains("LABELS") && wide.contains("ri3,ws-2"),
+        "{wide}"
+    );
+    insta::assert_snapshot!(wide);
+    // Left out first when narrow; the time stays while it fits.
+    let narrower = screen(&mut app, 80, 24);
+    assert!(
+        !narrower.contains("LABELS") && narrower.contains("USED"),
+        "{narrower}"
+    );
 }

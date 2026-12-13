@@ -53,18 +53,19 @@ async fn requests_are_answered_while_events_stream() {
     new_session(&mut c, &fx.ws, Some("a")).await;
     let mut connection = connected(&fx, "tui pts/1", "a").await;
     let sent = connection.request(Request::Send {
+        client_id: None,
         session: "a".into(),
         text: "hi".into(),
         images: Vec::new(),
     });
-    assert_eq!(response(sent).await.unwrap(), Payload::Done);
+    assert_eq!(response(sent).await.unwrap(), Payload::done());
     until_event(&mut connection, |e| match e {
         SessionEvent::UserMessage { text, .. } => Some(text.clone()),
         _ => None,
     })
     .await;
     // The model hangs: a request still gets its answer.
-    let listed = connection.request(Request::List);
+    let listed = connection.request(Request::List { label: None });
     match response(listed).await.unwrap() {
         Payload::Sessions { sessions } => assert_eq!(sessions[0].state, State::Working),
         other => panic!("{other:?}"),
@@ -108,6 +109,7 @@ async fn answering_a_question_through_the_connection() {
     new_session(&mut c, &fx.ws, Some("a")).await;
     let mut connection = connected(&fx, "tui pts/1", "a").await;
     let sent = connection.request(Request::Send {
+        client_id: None,
         session: "a".into(),
         text: "write".into(),
         images: Vec::new(),
@@ -154,6 +156,7 @@ async fn a_second_client_answers_first() {
     let mut slow = connected(&fx, "tui pts/1", "a").await;
     let mut fast = connected(&fx, "tui pts/2", "a").await;
     let sent = slow.request(Request::Send {
+        client_id: None,
         session: "a".into(),
         text: "write".into(),
         images: Vec::new(),
@@ -240,6 +243,9 @@ async fn pending_requests_fail_when_the_connection_ends() {
         let _: Option<ClientMessage> = protocol::read(&mut reader).await.unwrap();
         let hello = ServerMessage::Hello(crate::protocol::ServerHello {
             version: protocol::VERSION,
+            bridges: Vec::new(),
+            features: Vec::new(),
+            connection: 1,
             pid: 1,
             user: None,
         });
@@ -249,6 +255,7 @@ async fn pending_requests_fail_when_the_connection_ends() {
     let dir = tmp.path().to_path_buf();
     fs::rename(&socket, socket_path(&dir)).unwrap();
     let client = Client::connect(&Connect {
+        bridge: false,
         dir,
         start: false,
         config_file: None,
@@ -260,7 +267,7 @@ async fn pending_requests_fail_when_the_connection_ends() {
     .await
     .unwrap();
     let mut connection = Connection::spawn(client);
-    let pending = connection.request(Request::List);
+    let pending = connection.request(Request::List { label: None });
     let result = tokio::time::timeout(WAIT, pending)
         .await
         .expect("must not hang");

@@ -344,7 +344,10 @@ fn watching_running() -> App {
     let mut app = app();
     app.update(sessions_answer(running_sessions()));
     let effects = command(&mut app, "/agents running");
-    assert_eq!(requests(&effects), [Request::List, agents_request()]);
+    assert_eq!(
+        requests(&effects),
+        [Request::List { label: None }, agents_request()]
+    );
     let open = app.agents_box.as_mut().unwrap();
     assert_eq!(open.tab, crate::tui::agents::Tab::Running);
     open.now_ms = 1_072_000;
@@ -384,8 +387,8 @@ fn the_running_tab_selects_and_attaches() {
 #[test]
 fn the_running_tab_asks_every_second() {
     let mut app = watching_running();
-    assert!(requests(&app.update(Input::Tick)).contains(&Request::List));
-    assert!(requests(&app.update(Input::Tick)).contains(&Request::List));
+    assert!(requests(&app.update(Input::Tick)).contains(&Request::List { label: None }));
+    assert!(requests(&app.update(Input::Tick)).contains(&Request::List { label: None }));
     // Tab goes to the Agents tab, which does not.
     app.update(key(KeyCode::Tab));
     let ticks: Vec<Request> = (0..2)
@@ -393,11 +396,14 @@ fn the_running_tab_asks_every_second() {
         .collect();
     assert_eq!(
         ticks,
-        [Request::List],
+        [Request::List { label: None }],
         "every second tick, as without the box"
     );
     // Left goes back, and asks at once.
-    assert_eq!(requests(&app.update(key(KeyCode::Left))), [Request::List]);
+    assert_eq!(
+        requests(&app.update(key(KeyCode::Left))),
+        [Request::List { label: None }]
+    );
 }
 
 #[test]

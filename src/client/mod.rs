@@ -26,7 +26,7 @@ use crate::server::{socket_path, version_mismatch};
 use crate::startup::Startup;
 
 /// How long a started server may take until it accepts connections.
-const START_TIMEOUT: Duration = Duration::from_secs(5);
+const START_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// How to reach the server.
 #[derive(Debug, Clone)]
@@ -42,6 +42,10 @@ pub struct Connect {
     /// The environment, to check the configuration before a start; the
     /// started server inherits the process's own.
     pub env: Startup,
+    /// Connect as a bridge (RFC 0055): any server that speaks bridge 1 is
+    /// accepted, not only one of this version. For `server start`, which
+    /// only waits for the server.
+    pub bridge: bool,
 }
 
 impl Connect {
@@ -75,6 +79,7 @@ impl Connect {
             name: "sprcode".to_owned(),
             answers: false,
             env: ctx.startup.clone(),
+            bridge: false,
         }
     }
 }
@@ -111,7 +116,9 @@ impl Client {
         let (read, mut writer) = stream.into_split();
         let mut reader = BufReader::new(read);
         let hello = ClientMessage::Hello(ClientHello {
-            version: VERSION,
+            version: (!options.bridge).then_some(VERSION),
+            bridge: options.bridge.then_some(1),
+            auth: None,
             kind: options.kind,
             name: options.name.clone(),
             answers: options.answers,
@@ -124,14 +131,16 @@ impl Client {
         };
         let version = server.get("version").and_then(serde_json::Value::as_u64);
         match serde_json::from_value::<ServerMessage>(server.clone()) {
-            Ok(ServerMessage::Hello(hello)) if hello.version == VERSION => Ok(Client {
-                reader,
-                writer,
-                next_id: 0,
-                backlog: VecDeque::new(),
-                server: hello,
-            }),
-            Ok(ServerMessage::Error { message }) => Err(Error::Failed(message)),
+            Ok(ServerMessage::Hello(hello)) if hello.version == VERSION || options.bridge => {
+                Ok(Client {
+                    reader,
+                    writer,
+                    next_id: 0,
+                    backlog: VecDeque::new(),
+                    server: hello,
+                })
+            }
+            Ok(ServerMessage::Error { message, .. }) => Err(Error::Failed(message)),
             _ => Err(Error::Failed(version_mismatch(
                 u32::try_from(version.unwrap_or(0)).unwrap_or(0),
                 &VERSION.to_string(),
@@ -153,7 +162,7 @@ impl Client {
                 ServerMessage::Response { id: got, result } if got == id => {
                     return outcome(result);
                 }
-                ServerMessage::Error { message } => return Err(Error::Failed(message)),
+                ServerMessage::Error { message, .. } => return Err(Error::Failed(message)),
                 other => self.backlog.push_back(other),
             }
         }
@@ -165,7 +174,7 @@ impl Client {
         if let Some(message) = self.backlog.pop_front() {
             return Ok(Some(message));
         }
-        protocol::read(&mut self.reader)
+        protocol::read_server(&mut self.reader)
             .await
             .map_err(|e| Error::Failed(format!("server: {e}")))
     }
@@ -178,7 +187,7 @@ impl Client {
     }
 
     async fn read(&mut self) -> Result<ServerMessage> {
-        match protocol::read(&mut self.reader).await {
+        match protocol::read_server(&mut self.reader).await {
             Ok(Some(message)) => Ok(message),
             Ok(None) => Err(Error::Failed("the server closed the connection".into())),
             Err(e) => Err(Error::Failed(format!("server: {e}"))),
@@ -186,7 +195,16 @@ impl Client {
     }
 
     pub async fn list(&mut self) -> Result<Vec<SessionInfo>> {
-        match self.request(Request::List).await? {
+        self.list_where(None).await
+    }
+
+    /// The sessions with `label` (RFC 0055).
+    pub async fn list_labelled(&mut self, label: String) -> Result<Vec<SessionInfo>> {
+        self.list_where(Some(label)).await
+    }
+
+    async fn list_where(&mut self, label: Option<String>) -> Result<Vec<SessionInfo>> {
+        match self.request(Request::List { label }).await? {
             Payload::Sessions { sessions } => Ok(sessions),
             other => Err(unexpected(&other)),
         }

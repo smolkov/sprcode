@@ -22,6 +22,8 @@ use crate::session::Store;
 
 mod agents;
 mod background;
+mod bridge;
+mod bridge_sessions;
 mod connection;
 mod git;
 
@@ -187,6 +189,7 @@ impl Fixture {
 
     async fn client(&self, name: &str, answers: bool) -> Client {
         Client::connect(&Connect {
+            bridge: false,
             dir: self.dir.clone(),
             start: false,
             config_file: None,
@@ -277,6 +280,7 @@ fn options(
 async fn new_session(client: &mut Client, ws: &Path, name: Option<&str>) -> SessionInfo {
     match client
         .request(Request::New {
+            labels: Vec::new(),
             workspace: ws.to_path_buf(),
             name: name.map(str::to_owned),
             model: None,
@@ -286,7 +290,7 @@ async fn new_session(client: &mut Client, ws: &Path, name: Option<&str>) -> Sess
         .await
         .unwrap()
     {
-        Payload::Session { session } => *session,
+        Payload::Session { replay: _, session } => *session,
         other => panic!("{other:?}"),
     }
 }
@@ -294,12 +298,13 @@ async fn new_session(client: &mut Client, ws: &Path, name: Option<&str>) -> Sess
 async fn attach(client: &mut Client, name: &str) -> SessionInfo {
     match client
         .request(Request::Attach {
+            since: None,
             session: name.into(),
         })
         .await
         .unwrap()
     {
-        Payload::Session { session } => *session,
+        Payload::Session { replay: _, session } => *session,
         other => panic!("{other:?}"),
     }
 }
@@ -307,6 +312,7 @@ async fn attach(client: &mut Client, name: &str) -> SessionInfo {
 async fn send(client: &mut Client, name: &str, text: &str) {
     client
         .request(Request::Send {
+            client_id: None,
             session: name.into(),
             text: text.into(),
             images: Vec::new(),
@@ -355,6 +361,21 @@ async fn until<T>(
         Ok(t) => (t, seen),
         Err(_) => panic!("timed out; seen {seen:#?}"),
     }
+}
+
+/// The events with the origin of user messages left out.
+fn plain(events: &[SessionEvent]) -> Vec<SessionEvent> {
+    events
+        .iter()
+        .map(|event| match event {
+            SessionEvent::UserMessage { text, images, .. } => SessionEvent::UserMessage {
+                text: text.clone(),
+                images: images.clone(),
+                origin: Default::default(),
+            },
+            other => other.clone(),
+        })
+        .collect()
 }
 
 /// The end of the next live turn; replayed ones do not count.
@@ -425,6 +446,7 @@ async fn names() {
     new_session(&mut c, &fx.ws, Some("one")).await;
     let taken = c
         .request(Request::New {
+            labels: Vec::new(),
             workspace: fx.ws.clone(),
             name: Some("one".into()),
             model: None,
@@ -435,6 +457,7 @@ async fn names() {
     assert!(matches!(taken, Err(Error::Failed(m)) if m == "the name one is taken"));
     let bad = c
         .request(Request::New {
+            labels: Vec::new(),
             workspace: fx.ws.clone(),
             name: Some("a b".into()),
             model: None,
@@ -445,6 +468,7 @@ async fn names() {
     assert!(matches!(bad, Err(Error::Usage(_))));
     let unknown = c
         .request(Request::New {
+            labels: Vec::new(),
             workspace: fx.ws.clone(),
             name: None,
             model: Some("nope".into()),
@@ -455,6 +479,7 @@ async fn names() {
     assert!(matches!(unknown, Err(Error::Usage(m)) if m.contains("unknown model `nope`")));
     let not_dir = c
         .request(Request::New {
+            labels: Vec::new(),
             workspace: fx.ws.join("missing"),
             name: None,
             model: None,
@@ -516,6 +541,8 @@ async fn first_answer_counts() {
     assert_eq!(
         closed,
         Closed::Answered {
+            // The connection tells two clients of the same name apart.
+            connection: Some(chat.server.connection),
             answer: Answer::Allow,
             by: "sprcode chat".into()
         }
@@ -595,7 +622,8 @@ async fn detach_and_replay() {
     })
     .await;
     assert_eq!(replayed, (q.id.clone(), true));
-    assert!(before.contains(&SessionEvent::UserMessage {
+    assert!(plain(&before).contains(&SessionEvent::UserMessage {
+        origin: Default::default(),
         text: "write it".into(),
         images: Vec::new()
     }));
@@ -630,7 +658,8 @@ async fn messages_are_queued() {
         _ => None,
     })
     .await;
-    assert!(events.contains(&SessionEvent::UserMessage {
+    assert!(plain(&events).contains(&SessionEvent::UserMessage {
+        origin: Default::default(),
         text: "two".into(),
         images: Vec::new()
     }));
@@ -759,7 +788,7 @@ async fn version_mismatch() {
         .unwrap();
     let mut reader = BufReader::new(stream);
     let reply: ServerMessage = protocol::read(&mut reader).await.unwrap().unwrap();
-    let ServerMessage::Error { message } = reply else {
+    let ServerMessage::Error { message, code } = reply else {
         panic!("{reply:?}");
     };
     assert!(
@@ -767,6 +796,7 @@ async fn version_mismatch() {
         "{message}"
     );
     assert!(message.contains("sprcode server stop"), "{message}");
+    assert_eq!(code, protocol::ErrorCode::Version);
     fx.stop().await;
 }
 
@@ -842,6 +872,7 @@ async fn config_reload() {
     assert_eq!(notice(&mut c).await, Notice::ConfigReloaded);
     let created = c
         .request(Request::New {
+            labels: Vec::new(),
             workspace: fx.ws.clone(),
             name: Some("b".into()),
             model: Some("three".into()),
@@ -850,7 +881,9 @@ async fn config_reload() {
         })
         .await
         .unwrap();
-    assert!(matches!(created, Payload::Session { session } if session.model == "fake/three"));
+    assert!(
+        matches!(created, Payload::Session { replay: _, session } if session.model == "fake/three")
+    );
     fx.stop().await;
 }
 
@@ -916,7 +949,8 @@ async fn sessions_survive_a_restart() {
         (replay && matches!(e, SessionEvent::TurnEnd(_))).then_some(())
     })
     .await;
-    assert!(replayed.contains(&SessionEvent::UserMessage {
+    assert!(plain(&replayed).contains(&SessionEvent::UserMessage {
+        origin: Default::default(),
         text: "write a.txt".into(),
         images: Vec::new()
     }));
@@ -1035,6 +1069,7 @@ async fn kill_deletes_and_saved_sessions_resume_on_request() {
     assert_eq!(notice(&mut c).await, Notice::ConfigReloaded);
     let failed = c
         .request(Request::Attach {
+            since: None,
             session: "c".into(),
         })
         .await;
@@ -1072,6 +1107,7 @@ async fn a_missing_workspace_keeps_it_saved() {
     let mut c = fx.client("cli", false).await;
     let failed = c
         .request(Request::Send {
+            client_id: None,
             session: "g".into(),
             text: "hi".into(),
             images: Vec::new(),
@@ -1532,6 +1568,7 @@ async fn a_saved_default_counts_before_the_next_poll() {
     .unwrap();
     let created = c
         .request(Request::New {
+            labels: Vec::new(),
             workspace: fx.ws.clone(),
             name: Some("next".into()),
             model: None,
@@ -1541,7 +1578,7 @@ async fn a_saved_default_counts_before_the_next_poll() {
         .await
         .unwrap();
     assert!(
-        matches!(&created, Payload::Session { session } if session.model == "fake/two"),
+        matches!(&created, Payload::Session { replay: _, session } if session.model == "fake/two"),
         "{created:?}"
     );
     assert_eq!(notice(&mut c).await, Notice::ConfigReloaded);
@@ -1604,7 +1641,7 @@ async fn an_older_client_gets_the_version_error() {
         .unwrap();
     let mut reader = BufReader::new(stream);
     let reply: ServerMessage = protocol::read(&mut reader).await.unwrap().unwrap();
-    let ServerMessage::Error { message } = reply else {
+    let ServerMessage::Error { message, code: _ } = reply else {
         panic!("{reply:?}");
     };
     assert!(
@@ -1643,6 +1680,7 @@ async fn deny_with_a_message_closes_the_question_and_goes_on() {
     assert_eq!(
         closed,
         Closed::Answered {
+            connection: Some(tui.server.connection),
             answer: Answer::DenyMessage { text },
             by: "tui pts/3".into()
         }
@@ -1754,6 +1792,7 @@ async fn session_status_of_a_model_no_longer_configured() {
     let fx = Fixture::start(vec![Script::new(Vec::new())]).await;
     let mut c = fx.client("tui", true).await;
     c.request(Request::New {
+        labels: Vec::new(),
         workspace: fx.ws.clone(),
         name: Some("s".into()),
         model: Some("fake/two".into()),
@@ -2121,6 +2160,7 @@ async fn unknown_skills_are_refused() {
     // A new session with an unknown skill is not created.
     let refused = c
         .request(Request::New {
+            labels: Vec::new(),
             workspace: fx.ws.clone(),
             name: Some("t".into()),
             model: None,
@@ -2132,6 +2172,7 @@ async fn unknown_skills_are_refused() {
     assert_eq!(c.list().await.unwrap().len(), 1);
     // A known one is on from the start.
     c.request(Request::New {
+        labels: Vec::new(),
         workspace: fx.ws.clone(),
         name: Some("t".into()),
         model: None,
@@ -2275,6 +2316,7 @@ async fn images_reach_the_model_and_are_saved() {
         image: Image::from_bytes(fixtures::png(40, 30)).unwrap(),
     };
     let with_image = |text: &str, uploads: Vec<Upload>| Request::Send {
+        client_id: None,
         session: "s".into(),
         text: text.into(),
         images: uploads,

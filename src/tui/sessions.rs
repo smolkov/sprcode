@@ -455,6 +455,7 @@ mod tests {
 
     fn info(id: u64, name: &str) -> SessionInfo {
         SessionInfo {
+            labels: Vec::new(),
             id,
             name: name.to_owned(),
             workspace: "~/ws/project".to_owned(),

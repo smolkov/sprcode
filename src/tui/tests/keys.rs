@@ -96,6 +96,7 @@ fn an_ended_session_does_not_reconnect() {
 pub(super) fn lost() -> App {
     let mut app = app_with(vec![
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "hi".into(),
             images: Vec::new(),
         },
@@ -132,6 +133,7 @@ fn the_input_stays_while_disconnected() {
 fn reconnecting_rebuilds_the_conversation_and_keeps_the_view() {
     let mut app = app_with(vec![
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "hi".into(),
             images: Vec::new(),
         },
@@ -150,6 +152,7 @@ fn reconnecting_rebuilds_the_conversation_and_keeps_the_view() {
     app.update(Input::Disconnected);
     let log = vec![
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "hi".into(),
             images: Vec::new(),
         },
@@ -413,12 +416,14 @@ fn timestamps_prefix_live_entries_only() {
     let mut app = App::new(
         settings,
         attachment(vec![SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "old".into(),
             images: Vec::new(),
         }]),
         Instant::now(),
     );
     app.update(live(SessionEvent::UserMessage {
+        origin: Default::default(),
         text: "new".into(),
         images: Vec::new(),
     }));

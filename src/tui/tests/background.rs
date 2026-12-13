@@ -203,7 +203,7 @@ fn a_question_a_switch_and_the_end_close_it() {
 /// `app` after a `list` that counts `n` running commands.
 fn counting(mut app: App, n: usize) -> App {
     app.update(Input::Response {
-        request: Request::List,
+        request: Request::List { label: None },
         result: Ok(Payload::Sessions {
             sessions: vec![SessionInfo {
                 background_running: n,
@@ -383,7 +383,7 @@ fn s_stops_the_command_after_a_yes() {
     assert_eq!(requests(&app.update(ch('y'))), std::slice::from_ref(&stop));
     app.update(Input::Response {
         request: stop,
-        result: Ok(Payload::Done),
+        result: Ok(Payload::done()),
     });
     assert!(screen(&mut app, 100, 30).contains("bg2 stopped"));
     app.update(key(KeyCode::Up));

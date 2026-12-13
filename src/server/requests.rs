@@ -3,16 +3,15 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 use crate::clock::{now_ms, now_secs, today};
 use crate::config::{self, Config, LoadOptions};
 use crate::events::{SessionEvent, State};
 use crate::permissions::{SessionRules, Workspace};
 use crate::protocol::{
-    AgentsInfo, BackgroundInfo, DirInfo, ErrorReply, LimitsInfo, ModelInfo, ModelStatus, Notice,
-    Outcome, Payload, Range, Request, SessionInfo, SessionStatus, SkillsInfo, Stats, Status,
-    Upload,
+    AgentsInfo, BackgroundInfo, DirInfo, ErrorCode, ErrorReply, LimitsInfo, ModelInfo, ModelStatus,
+    Notice, Outcome, Payload, Range, Request, SessionInfo, SessionStatus, SkillsInfo, Stats,
+    Status, Upload,
 };
 use crate::scratch::Scratch;
 use crate::session::global::{self, Part, Summary};
@@ -33,8 +32,43 @@ enum Found {
     Saved,
 }
 
+/// At most 8 labels, each of `[a-z0-9._-]` and 1 to 32 characters
+/// (RFC 0055).
+fn check_labels(labels: &[String]) -> std::result::Result<(), ErrorReply> {
+    if labels.len() > 8 {
+        return Err(ErrorReply::usage("at most 8 labels"));
+    }
+    for label in labels {
+        let ok = (1..=32).contains(&label.len())
+            && label
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b));
+        if !ok {
+            return Err(ErrorReply::usage(format!(
+                "invalid label `{label}`: 1 to 32 characters of a-z, 0-9, `.`, `_` and `-`"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// A `client_id` is 1 to 64 printable ASCII characters (RFC 0055).
+fn check_client_id(id: &str) -> std::result::Result<(), ErrorReply> {
+    let ok = (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_graphic() || b == b' ');
+    if ok {
+        Ok(())
+    } else {
+        Err(ErrorReply::usage(
+            "invalid client_id: 1 to 64 printable ASCII characters",
+        ))
+    }
+}
+
 fn no_session(name: &str) -> ErrorReply {
-    ErrorReply::failed(format!("no session named {name}"))
+    ErrorReply::new(
+        ErrorCode::UnknownSession,
+        format!("no session named {name}"),
+    )
 }
 
 /// What a session needs from the configuration: its agent and where it
@@ -102,7 +136,7 @@ impl Shared {
             ..self.load.clone()
         };
         config::load_with_user_text(&path, &text, &options)
-            .map_err(|e| ErrorReply::usage(error_lines(&e).join("\n")))
+            .map_err(|e| ErrorReply::new(ErrorCode::Config, error_lines(&e).join("\n")))
     }
 
     /// The skills found for `workspace` with the current configuration.
@@ -115,7 +149,7 @@ impl Shared {
     /// not resumed.
     async fn active_skills(&self, name: &str) -> std::result::Result<Vec<Active>, ErrorReply> {
         match self.find(name)? {
-            (_, Found::Running(handle)) => handle.skills().await.map_err(ErrorReply::failed),
+            (_, Found::Running(handle)) => handle.skills().await.map_err(session::error),
             (id, Found::Saved) => {
                 let store = lock(&self.sessions).get(id).and_then(|e| e.store.clone());
                 let Some(store) = store else {
@@ -145,7 +179,7 @@ impl Shared {
         name: &str,
     ) -> std::result::Result<Option<crate::agents::Chosen>, ErrorReply> {
         match self.find(name)? {
-            (_, Found::Running(handle)) => handle.agent().await.map_err(ErrorReply::failed),
+            (_, Found::Running(handle)) => handle.agent().await.map_err(session::error),
             (id, Found::Saved) => {
                 let store = lock(&self.sessions).get(id).and_then(|e| e.store.clone());
                 let Some(store) = store else {
@@ -212,7 +246,7 @@ impl Shared {
         handle
             .set_agent(applied, model, notices)
             .await
-            .map_err(ErrorReply::failed)?;
+            .map_err(session::error)?;
         Ok(Payload::Agents(Box::new(AgentsInfo::new(
             found,
             Some(Some(&chosen)),
@@ -464,14 +498,20 @@ impl Shared {
             self.load.env.home.as_deref(),
         );
         let mut events = loaded.events;
+        let mut seqs = loaded.seqs;
+        let mut next_seq = loaded.next_seq;
         let mut stats = loaded.stats;
-        for text in problems {
-            let notice = SessionEvent::Notice { text };
-            if let Err(e) = store.append_event(&notice) {
-                tracing::warn!("saving a notice: {e}");
+        let mut log = |event: SessionEvent, stats: &mut Stats| {
+            if let Err(e) = store.append_event(&event, next_seq) {
+                tracing::warn!("saving an event of the resume: {e}");
             }
-            stats.count(&notice, Some(now_ms()));
-            events.push(notice);
+            stats.count(&event, Some(now_ms()));
+            events.push(event);
+            seqs.push(Some(next_seq));
+            next_seq += 1;
+        };
+        for text in problems {
+            log(SessionEvent::Notice { text }, &mut stats);
         }
         let mut meta = loaded.meta;
         if built.model != meta.model {
@@ -479,11 +519,7 @@ impl Shared {
                 from: std::mem::take(&mut meta.model),
                 model: built.model.clone(),
             };
-            if let Err(e) = store.append_event(&changed) {
-                tracing::warn!("saving the model change: {e}");
-            }
-            stats.count(&changed, Some(now_ms()));
-            events.push(changed);
+            log(changed, &mut stats);
         }
         meta.model = built.model;
         meta.place = built.place;
@@ -497,8 +533,11 @@ impl Shared {
             store: Some(store),
             agent,
             log: events,
+            seqs,
+            next_seq,
             stats,
             git: None,
+            watchers: self.watchers.clone(),
         }))
     }
 
@@ -774,13 +813,13 @@ impl Conn {
     pub(super) async fn request(&mut self, id: u64, request: Request) -> Option<Outcome> {
         let shared = self.shared.clone();
         let reply: Reply = match request {
-            Request::Attach { session } => match shared.running(&session, None).await {
-                Ok(handle) => match handle.attach(self.outbox.clone(), self.answers, id) {
+            Request::Attach { session, since } => match shared.running(&session, None).await {
+                Ok(handle) => match handle.attach(self.outbox.clone(), self.answers, id, since) {
                     Ok(()) => {
                         self.attached.insert(handle.id);
                         return None;
                     }
-                    Err(e) => Err(ErrorReply::failed(e)),
+                    Err(e) => Err(session::error(e)),
                 },
                 Err(e) => Err(e),
             },
@@ -790,17 +829,22 @@ impl Conn {
                 model,
                 skills,
                 agent,
+                labels,
             } => {
-                self.new_session(workspace, name, model, skills, agent)
+                self.new_session(workspace, name, model, skills, agent, labels)
                     .await
             }
-            Request::List => Ok(Payload::Sessions {
-                sessions: shared.list().await,
-            }),
+            Request::List { label } => {
+                let mut sessions = shared.list().await;
+                if let Some(label) = label {
+                    sessions.retain(|s| s.labels.contains(&label));
+                }
+                Ok(Payload::Sessions { sessions })
+            }
             Request::Kill { session } => self.kill(&session).await,
             Request::StopCommand { session, id } => match shared.find(&session) {
                 Ok((_, Found::Running(handle))) => match handle.jobs().await {
-                    Some(b) if b.jobs.stop_one(&id).await => Ok(Payload::Done),
+                    Some(b) if b.jobs.stop_one(&id).await => Ok(Payload::done()),
                     Some(_) => Err(ErrorReply::usage(format!(
                         "{session} has no running background command {id}"
                     ))),
@@ -820,13 +864,14 @@ impl Conn {
                     handle.detach(self.outbox.id);
                 }
                 self.attached.remove(&id);
-                Payload::Done
+                Payload::done()
             }),
             Request::Send {
                 session,
                 text,
                 images,
-            } => self.send_message(&session, text, &images).await,
+                client_id,
+            } => self.send_message(&session, text, &images, client_id).await,
             Request::SetModel { session, model } => self.set_model(&session, &model).await,
             Request::Skills { workspace, session } => match shared.skills(&workspace) {
                 Ok(found) => {
@@ -880,16 +925,16 @@ impl Conn {
                 Ok(handle) => handle
                     .generate_image(path, prompt)
                     .await
-                    .map(|()| Payload::Done)
-                    .map_err(ErrorReply::failed),
+                    .map(|()| Payload::done())
+                    .map_err(session::error),
                 Err(e) => Err(e),
             },
             Request::Cancel { session } => match shared.find(&session) {
                 Ok((_, Found::Running(handle))) => handle
                     .cancel()
-                    .map(|()| Payload::Done)
-                    .map_err(ErrorReply::failed),
-                Ok((_, Found::Saved)) => Ok(Payload::Done),
+                    .map(|()| Payload::done())
+                    .map_err(session::error),
+                Ok((_, Found::Saved)) => Ok(Payload::done()),
                 Err(e) => Err(e),
             },
             Request::Answer {
@@ -898,13 +943,13 @@ impl Conn {
                 answer,
             } => match shared.find(&session) {
                 Ok((_, Found::Running(handle))) => handle
-                    .answer(question, answer, self.outbox.name.clone())
+                    .answer(question, answer, self.outbox.name.clone(), self.outbox.id)
                     .await
-                    .map(|()| Payload::Done)
-                    .map_err(ErrorReply::failed),
-                Ok((_, Found::Saved)) => Err(ErrorReply::failed(format!(
-                    "{session} has no open question"
-                ))),
+                    .map(|()| Payload::done()),
+                Ok((_, Found::Saved)) => Err(ErrorReply::new(
+                    ErrorCode::UnknownQuestion,
+                    format!("{session} has no open question"),
+                )),
                 Err(e) => Err(e),
             },
             Request::Export { session, path } => self.export(&session, &path),
@@ -922,16 +967,57 @@ impl Conn {
                 shared.lsp.stop(&name, &root).await;
                 Ok(shared.lsp_status())
             }
+            Request::Watch { on } => {
+                self.watch(on).await;
+                Ok(Payload::done())
+            }
             Request::Stop => {
                 tracing::info!(client = %self.outbox.name, "stop requested");
                 shared.stop.cancel();
-                Ok(Payload::Done)
+                Ok(Payload::done())
             }
         };
         Some(match reply {
             Ok(payload) => Outcome::Ok(payload),
             Err(e) => Outcome::Error(e),
         })
+    }
+
+    /// Starts or stops watching all sessions (RFC 0055). Turning it on
+    /// sends every session's state and open question first: saved ones
+    /// from here, running ones from their own task, so they stay in order
+    /// with what follows.
+    async fn watch(&mut self, on: bool) {
+        let shared = self.shared.clone();
+        let id = self.outbox.id;
+        if !on {
+            lock(&shared.watchers).remove(&id);
+            return;
+        }
+        let watcher = session::Watcher {
+            outbox: self.outbox.clone(),
+            answers: self.answers,
+        };
+        lock(&shared.watchers).insert(id, watcher.clone());
+        let (saved, running): (Vec<_>, Vec<_>) = lock(&shared.sessions)
+            .iter()
+            .map(|(id, entry)| match &entry.slot {
+                Slot::Running(handle) => Err(handle.clone()),
+                Slot::Saved(meta) => Ok(Notice::SessionState {
+                    session: id,
+                    name: entry.name.clone(),
+                    state: State::Saved,
+                    labels: meta.labels.clone(),
+                }),
+            })
+            .partition(std::result::Result::is_ok);
+        for notice in saved.into_iter().flatten() {
+            self.outbox
+                .send(crate::protocol::ServerMessage::Notice { notice });
+        }
+        for handle in running.into_iter().filter_map(std::result::Result::err) {
+            handle.watch(watcher.clone()).await;
+        }
     }
 
     async fn new_session(
@@ -941,7 +1027,9 @@ impl Conn {
         model: Option<String>,
         skills: Vec<String>,
         agent: Option<String>,
+        labels: Vec<String>,
     ) -> Reply {
+        check_labels(&labels)?;
         let shared = self.shared.clone();
         if !workspace.is_absolute() || !workspace.is_dir() {
             return Err(ErrorReply::usage(format!(
@@ -978,7 +1066,7 @@ impl Conn {
                 return Err(ErrorReply::usage(found.unknown(name)));
             }
         }
-        let id = shared.next_session.fetch_add(1, Ordering::Relaxed) + 1;
+        let id = shared.new_session_id();
         // A session that cannot be saved still runs, in memory.
         let (store, problem) = match Store::create(&shared.sessions_dir) {
             Ok(store) => (Some(store), None),
@@ -1002,19 +1090,26 @@ impl Conn {
                         if let Some(store) = &store {
                             let _ = store.remove();
                         }
-                        return Err(ErrorReply::failed(format!("the name {name} is taken")));
+                        return Err(ErrorReply::new(
+                            ErrorCode::NameTaken,
+                            format!("the name {name} is taken"),
+                        ));
                     }
                     name
                 }
                 None => sessions.unique_name(&super::default_name(&built.path)),
             };
-            let meta = Meta::new(
-                name.clone(),
-                built.path,
-                built.place,
-                built.model,
-                now_secs(),
-            );
+            let meta = Meta {
+                id,
+                labels,
+                ..Meta::new(
+                    name.clone(),
+                    built.path,
+                    built.place,
+                    built.model,
+                    now_secs(),
+                )
+            };
             let mut log = Vec::new();
             let mut store = store;
             if let Some(s) = &store
@@ -1032,14 +1127,20 @@ impl Conn {
                     text: format!("cannot save the session: {e}; it lives in memory only"),
                 });
             }
+            let seqs = (1..).take(log.len()).map(Some).collect::<Vec<_>>();
             let handle = shared.spawn(Spec {
                 id,
                 meta,
                 store: store.clone(),
                 agent: built.agent,
+                next_seq: u64::try_from(log.len())
+                    .unwrap_or(u64::MAX)
+                    .saturating_add(1),
                 log,
+                seqs,
                 stats: Stats::default(),
                 git: None,
+                watchers: shared.watchers.clone(),
             });
             sessions.insert(
                 id,
@@ -1078,6 +1179,7 @@ impl Conn {
             },
         );
         Ok(Payload::Session {
+            replay: None,
             session: Box::new(info),
         })
     }
@@ -1100,20 +1202,23 @@ impl Conn {
                 .remove()
                 .map_err(|e| ErrorReply::failed(format!("{name} ended, but {e}")))?;
         }
-        Ok(Payload::Done)
+        Ok(Payload::done())
     }
 
     fn rename(&self, session: &str, name: String) -> Reply {
         check_name(&name)?;
         let mut sessions = lock(&self.shared.sessions);
         if sessions.is_taken(&name) {
-            return Err(ErrorReply::failed(format!("the name {name} is taken")));
+            return Err(ErrorReply::new(
+                ErrorCode::NameTaken,
+                format!("the name {name} is taken"),
+            ));
         }
         let (_, entry) = sessions
             .by_name_mut(session)
             .ok_or_else(|| no_session(session))?;
         match &mut entry.slot {
-            Slot::Running(handle) => handle.rename(name.clone()).map_err(ErrorReply::failed)?,
+            Slot::Running(handle) => handle.rename(name.clone()).map_err(session::error)?,
             Slot::Saved(meta) => {
                 meta.name.clone_from(&name);
                 if let Some(store) = &entry.store {
@@ -1122,20 +1227,37 @@ impl Conn {
             }
         }
         entry.name = name;
-        Ok(Payload::Done)
+        Ok(Payload::done())
     }
 
     /// Changes the model; a saved session is resumed with the new one,
     /// even if its old model is no longer configured.
     /// A user message, with its images checked (RFC 0034).
-    async fn send_message(&self, session: &str, text: String, uploads: &[Upload]) -> Reply {
+    async fn send_message(
+        &self,
+        session: &str,
+        text: String,
+        uploads: &[Upload],
+        client_id: Option<String>,
+    ) -> Reply {
+        if let Some(id) = &client_id {
+            check_client_id(id)?;
+        }
+        let origin = crate::events::Origin {
+            connection: Some(self.outbox.id),
+            client_id,
+        };
         let images = uploads
             .iter()
             .map(Upload::image)
             .collect::<Result<Vec<_>, _>>()
             .map_err(ErrorReply::usage)?;
         crate::image::check_message(&images).map_err(ErrorReply::usage)?;
-        let input = UserInput { text, images };
+        let input = UserInput {
+            text,
+            images,
+            origin,
+        };
         if input.is_empty() {
             return Err(ErrorReply::usage("the message is empty"));
         }
@@ -1151,10 +1273,8 @@ impl Conn {
                 info.model
             )));
         }
-        handle
-            .message(input)
-            .map(|()| Payload::Done)
-            .map_err(ErrorReply::failed)
+        let duplicate = handle.message(input).await.map_err(session::error)?;
+        Ok(Payload::Done { duplicate })
     }
 
     /// Whether the model `provider/model` reads images; `None` when the
@@ -1171,7 +1291,7 @@ impl Conn {
         match shared.find(session)? {
             (_, Found::Saved) => {
                 shared.running(session, Some(model)).await?;
-                Ok(Payload::Done)
+                Ok(Payload::done())
             }
             (_, Found::Running(handle)) => {
                 // Models come only from the user file; any workspace will do.
@@ -1185,8 +1305,8 @@ impl Conn {
                 })?;
                 handle
                     .set_model(model_ref.to_string(), provider, model_config.clone())
-                    .map_err(ErrorReply::failed)?;
-                Ok(Payload::Done)
+                    .map_err(session::error)?;
+                Ok(Payload::done())
             }
         }
     }
@@ -1209,7 +1329,7 @@ impl Conn {
         };
         let bundle = store.bundle().map_err(ErrorReply::failed)?;
         store::write_bundle_file(path, &bundle).map_err(ErrorReply::failed)?;
-        Ok(Payload::Done)
+        Ok(Payload::done())
     }
 
     fn import(&self, path: &Path, name: Option<String>) -> Reply {
@@ -1226,18 +1346,24 @@ impl Conn {
             check_name(name)?;
         }
         let store = Store::create(&shared.sessions_dir).map_err(ErrorReply::failed)?;
-        let id = shared.next_session.fetch_add(1, Ordering::Relaxed) + 1;
+        let id = shared.new_session_id();
         let mut sessions = lock(&shared.sessions);
         let name = match name {
             Some(name) if sessions.is_taken(&name) => {
                 let _ = store.remove();
-                return Err(ErrorReply::failed(format!("the name {name} is taken")));
+                return Err(ErrorReply::new(
+                    ErrorCode::NameTaken,
+                    format!("the name {name} is taken"),
+                ));
             }
             Some(name) => name,
             None => sessions.unique_name(&bundle.meta.name),
         };
         let mut meta = bundle.meta.clone();
         meta.name.clone_from(&name);
+        // An import is another session: its own id (RFC 0055).
+        meta.id = id;
+        meta.client_ids.clear();
         meta.format = store::FORMAT;
         meta.updated = now_secs();
         if let Err(e) = store.write_bundle(&bundle, &meta) {

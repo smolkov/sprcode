@@ -135,6 +135,7 @@ pub(super) fn ran(id: &str, cmd: &str, state: CallState) -> SessionEvent {
 
 pub(super) fn five_commands() -> Vec<SessionEvent> {
     let mut events = vec![SessionEvent::UserMessage {
+        origin: Default::default(),
         text: "check".into(),
         images: Vec::new(),
     }];

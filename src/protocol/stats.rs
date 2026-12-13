@@ -248,7 +248,7 @@ impl Stats {
     fn closed(&mut self, closed: &Closed) {
         let answers = &mut self.answers;
         match closed {
-            Closed::Answered { answer, by } => {
+            Closed::Answered { answer, by, .. } => {
                 match answer {
                     Answer::Allow => answers.allow += 1,
                     Answer::AllowAlways { .. } => answers.always += 1,
@@ -608,6 +608,7 @@ mod tests {
         SessionEvent::QuestionClosed {
             id: "q".into(),
             closed: Closed::Answered {
+                connection: None,
                 answer,
                 by: by.into(),
             },
@@ -616,6 +617,7 @@ mod tests {
 
     fn user() -> SessionEvent {
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "hi".into(),
             images: Vec::new(),
         }

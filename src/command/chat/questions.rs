@@ -80,11 +80,12 @@ impl Interactive {
         let session = match self
             .client
             .request(Request::Attach {
+                since: None,
                 session: name.to_owned(),
             })
             .await?
         {
-            Payload::Session { session } => session,
+            Payload::Session { session, .. } => session,
             other => return Err(unexpected(&other)),
         };
         self.sessions.insert(session.id, session.name.clone());
@@ -184,9 +185,15 @@ impl Interactive {
                         note(&format!("configuration rejected: {error}"));
                     }
                 }
-                Notice::SessionCreated { .. } | Notice::ConfigReloaded => {}
+                Notice::SessionCreated { .. } | Notice::ConfigReloaded | Notice::Unknown
+                // Only for watchers; this client does not watch.
+                | Notice::SessionState { .. }
+                | Notice::QuestionOpened { .. }
+                | Notice::QuestionClosed { .. }
+                | Notice::SessionEnded { .. } => {}
             },
-            ServerMessage::Error { message } => return Err(Error::Failed(message)),
+            ServerMessage::Error { message, .. } => return Err(Error::Failed(message)),
+            ServerMessage::Unknown => tracing::warn!("unknown message from the server"),
             ServerMessage::Hello(_) | ServerMessage::Response { .. } => {}
         }
         Ok(true)
@@ -206,7 +213,7 @@ impl Interactive {
                     .is_some_and(|(_, d)| d.question().id == id);
                 if shown {
                     let text = match closed {
-                        Closed::Answered { answer, by } => {
+                        Closed::Answered { answer, by, .. } => {
                             format!("\nanswered in {by}: {}\n", answer.choice().name())
                         }
                         Closed::Cancelled => "\nclosed: the turn was cancelled\n".to_owned(),

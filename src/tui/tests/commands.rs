@@ -42,6 +42,7 @@ fn command_list_does_not_open_otherwise() {
     assert!(app.command_list.is_none());
     // From a message of the history.
     let mut app = app_with(vec![SessionEvent::UserMessage {
+        origin: Default::default(),
         text: "/etc/passwd".into(),
         images: Vec::new(),
     }]);
@@ -88,6 +89,7 @@ fn a_message_written_with_two_slashes_is_still_sent() {
     assert_eq!(
         requests(&command(&mut app, "//text")),
         [Request::Send {
+            client_id: None,
             session: "project".into(),
             text: "/text".into(),
             images: Vec::new(),
@@ -132,6 +134,7 @@ fn a_closed_command_list_opens_again_only_from_an_empty_input() {
 #[test]
 fn up_and_down_select_in_the_command_list() {
     let mut app = app_with(vec![SessionEvent::UserMessage {
+        origin: Default::default(),
         text: "earlier".into(),
         images: Vec::new(),
     }]);

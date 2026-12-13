@@ -122,6 +122,11 @@ impl Conversation {
             }
             SessionEvent::Renamed { name } => self.note(&format!("session renamed to {name}")),
             SessionEvent::Ended { reason } => self.note(&format!("session ended: {reason}")),
+            SessionEvent::Unknown => {
+                // A newer server's event: for `sprcode`'s own clients a bug.
+                tracing::warn!("unknown event from the server");
+                String::new()
+            }
             SessionEvent::State { .. }
             | SessionEvent::Question(_)
             | SessionEvent::QuestionClosed { .. }

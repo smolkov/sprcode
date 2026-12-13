@@ -477,6 +477,7 @@ impl Runner {
             summary,
             choices: choices.to_vec(),
             kind,
+            plain: String::new(),
         }
     }
 }
@@ -535,9 +536,11 @@ where
     let closed = match &result {
         None => Closed::Cancelled,
         Some((Reply::NoOne, _)) => Closed::NoOne,
+        // The session fills in the connection it came from.
         Some((Reply::Answer { answer, by }, _)) => Closed::Answered {
             answer: answer.clone(),
             by: by.clone(),
+            connection: None,
         },
     };
     events.emit(SessionEvent::QuestionClosed {

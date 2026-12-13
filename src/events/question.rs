@@ -82,6 +82,13 @@ pub struct Question {
     pub choices: Vec<Choice>,
     #[serde(flatten)]
     pub kind: QuestionKind,
+    /// The question as `sprcode chat` shows it, plain, for a client that
+    /// does not know its kind (RFC 0055). Made when it is sent to a client,
+    /// never saved; empty in the log and in `sprcode run`.
+    /// Not `text`: permission and `ask_user` details have a `text`, the
+    /// model's words before the call.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub plain: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -211,7 +218,14 @@ pub enum Reply {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "closed", rename_all = "snake_case")]
 pub enum Closed {
-    Answered { answer: Answer, by: String },
+    Answered {
+        answer: Answer,
+        by: String,
+        /// The connection the answer came from (RFC 0055); `None` for an
+        /// answer of `sprcode run` and in a log of an older `sprcode`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        connection: Option<u64>,
+    },
     NoOne,
     Cancelled,
 }

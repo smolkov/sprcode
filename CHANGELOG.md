@@ -7,6 +7,19 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- A stable protocol for other programs (RFC 0055): a client that says
+  `bridge: 1` in its hello no longer has to match `sprcode`'s version.
+  Unknown requests and messages are answered with an error instead of
+  ending the connection, errors carry a `code`, and questions carry their
+  text as plain text (`plain`). Sessions keep their id over a restart,
+  events are numbered (`seq`) and `attach` with `since` sends only what was
+  missed; `send` takes a `client_id` so a retry is not queued twice;
+  `watch` tells a client about every session's state and questions, and
+  it can answer them without attaching; sessions take `labels`, and
+  `sprcode ls --label` lists them. New: `sprcode server start` and
+  `sprcode server socket`. The protocol is now in `spec/protocol.md`, and
+  "Writing a client" in the readme shows a session. Protocol version 19.
+
 - Agents are also found in `sprcode`'s own directories:
   `~/.config/sprcode/agents` before OpenCode's user directories, and
   `.sprcode/agents` of the workspace before `.opencode/agents`. Agents of

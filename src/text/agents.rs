@@ -351,6 +351,7 @@ mod tests {
         use crate::events::State;
         use crate::protocol::{RunningInfo, SessionInfo};
         let session = |id: u64, name: &str, state: State| SessionInfo {
+            labels: Vec::new(),
             id,
             name: name.into(),
             workspace: "~/ws".into(),

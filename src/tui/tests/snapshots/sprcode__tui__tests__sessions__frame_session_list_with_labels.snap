@@ -1,0 +1,28 @@
+---
+source: src/tui/tests/sessions.rs
+expression: wide
+---
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+── Sessions ────────────────────────────────────────────────────────────────────────────────────────
+      NAME       AGENT  WORKSPACE     MODEL             STATE      USED  LABELS                     
+▶   ✓ project    build  ~/ws/project  anthropic/sonnet  working    12m                              
+      project-2  build  ~/ws/project  local/qwen        idle       2h                               
+      docs       build  ~/ws/docs     anthropic/opus    ● waiting  3m    ri3,ws-2                   
+      old        build  ~/ws/old      anthropic/sonnet  saved      12d                              
+                                                                                                    
+                                                                                                    
+Enter attach ─ Space mark ─ a all ─ d delete ─ / filter ─ n new ─ r rename ─ Esc back               
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  idle · /help · Ctrl-D detach                                                                      
+  ~/ws/project · build · anthropic/sonnet · session 1/4 ●1 · 0/200k 0%

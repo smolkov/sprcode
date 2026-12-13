@@ -345,6 +345,36 @@ fn invalid_config_does_not_start_a_server() {
     assert_eq!(code(&env.run(&["server", "status"])), Some(1));
 }
 
+#[test]
+fn server_start_and_socket() {
+    let env = Env::new("start", 9);
+    let out = env.run(&["server", "socket"]);
+    assert_eq!(code(&out), Some(0), "{}", text(&out.stderr));
+    let socket = PathBuf::from(text(&out.stdout).trim_end());
+    assert_eq!(socket.file_name().unwrap(), "server.sock");
+    assert!(!socket.exists());
+    // None runs: starts one and returns once it answers.
+    let out = env.run(&["server", "start"]);
+    assert_eq!(code(&out), Some(0), "{}", text(&out.stderr));
+    assert!(socket.exists());
+    let status = text(&env.run(&["server", "status"]).stdout);
+    assert!(status.starts_with("running"), "{status}");
+    // One runs: the same one, still 0.
+    let out = env.run(&["server", "start"]);
+    assert_eq!(code(&out), Some(0), "{}", text(&out.stderr));
+    assert_eq!(text(&env.run(&["server", "status"]).stdout), status);
+    assert_eq!(code(&env.run(&["server", "stop"])), Some(0));
+    // A bad configuration: 2, and nothing runs.
+    fs::write(
+        env.root.join("config/sprcode/config.toml"),
+        "default_model = 3\n",
+    )
+    .unwrap();
+    let out = env.run(&["server", "start"]);
+    assert_eq!(code(&out), Some(2), "{}", text(&out.stderr));
+    assert_eq!(code(&env.run(&["server", "status"])), Some(1));
+}
+
 /// A running `sprcode chat`: lines go to its standard input; standard output
 /// and error are collected together.
 struct Live {

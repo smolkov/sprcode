@@ -101,7 +101,7 @@ The parts of the session row (RFC 0052), from left to right, split by `·`
   for a session named `project`).
 - The workspace path, in the theme's `path` colour. When the server runs
   as another OS user than the TUI (its `hello` names the user,
-  [`architecture.md`](architecture.md), "Protocol"), the user's name and
+  [`protocol.md`](protocol.md)), the user's name and
   `:` come before it, in the same colour: `root:~/ws/project`. The name is
   cleaned of escape sequences and control characters and cut at 16 cells
   with `…`; nothing is shown when the server does not name its user, and
@@ -128,7 +128,7 @@ parts are left out in the order of [`tui-status.md`](tui-status.md),
 
 After the workspace, the session row shows the git state the server read
 for the session's workspace (RFC 0050; see
-[`architecture.md`](architecture.md), "Protocol"):
+[`protocol.md`](protocol.md)):
 
 ```
 ~/ws/project · ⎇ main ↑2 ↓1 · build · …

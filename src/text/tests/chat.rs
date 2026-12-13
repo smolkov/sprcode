@@ -24,6 +24,7 @@ fn conversation_streams() {
     let mut out = String::new();
     for event in [
         SessionEvent::UserMessage {
+            origin: Default::default(),
             text: "hi".into(),
             images: Vec::new(),
         },
@@ -55,6 +56,7 @@ fn conversation_streams() {
     assert_eq!(
         c.event(
             &SessionEvent::UserMessage {
+                origin: Default::default(),
                 text: "hi".into(),
                 images: Vec::new()
             },
@@ -70,6 +72,7 @@ fn conversation_streams() {
     assert_eq!(
         c.event(
             &SessionEvent::UserMessage {
+                origin: Default::default(),
                 text: "x".into(),
                 images: Vec::new()
             },

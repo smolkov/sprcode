@@ -2,7 +2,7 @@
 //! per session with `session.json` (replaced atomically), and
 //! `history.jsonl` and `events.jsonl` (appended, one JSON value per line).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -34,6 +34,24 @@ const IMAGES: &str = "images";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Meta {
     pub format: u32,
+    /// The session's id (RFC 0055): its creation time in milliseconds,
+    /// raised until free; never given out again. `0` in a file of an older
+    /// `sprcode`: the server gives it one when it first lists it.
+    #[serde(default)]
+    pub id: u64,
+    /// Event numbers up to this one are given out or reserved (RFC 0055):
+    /// a resume goes on after it, so a number is not given twice after a
+    /// crash. `0` in a file of an older `sprcode`.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub seq_reserved: u64,
+    /// The last [`CLIENT_IDS`] `client_id`s of `send`, oldest first: a retry
+    /// with one of them is not queued again (RFC 0055). Not exported.
+    #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
+    pub client_ids: VecDeque<String>,
+    /// The labels it was created with (RFC 0055); kept by export and
+    /// import.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<String>,
     /// The `sprcode` version that wrote it.
     pub version: String,
     pub name: String,
@@ -64,6 +82,10 @@ impl Meta {
     pub fn new(name: String, workspace: PathBuf, place: String, model: String, now: u64) -> Meta {
         Meta {
             format: FORMAT,
+            id: 0,
+            seq_reserved: 0,
+            client_ids: VecDeque::new(),
+            labels: Vec::new(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
             name,
             workspace,
@@ -103,6 +125,7 @@ impl Meta {
             running: None,
             git: None,
             background_running: 0,
+            labels: self.labels.clone(),
             agent: if self.agent.is_empty() {
                 crate::config::DEFAULT_AGENT.to_owned()
             } else {
@@ -112,20 +135,37 @@ impl Meta {
     }
 }
 
-/// A line of `events.jsonl`: the event's fields and `at`, the time it was
-/// logged in milliseconds since 1970. A line of an older `sprcode` has no
-/// `at`; the format stays the same.
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
+/// How many `client_id`s of `send` a session keeps (RFC 0055).
+pub const CLIENT_IDS: usize = 64;
+
+/// How many event numbers a session reserves at a time (RFC 0055).
+pub const SEQ_BLOCK: u64 = 1000;
+
+/// A line of `events.jsonl`: the event's fields, `at`, the time it was
+/// logged in milliseconds since 1970, and `seq`, its number in the session
+/// (RFC 0055). A line of an older `sprcode` has no `at` or `seq`; the
+/// format stays the same.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stamped {
     pub at: Option<u64>,
+    pub seq: Option<u64>,
     pub event: SessionEvent,
 }
 
 impl Serialize for Stamped {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut value = serde_json::to_value(&self.event).map_err(serde::ser::Error::custom)?;
-        if let (Some(at), serde_json::Value::Object(map)) = (self.at, &mut value) {
-            map.insert("at".to_owned(), at.into());
+        if let serde_json::Value::Object(map) = &mut value {
+            if let Some(at) = self.at {
+                map.insert("at".to_owned(), at.into());
+            }
+            if let Some(seq) = self.seq {
+                map.insert("seq".to_owned(), seq.into());
+            }
         }
         value.serialize(serializer)
     }
@@ -134,12 +174,20 @@ impl Serialize for Stamped {
 impl<'de> Deserialize<'de> for Stamped {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Stamped, D::Error> {
         let mut value = serde_json::Value::deserialize(deserializer)?;
-        let at = match &mut value {
-            serde_json::Value::Object(map) => map.remove("at").and_then(|at| at.as_u64()),
-            _ => None,
+        let (at, seq) = match &mut value {
+            serde_json::Value::Object(map) => (
+                map.remove("at").and_then(|at| at.as_u64()),
+                map.remove("seq").and_then(|seq| seq.as_u64()),
+            ),
+            _ => (None, None),
         };
         let event = serde_json::from_value(value).map_err(serde::de::Error::custom)?;
-        Ok(Stamped { at, event })
+        // A newer `sprcode`'s event may hold rules: the log does not load
+        // (RFC 0055).
+        if matches!(event, SessionEvent::Unknown) {
+            return Err(serde::de::Error::custom("unknown event"));
+        }
+        Ok(Stamped { at, seq, event })
     }
 }
 
@@ -207,8 +255,10 @@ impl Bundle {
         }
         if dropped > 0 {
             let name = last.unwrap_or_default();
+            // Numbered in order when it is loaded.
             self.events.push(Stamped {
                 at: Some(crate::clock::now_ms()),
+                seq: None,
                 event: SessionEvent::Notice {
                     text: format!(
                         "agent {name}: {dropped} allow rule{} of the imported session not used",
@@ -234,6 +284,12 @@ pub struct Loaded {
     pub history: Vec<Record>,
     /// The log as clients get it on attach.
     pub events: Vec<SessionEvent>,
+    /// The number of each event of `events` (RFC 0055); `None` for the
+    /// `text_delta` made up before each `text_done`.
+    pub seqs: Vec<Option<u64>>,
+    /// The number the next event gets: after the last one and after the
+    /// reserved ones.
+    pub next_seq: u64,
     /// Counted from the log, with its times.
     pub stats: Stats,
 }
@@ -396,9 +452,10 @@ impl Store {
 
     /// Appends an event to the log with the time now, if it is one that
     /// is kept (see [`kept`]).
-    pub fn append_event(&self, event: &SessionEvent) -> Result<(), String> {
+    pub fn append_event(&self, event: &SessionEvent, seq: u64) -> Result<(), String> {
         self.append_stamped(&Stamped {
             at: Some(now_ms()),
+            seq: Some(seq),
             event: event.clone(),
         })
     }
@@ -421,18 +478,29 @@ impl Store {
         let mut history: Vec<Record> = read_lines(&self.dir.join(HISTORY))?;
         self.load_images(&mut history, &mut meta.queued);
         let mut stamped: Vec<Stamped> = read_lines(&self.dir.join(EVENTS))?;
+        let last_seq = number(&mut stamped);
         let events: Vec<SessionEvent> = stamped.iter().map(|s| s.event.clone()).collect();
         let last = stamped.iter().filter_map(|s| s.at).max();
+        // After the reserved numbers: some may have gone out unsaved.
+        let mut next_seq = last_seq.max(meta.seq_reserved) + 1;
         for event in repair_events(&events) {
-            let repair = Stamped { at: last, event };
+            let repair = Stamped {
+                at: last,
+                seq: Some(next_seq),
+                event,
+            };
             self.append_stamped(&repair)?;
+            next_seq += 1;
             stamped.push(repair);
         }
         let stats = Stats::of_log(stamped.iter().map(|s| (s.at, &s.event)));
+        let (events, seqs) = expand(stamped);
         Ok(Loaded {
             meta,
             history,
-            events: expand(stamped.into_iter().map(|s| s.event).collect()),
+            events,
+            seqs,
+            next_seq,
             stats,
         })
     }
@@ -485,11 +553,14 @@ impl Store {
         }
     }
 
-    /// The whole session as one value, as it is on disk.
+    /// The whole session as one value, as it is on disk, without the kept
+    /// `client_id`s (RFC 0055).
     pub fn bundle(&self) -> Result<Bundle, String> {
+        let mut meta = self.read_meta()?;
+        meta.client_ids.clear();
         Ok(Bundle {
             format: FORMAT,
-            meta: self.read_meta()?,
+            meta,
             history: read_lines(&self.dir.join(HISTORY))?,
             events: read_lines(&self.dir.join(EVENTS))?,
             images: self.image_files()?,
@@ -663,17 +734,31 @@ pub fn kept(event: &SessionEvent) -> bool {
     }
 }
 
-/// The saved log as clients expect it: each `text_done` after the text as
-/// one `text_delta`.
-fn expand(events: Vec<SessionEvent>) -> Vec<SessionEvent> {
-    let mut out = Vec::with_capacity(events.len());
-    for event in events {
-        if let SessionEvent::TextDone { text } = &event {
-            out.push(SessionEvent::TextDelta { text: text.clone() });
-        }
-        out.push(event);
+/// Numbers the lines of an older `sprcode` in order, after the line
+/// before them (RFC 0055); returns the last number.
+fn number(stamped: &mut [Stamped]) -> u64 {
+    let mut last = 0;
+    for line in stamped {
+        let seq = *line.seq.get_or_insert(last + 1);
+        last = seq;
     }
-    out
+    last
+}
+
+/// The saved log as clients expect it, with the numbers of its events:
+/// each `text_done` after the text as one `text_delta`, which has none.
+fn expand(stamped: Vec<Stamped>) -> (Vec<SessionEvent>, Vec<Option<u64>>) {
+    let mut events = Vec::with_capacity(stamped.len());
+    let mut seqs = Vec::with_capacity(stamped.len());
+    for Stamped { seq, event, .. } in stamped {
+        if let SessionEvent::TextDone { text } = &event {
+            events.push(SessionEvent::TextDelta { text: text.clone() });
+            seqs.push(None);
+        }
+        events.push(event);
+        seqs.push(seq);
+    }
+    (events, seqs)
 }
 
 /// Events that close a turn the log leaves open: its question, its calls,
@@ -807,6 +892,7 @@ mod tests {
         }
         for e in [
             SessionEvent::UserMessage {
+                origin: Default::default(),
                 text: "hi".into(),
                 images: Vec::new(),
             },
@@ -821,8 +907,11 @@ mod tests {
                 output_tokens: 1,
                 cache_read_tokens: 0,
             }),
-        ] {
-            store.append_event(&e).unwrap();
+        ]
+        .into_iter()
+        .zip(1..)
+        {
+            store.append_event(&e.0, e.1).unwrap();
         }
         let loaded = store.load().unwrap();
         assert_eq!(loaded.meta, m);
@@ -832,6 +921,7 @@ mod tests {
             loaded.events[..3],
             [
                 SessionEvent::UserMessage {
+                    origin: Default::default(),
                     text: "hi".into(),
                     images: Vec::new()
                 },
@@ -858,6 +948,71 @@ mod tests {
         fs::write(store.dir().join(META), old.to_string()).unwrap();
         assert_eq!(store.read_meta().unwrap().usage, TokenTotals::default());
         assert_eq!(FORMAT, 1);
+    }
+
+    #[test]
+    fn events_are_numbered_and_go_on_after_the_reserved_ones() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = Store::create(tmp.path()).unwrap();
+        let mut m = meta();
+        m.seq_reserved = 1004;
+        store.write_meta(&m).unwrap();
+        // Two lines of an older `sprcode` without numbers, then numbered
+        // ones, then one without again: numbered in order.
+        fs::write(
+            store.dir().join(EVENTS),
+            concat!(
+                "{\"event\":\"notice\",\"text\":\"a\"}\n",
+                "{\"event\":\"text_done\",\"text\":\"b\"}\n",
+                "{\"event\":\"notice\",\"text\":\"c\",\"seq\":7}\n",
+                "{\"event\":\"notice\",\"text\":\"d\"}\n",
+            ),
+        )
+        .unwrap();
+        let loaded = store.load().unwrap();
+        // The text_done gets a made-up text_delta before it, without a number.
+        assert_eq!(loaded.seqs, vec![Some(1), None, Some(2), Some(7), Some(8)]);
+        assert_eq!(loaded.events.len(), 5);
+        // Numbers up to 1004 may have gone out unsaved (streamed pieces).
+        assert_eq!(loaded.next_seq, 1005);
+        // Written with their number.
+        store
+            .append_event(&SessionEvent::Notice { text: "e".into() }, 1005)
+            .unwrap();
+        let lines = store.stamped().unwrap();
+        assert_eq!(lines.last().unwrap().seq, Some(1005));
+        assert_eq!(store.load().unwrap().next_seq, 1006);
+    }
+
+    #[test]
+    fn the_id_and_the_reservation_are_kept_in_the_meta() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = Store::create(tmp.path()).unwrap();
+        let mut m = meta();
+        m.id = 1_797_000_000_123;
+        m.seq_reserved = 2000;
+        store.write_meta(&m).unwrap();
+        assert_eq!(store.read_meta().unwrap(), m);
+        // A file of an older `sprcode` has neither.
+        let mut old = serde_json::to_value(meta()).unwrap();
+        old.as_object_mut().unwrap().remove("id");
+        fs::write(store.dir().join(META), old.to_string()).unwrap();
+        let read = store.read_meta().unwrap();
+        assert_eq!((read.id, read.seq_reserved), (0, 0));
+    }
+
+    #[test]
+    fn an_unknown_event_fails_the_load() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = Store::create(tmp.path()).unwrap();
+        store.write_meta(&meta()).unwrap();
+        fs::write(
+            store.dir().join(EVENTS),
+            "{\"event\":\"granted_by_a_newer_sprcode\",\"rules\":[\"run_command(*)\"]}\n",
+        )
+        .unwrap();
+        let e = store.load().unwrap_err();
+        assert!(e.contains("unknown event"), "{e}");
     }
 
     #[test]
@@ -904,6 +1059,7 @@ mod tests {
                 state: State::Working,
             },
             SessionEvent::UserMessage {
+                origin: Default::default(),
                 text: "go".into(),
                 images: Vec::new(),
             },
@@ -977,8 +1133,10 @@ mod tests {
         .unwrap();
         store
             .append_stamped(&Stamped {
+                seq: None,
                 at: Some(1_000),
                 event: SessionEvent::UserMessage {
+                    origin: Default::default(),
                     text: "hi".into(),
                     images: Vec::new(),
                 },
@@ -986,6 +1144,7 @@ mod tests {
             .unwrap();
         store
             .append_stamped(&Stamped {
+                seq: None,
                 at: Some(3_000),
                 event: SessionEvent::Usage {
                     input_tokens: 5,
@@ -1009,6 +1168,7 @@ mod tests {
         assert_eq!(
             loaded.events[1],
             SessionEvent::UserMessage {
+                origin: Default::default(),
                 text: "hi".into(),
                 images: Vec::new()
             }
@@ -1056,6 +1216,7 @@ mod tests {
         m.queued = vec![
             UserInput::from("plain"),
             UserInput {
+                origin: Default::default(),
                 text: "[Image #1]".into(),
                 images: vec![Numbered {
                     number: 1,
