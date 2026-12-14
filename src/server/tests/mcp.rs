@@ -68,7 +68,9 @@ async fn mcp_servers_start_with_a_session_or_a_turn() {
     let eager = wait_state(&mut c, "eager", "ready").await;
     assert_eq!(eager.tools, ["env"]);
     assert_eq!(eager.sessions, ["s"]);
-    assert_eq!(eager.workspace.as_deref(), Some(fx.ws.as_path()));
+    // The server keeps the canonical path: on macOS /var is /private/var.
+    let ws = fs::canonicalize(&fx.ws).unwrap();
+    assert_eq!(eager.workspace.as_deref(), Some(ws.as_path()));
     assert_eq!(eager.stderr, ["ready on stdio"]);
     let servers = mcp(&mut c, Request::McpStatus).await;
     assert_eq!(servers[1].state, "stopped");
