@@ -23,14 +23,14 @@ use crate::events::{Answer, Question, SessionEvent, State};
 /// The protocol version; a new message or event kind needs a new one.
 /// Programs released apart from `sprcode` speak a bridge version instead
 /// (RFC 0055).
-pub const VERSION: u32 = 19;
+pub const VERSION: u32 = 20;
 
 /// The bridge versions this server speaks (RFC 0055).
 pub const BRIDGES: &[u32] = &[1];
 
 /// The features this server has, for clients that check them instead of
 /// the protocol version (RFC 0055).
-pub const FEATURES: &[&str] = &["seq", "client_id", "watch", "labels"];
+pub const FEATURES: &[&str] = &["seq", "client_id", "watch", "labels", "mcp"];
 
 /// The longest message accepted, in bytes.
 pub const MAX_LINE: usize = 16 << 20;
@@ -286,6 +286,18 @@ pub enum Request {
         name: String,
         root: PathBuf,
     },
+    /// The MCP servers of the user file and their processes (RFC 0057).
+    McpStatus,
+    /// Stops all processes of an MCP server and starts them again; they
+    /// forget their exits.
+    McpRestart {
+        name: String,
+    },
+    /// Stops all processes of an MCP server; they start again when a
+    /// session needs them.
+    McpStop {
+        name: String,
+    },
     /// Stops a background command of a running session (RFC 0046).
     StopCommand {
         session: String,
@@ -521,6 +533,13 @@ pub enum Payload {
     Lsp {
         servers: Vec<LspServerInfo>,
     },
+    /// The MCP servers, after `mcp_status`, `mcp_restart`, `mcp_stop`.
+    Mcp {
+        servers: Vec<McpServerInfo>,
+        /// Processes that did not start again after `mcp_restart`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        errors: Vec<String>,
+    },
     /// After `skills` and `set_skills`.
     Skills(Box<SkillsInfo>),
     /// After `agents` and `set_agent` (RFC 0036).
@@ -608,6 +627,51 @@ impl LspServerInfo {
             ("indexing", Some(p), _) => format!("indexing {p} %"),
             ("failed", _, Some(reason)) => format!("failed: {reason}"),
             (state, ..) => state.to_owned(),
+        }
+    }
+}
+
+/// An MCP server process as `sprcode mcp` shows it, or a server of the
+/// user file without a process (RFC 0057). Text from the server is safe
+/// for a terminal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct McpServerInfo {
+    pub name: String,
+    /// The workspace of the process; absent for a server without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<PathBuf>,
+    /// `stopped`, `starting`, `ready`, `failed`.
+    pub state: String,
+    /// Why it failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// The sessions that used it, by name.
+    #[serde(default)]
+    pub sessions: Vec<String>,
+    /// The names of the tools offered.
+    #[serde(default)]
+    pub tools: Vec<String>,
+    /// Tools not offered, and why.
+    #[serde(default)]
+    pub left_out: Vec<McpLeftOut>,
+    /// The last lines of its standard error, oldest first.
+    #[serde(default)]
+    pub stderr: Vec<String>,
+}
+
+/// A tool an MCP server lists but `sprcode` does not offer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct McpLeftOut {
+    pub name: String,
+    pub reason: String,
+}
+
+impl McpServerInfo {
+    /// `ready`, `failed: no config`.
+    pub fn state_text(&self) -> String {
+        match (self.state.as_str(), &self.reason) {
+            ("failed", Some(reason)) => format!("failed: {reason}"),
+            (state, _) => state.to_owned(),
         }
     }
 }
@@ -1144,6 +1208,9 @@ pub const COMMANDS: &[&str] = &[
     "lsp_status",
     "lsp_restart",
     "lsp_stop",
+    "mcp_status",
+    "mcp_restart",
+    "mcp_stop",
     "stop_command",
     "background",
     "watch",

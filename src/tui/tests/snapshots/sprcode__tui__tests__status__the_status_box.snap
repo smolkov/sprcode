@@ -13,7 +13,7 @@ expression: "screen(&mut app, 80, 56)"
                                                                                 
                                                                                 
                                                                                 
-── Status ─ project │ Global ───────────────────────────────────────────────────
+── Status ─ project │ Global │ MCP ─────────────────────────────────────────────
 Session                                                                         
   name         project  (id 1)                                                  
   state        working                                                          

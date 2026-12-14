@@ -495,8 +495,10 @@ suite runs in parallel, and passes alone.
   - [x] `server start`, `server socket` (step 8)
   - [x] Docs and security (step 9)
   - [ ] Use it from the `ri3` agent panel
-- [ ] MCP client (RFC 0057, draft); tools registered by a client (RFC 0054,
-      draft)
+- [x] MCP client (RFC 0057)
+  - [x] MCP transport and server pool (step 1)
+  - [x] `sprcode mcp` and the MCP tab of the status box (step 2)
+- [ ] MCP tools in a turn: names, permissions, results (RFC 0054, draft)
 - [x] Images from text: `generate_image` with an image model,
       `[tools] image_model` (RFC 0047)
   - [x] Image models: `kind = "image"`, `[tools] image_model` (step 1)

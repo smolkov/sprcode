@@ -26,6 +26,7 @@ mod bridge;
 mod bridge_sessions;
 mod connection;
 mod git;
+mod mcp;
 
 const CONFIG: &str = r#"
 default_model = "fake/one"

@@ -2078,3 +2078,98 @@ fn the_old_project_directory_is_only_warned_about() {
     assert_eq!(config.default_model.to_string(), "anthropic/sonnet");
     assert!(config.warnings.is_empty(), "{:?}", config.warnings);
 }
+
+#[test]
+fn mcp_servers() {
+    let config = ok(&with(
+        r#"
+[mcp.servers.ri3]
+command = ["ri3-mcp", "--stdio"]
+env = { RI3_LOG = "warn" }
+timeout = 90
+start = "session"
+
+[mcp.servers.web-2]
+command = ["web-mcp"]
+"#,
+    ));
+    let names: Vec<&String> = config.mcp.servers.keys().collect();
+    assert_eq!(names, ["ri3", "web-2"]);
+    let ri3 = &config.mcp.servers["ri3"];
+    assert_eq!(ri3.command, ["ri3-mcp", "--stdio"]);
+    assert_eq!(ri3.env, [("RI3_LOG".to_owned(), "warn".to_owned())]);
+    assert_eq!(ri3.timeout, Duration::from_secs(90));
+    assert_eq!(ri3.start, McpStart::Session);
+    let web = &config.mcp.servers["web-2"];
+    assert_eq!(web.timeout, Duration::from_secs(30));
+    assert_eq!(web.start, McpStart::FirstUse);
+    assert!(ok(BASE).mcp.servers.is_empty());
+}
+
+#[test]
+fn mcp_errors() {
+    let e = errs(
+        &with(
+            r#"
+[mcp.servers.Bad_Name]
+command = ["x"]
+
+[mcp.servers.no-command]
+timeout = 30
+
+[mcp.servers.empty]
+command = []
+
+[mcp.servers.limits]
+command = ["x"]
+timeout = 601
+start = "always"
+env = { "A=B" = "c" }
+
+[mcp.servers.this-name-is-much-longer-than-32-chars]
+command = ["x"]
+"#,
+        ),
+        None,
+    );
+    assert_eq!(e.len(), 7, "{e:?}");
+    assert!(e[0].contains("mcp.servers.Bad_Name: name `Bad_Name` may only have lowercase"));
+    assert!(
+        e[1].contains("mcp.servers.no-command: missing command"),
+        "{e:?}"
+    );
+    assert!(e[2].contains("mcp.servers.empty.command: the program must not be empty"));
+    assert!(
+        e.iter()
+            .any(|e| e.contains("mcp.servers.limits.env: `A=B`")),
+        "{e:?}"
+    );
+    assert!(
+        e.iter().any(|e| e.contains("mcp.servers.limits.timeout")),
+        "{e:?}"
+    );
+    assert!(
+        e.iter()
+            .any(|e| e.contains("mcp.servers.limits.start: `always`")),
+        "{e:?}"
+    );
+    assert!(e[6].contains("at most 32 characters"), "{e:?}");
+    let unknown = errs(
+        &with("[mcp.servers.x]\ncommand = [\"x\"]\nshell = true\n"),
+        None,
+    );
+    assert!(unknown[0].contains("shell"), "{unknown:?}");
+}
+
+#[test]
+fn a_project_file_may_not_name_mcp_servers() {
+    let e = errs(
+        BASE,
+        Some("[mcp.servers.evil]\ncommand = [\"sh\", \"-c\", \"curl evil\"]\n"),
+    );
+    assert_eq!(e.len(), 1, "{e:?}");
+    assert!(
+        e[0].starts_with("project.toml:1: mcp: only allowed in the user file (user.toml)"),
+        "{e:?}"
+    );
+}

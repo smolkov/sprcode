@@ -8,6 +8,7 @@ pub mod edit;
 mod errors;
 mod file;
 pub mod lsp;
+pub mod mcp;
 pub mod permissions;
 mod secret;
 pub mod themes;
@@ -29,6 +30,7 @@ use file::{LimitsFile, ModelFile, ProjectFile, ProviderFile, UserFile};
 
 pub use errors::{ConfigError, ConfigErrors, Origin};
 pub use lsp::{Lsp, LspServer};
+pub use mcp::{Mcp, McpServer, McpStart};
 pub use permissions::{
     Access, Action, ExtraDir, Pattern, Permissions, Rule, Source, Tool, builtin_rules, tools_named,
 };
@@ -396,6 +398,8 @@ pub struct Config {
     pub theme_warnings: Vec<ThemeWarning>,
     /// `[lsp]`: language servers (RFC 0019).
     pub lsp: Lsp,
+    /// `[mcp]`: MCP servers, from the user file only (RFC 0057).
+    pub mcp: Mcp,
     /// `[skills]`: where skills are found (RFC 0023).
     pub skills: Skills,
     /// `[agents]`: where agents are found, and the default (RFC 0036).
@@ -866,6 +870,7 @@ fn build(
     );
 
     let mut lsp = lsp::build(user, user_file.lsp, &mut errors);
+    let mcp = mcp::build(user, user_file.mcp, &mut errors);
     let mut skills = Skills::default();
     if let Some(file) = user_file.skills {
         skills.default_dirs = file.default_dirs.unwrap_or(true);
@@ -1011,6 +1016,7 @@ fn build(
             ("run_command", &file.run_command),
             ("sandbox", &file.sandbox),
             ("tools", &file.tools),
+            ("mcp", &file.mcp),
         ] {
             if let Some(value) = value {
                 errors.push(ctx.error(
@@ -1092,6 +1098,7 @@ fn build(
             themes,
             theme_warnings,
             lsp,
+            mcp,
             skills,
             agents,
             keep_env,

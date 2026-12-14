@@ -10,6 +10,7 @@ pub mod export;
 pub mod import;
 pub mod kill;
 pub mod ls;
+pub mod mcp;
 pub mod models;
 pub mod new;
 pub mod run;

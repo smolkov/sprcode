@@ -1,0 +1,12 @@
+# An MCP server name is lowercase letters, digits and `-`.
+default_model = "anthropic/sonnet"
+
+[providers.anthropic]
+api = "anthropic"
+
+[providers.anthropic.models.sonnet]
+id = "claude-sonnet-5-5"
+context_window = 200000
+
+[mcp.servers.My_Server]
+command = ["my-mcp"]

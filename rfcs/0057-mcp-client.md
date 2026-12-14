@@ -1,7 +1,7 @@
 # MCP client
 
 - RFC: 0057
-- Status: draft
+- Status: done
 - Spec: [`spec/architecture.md`](../spec/architecture.md), "Components",
   "Project tree"; [`spec/config.md`](../spec/config.md), "Project files";
   [`spec/command.md`](../spec/command.md);
@@ -191,7 +191,7 @@ layer this RFC does not need.
 ## Implementation plan
 
 1. **MCP transport and server pool**
-   - Status: todo
+   - Status: done
    - Files: `src/mcp/` (transport, pool, client), `src/config/`,
      `spec/config.md`, `spec/tools-mcp.md`, `spec/architecture.md`
    - Result: servers of the user file start, list their tools, take calls
@@ -203,7 +203,7 @@ layer this RFC does not need.
      too-long message, a bad tool name, `list_changed`, a request from
      the server answered with `-32601`.
 2. **`sprcode mcp` and the status tab**
-   - Status: todo
+   - Status: done
    - Files: `src/cli/`, `src/protocol/`, `src/tui/`, `spec/command.md`,
      `spec/tui-status.md`, `spec/security.md`, `readme.md`
    - Result: list, restart, stop, from the command line and the status
@@ -222,8 +222,27 @@ layer this RFC does not need.
 
 ## Open questions
 
-1. One MCP process per workspace (proposed), per session, or one for the
-   whole server? `ri3` would be fine with any; per session is the safest
-   for servers that keep state.
-2. Should MCP servers be able to run in the sandbox when `[sandbox]` is
-   on (`sandbox = true` per server), or never (proposed)?
+None. Answered when the RFC was accepted (2026-12-13):
+
+1. One MCP process per server and workspace, shared by the sessions of
+   that workspace, as proposed.
+2. Never in the sandbox, as proposed; an accepted risk in
+   `spec/security.md`.
+
+The proposals of the design were accepted as written.
+
+## Changes while building
+
+- The client accepts the answer versions `2025-06-18`, `2025-03-26` and
+  `2024-11-05`: tools, their listing and their calls are the same in all
+  three, and many servers still answer with an older one.
+- A `ping` request from the server is answered (an empty result) instead
+  of `-32601`, since it is part of the base protocol.
+- A server that exited is started again on its next use, as the language
+  servers are, not at once. "Not used for 5 minutes" counts turn starts
+  and calls.
+- At most 32 pages of `tools/list` are followed.
+- The tests use an MCP server in the process (as the LSP tests do) and an
+  `sh` script as a real process, not a test binary.
+- The status box's MCP tab is opened with `/mcp`; `Tab` now goes round
+  three tabs.

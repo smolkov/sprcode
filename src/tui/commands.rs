@@ -88,6 +88,7 @@ pub const COMMANDS: &[Command] = &[
         "Show the background commands and their output",
     ),
     command("lsp", "Show the language servers; restart or stop one"),
+    command("mcp", "Show the MCP servers; restart or stop one"),
     optional(
         command(
             "skills",
@@ -257,6 +258,7 @@ mod tests {
             names("m"),
             [
                 "model",
+                "mcp",
                 "permissions",
                 "rename",
                 "theme",

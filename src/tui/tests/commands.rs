@@ -163,6 +163,7 @@ fn a_new_search_selects_the_best_match() {
         listed(&app),
         [
             "model",
+            "mcp",
             "permissions",
             "rename",
             "theme",
@@ -174,7 +175,7 @@ fn a_new_search_selects_the_best_match() {
     // Moving the cursor is no new search.
     app.update(key(KeyCode::Down));
     app.update(key(KeyCode::Left));
-    assert_eq!(selected_command(&app), Some("permissions"));
+    assert_eq!(selected_command(&app), Some("mcp"));
     // A paste is.
     app.update(key(KeyCode::Right));
     app.update(Input::Paste("o".into()));
@@ -225,6 +226,7 @@ fn enter_runs_the_selected_command() {
     // A selection counts, not the text.
     let mut app = self::app();
     typed(&mut app, "/m");
+    app.update(key(KeyCode::Down));
     app.update(key(KeyCode::Down));
     app.update(key(KeyCode::Down));
     assert_eq!(selected_command(&app), Some("rename"));

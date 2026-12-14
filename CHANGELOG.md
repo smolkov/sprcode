@@ -7,6 +7,18 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- MCP servers (RFC 0057): `[mcp.servers.NAME]` in the user file names a
+  program that speaks the Model Context Protocol over standard input and
+  output. The background server starts one process per server and
+  workspace when a turn starts there (`start = "session"`: with the
+  session), lists its tools within limits, calls and cancels them, starts
+  it again once after an exit and stops it after 5 minutes without use.
+  `sprcode mcp [--json]`, `sprcode mcp restart NAME`, `sprcode mcp stop
+  NAME`, and `/mcp`, a third tab of the status box, show and control them.
+  A project file may not have `[mcp]`. The tools do not reach the model
+  yet (RFC 0054). Protocol version 20: `mcp_status`, `mcp_restart`,
+  `mcp_stop`, feature `mcp`.
+
 - A stable protocol for other programs (RFC 0055): a client that says
   `bridge: 1` in its hello no longer has to match `sprcode`'s version.
   Unknown requests and messages are answered with an error instead of
