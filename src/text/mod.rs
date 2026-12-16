@@ -8,8 +8,10 @@ mod asker;
 mod conversation;
 mod dialog;
 mod events;
+mod fences;
 pub mod git;
 pub mod global;
+mod highlight;
 mod question;
 pub mod safe;
 pub mod sessions;
@@ -23,6 +25,8 @@ pub use conversation::Conversation;
 pub use dialog::{Dialog, Step};
 pub use events::Renderer;
 pub(crate) use events::{main_argument, short_result};
+pub use fences::Fences;
+pub use highlight::Code;
 pub use question::{
     Style, WIRE_TEXT_MAX, full_content, has_more, render_question, render_question_styled,
     wire_text,

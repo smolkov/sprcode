@@ -691,6 +691,113 @@ pub fn save_default_model(
     })
 }
 
+/// The user file `sprcode` reads: `--config FILE`, else the default path.
+pub fn user_file_path(options: &LoadOptions) -> Result<PathBuf, String> {
+    match &options.config_file {
+        Some(path) => Ok(path.clone()),
+        None => user_config_path(&options.env).ok_or_else(|| {
+            "cannot find the user config file: neither XDG_CONFIG_HOME nor HOME is set".to_owned()
+        }),
+    }
+}
+
+/// Checks `[mcp]` of a user file text alone, as loading would: for a file
+/// that does not load as a whole, such as one that has only servers.
+fn check_mcp_text(path: &Path, text: &str) -> Result<(), String> {
+    let ctx = FileCtx { path, text };
+    let file: UserFile = ctx.parse().map_err(|e| e.to_string())?;
+    let mut errors = Vec::new();
+    mcp::build(ctx, file.mcp, &mut errors);
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(ConfigErrors(errors).to_string())
+    }
+}
+
+/// Writes the text `change` makes of the user file at `path`, for
+/// `sprcode mcp add` and `remove` (RFC 0061). The new `[mcp]` must load;
+/// if the whole file loaded before, the whole new text must load too, so a
+/// working file is never broken. Returns whether the file was created.
+fn change_mcp(
+    options: &LoadOptions,
+    path: &Path,
+    change: impl FnOnce(&str) -> Result<String, String>,
+    create: bool,
+) -> Result<bool, String> {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound && create => {
+            let new = change("")?;
+            check_mcp_text(path, &new)?;
+            create_private(path, &new)?;
+            return Ok(true);
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return change("").map(|_| false);
+        }
+        Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
+    };
+    let loads = load_with_user_text(path, &text, options).is_ok();
+    edit::save_with(path, None, change, |new| {
+        check_mcp_text(path, new)?;
+        if loads {
+            load_with_user_text(path, new, options).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    })?;
+    Ok(false)
+}
+
+/// Creates a new file only the user can read, and its directory.
+fn create_private(path: &Path, text: &str) -> Result<(), String> {
+    use std::io::Write;
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+    let error = |e: io::Error| format!("cannot write {}: {e}", path.display());
+    if let Some(dir) = path.parent() {
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir)
+            .map_err(error)?;
+    }
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
+        .map_err(error)?;
+    file.write_all(text.as_bytes()).map_err(error)?;
+    file.sync_all().map_err(error)
+}
+
+/// Adds `[mcp.servers.NAME]` to the user file at `path`, and creates the
+/// file if there is none. Returns whether it was created.
+pub fn save_mcp_server(
+    options: &LoadOptions,
+    path: &Path,
+    name: &str,
+    entry: &edit::McpEntry,
+) -> Result<bool, String> {
+    change_mcp(
+        options,
+        path,
+        |text| edit::add_mcp_server(text, name, entry),
+        true,
+    )
+}
+
+/// Removes `[mcp.servers.NAME]` from the user file at `path`.
+pub fn remove_mcp_server(options: &LoadOptions, path: &Path, name: &str) -> Result<(), String> {
+    change_mcp(
+        options,
+        path,
+        |text| edit::remove_mcp_server(text, name),
+        false,
+    )
+    .map(|_| ())
+}
+
 /// Loads the configuration with the user file's text given, e.g. the last
 /// valid one the server kept (see `spec/config.md`, "Reloading").
 pub fn load_with_user_text(

@@ -9,6 +9,7 @@ use crate::tools::{Details, PathDetails, group};
 
 use super::ansi::{diff_colour, paint};
 use super::cut;
+use super::highlight::Code;
 
 /// New file content shown before `… N more lines`.
 const CONTENT_LINES: usize = 40;
@@ -25,6 +26,10 @@ pub struct Style {
     pub unicode: bool,
     /// ANSI colours for diffs.
     pub colour: bool,
+    /// Syntax highlighting of diffs, new files, commands and code blocks
+    /// (RFC 0060); `None` without colour or with `tui.syntax_highlight =
+    /// false`.
+    pub code: Option<Code>,
     /// Whether `v` shows cut content in a pager.
     pub pager: bool,
 }
@@ -39,6 +44,7 @@ pub fn render_question(question: &Question, place: &str, unicode: bool) -> Strin
             place: place.to_owned(),
             unicode,
             colour: false,
+            code: None,
             pager: false,
         },
     )
@@ -63,6 +69,7 @@ pub fn wire_text(question: &Question) -> String {
             place: question.session.workspace.clone(),
             unicode: true,
             colour: false,
+            code: None,
             pager: false,
         },
     );
@@ -113,7 +120,7 @@ pub fn render_question_styled(question: &Question, style: &Style) -> String {
             let _ = writeln!(out, "{}", question.summary);
         }
         QuestionKind::AskUser(a) => {
-            ask_intro(&mut out, a, unicode);
+            ask_intro(&mut out, a, style);
             out.push_str(&ask_block(a, 0));
             return out;
         }
@@ -124,7 +131,8 @@ pub fn render_question_styled(question: &Question, style: &Style) -> String {
 }
 
 /// The context and the model's text of a question from the model.
-fn ask_intro(out: &mut String, a: &AskUser, unicode: bool) {
+fn ask_intro(out: &mut String, a: &AskUser, style: &Style) {
+    let unicode = style.unicode;
     if let Some(text) = &a.text {
         let first = text
             .lines()
@@ -133,6 +141,16 @@ fn ask_intro(out: &mut String, a: &AskUser, unicode: bool) {
         label(out, "model", &format!("\"{}\"", cut(first, 200, unicode)));
     }
     if let Some(context) = &a.context {
+        // Its code blocks highlighted by their fence.
+        let context = match style.code {
+            Some(code) => {
+                let mut fences = super::fences::Fences::new(Some(code));
+                let mut text = fences.push(context);
+                text.push_str(&fences.finish());
+                text
+            }
+            None => context.clone(),
+        };
         for line in context.lines() {
             let _ = writeln!(out, "  {line}");
         }
@@ -237,7 +255,9 @@ fn permission(out: &mut String, question: &Question, p: &Permission, style: &Sty
                 .max()
                 .unwrap_or(0);
             for (i, part) in parts.iter().enumerate() {
-                let text = format!("{:<width$}  {}", part.text, decision(&part.decision));
+                let shown = command(style.code, &part.text);
+                let pad = width.saturating_sub(part.text.chars().count());
+                let text = format!("{shown}{:pad$}  {}", "", decision(&part.decision));
                 label(out, &format!("part {}", i + 1), &text);
             }
             for r in redirects {
@@ -324,7 +344,7 @@ fn permission(out: &mut String, question: &Question, p: &Permission, style: &Sty
             };
             label(out, "file", &format!("{}{times}", where_(path)));
             label(out, "asks", &p.reason_text);
-            diff_block(out, &diff.text, style.colour);
+            diff_block(out, &path.resolved, &diff.text, style);
         }
         Details::MoveFile {
             from,
@@ -444,12 +464,19 @@ fn permission(out: &mut String, question: &Question, p: &Permission, style: &Sty
             }
             label(out, "asks", &p.reason_text);
             if let Some(diff) = diff {
-                diff_block(out, &diff.text, style.colour);
+                diff_block(out, &path.resolved, &diff.text, style);
             }
             if let Some(content) = content {
                 let all: Vec<&str> = content.text.lines().collect();
                 let shown = all.iter().take(CONTENT_LINES).copied().collect::<Vec<_>>();
-                block(out, &shown.join("\n"));
+                let shown = shown.join("\n");
+                match style
+                    .code
+                    .and_then(|code| code.file(&path.resolved, &shown))
+                {
+                    Some(lines) => block(out, &lines.join("\n")),
+                    None => block(out, &shown),
+                }
                 if all.len() > CONTENT_LINES {
                     let more = if unicode { "…" } else { "..." };
                     let view = if style.pager { ", [v] view all" } else { "" };
@@ -512,8 +539,24 @@ fn decision(decision: &Decision) -> String {
     format!("{action}  {}", decision.reason)
 }
 
-fn diff_block(out: &mut String, text: &str, colour: bool) {
-    if !colour {
+/// A command part, highlighted as shell when it is one line.
+fn command(code: Option<Code>, text: &str) -> String {
+    code.and_then(|code| code.command(text))
+        .and_then(|lines| match lines.as_slice() {
+            [one] => Some(one.clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| text.to_owned())
+}
+
+fn diff_block(out: &mut String, path: &str, text: &str, style: &Style) {
+    if let Some(code) = style.code {
+        for line in code.diff(path, text) {
+            let _ = writeln!(out, "    {line}");
+        }
+        return;
+    }
+    if !style.colour {
         block(out, text);
         return;
     }

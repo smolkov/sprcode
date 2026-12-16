@@ -156,8 +156,7 @@ async fn limit_answers_and_rejections() {
     let asker = LineAsker::new(
         Box::new(Cursor::new(String::new())),
         Box::new(out.clone()),
-        "~".into(),
-        true,
+        plain("~"),
     );
     asker.reject(&q, "terminal", "the rules do not allow this call");
     assert_eq!(
@@ -173,6 +172,7 @@ fn chat_style_has_colour_and_view() {
         place: "~/ws".into(),
         unicode: true,
         colour: true,
+        code: None,
         pager: true,
     };
     let q = permission(new_file(45), vec![]);

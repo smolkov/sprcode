@@ -25,7 +25,7 @@ use crate::provider;
 use crate::report::{self, Collector, Outcome};
 use crate::scratch::Scratch;
 use crate::sync::lock;
-use crate::text::{LineAsker, Renderer, unicode};
+use crate::text::{Code, LineAsker, Renderer, Style, unicode};
 use crate::tools::Env;
 use crate::tools::lsp::LspEnv;
 use crate::turn::{Asker, PolicyAsker, Runner, Setup, system_prompt};
@@ -121,7 +121,7 @@ impl Execute for Run {
             place: prepared.place.clone(),
             model: prepared.setup.model_name.clone(),
         });
-        let asker = asker(answering, prepared.place, prepared.unicode);
+        let asker = asker(answering, prepared.questions);
         let scratch = prepared.setup.env.workspace.scratch().cloned();
         let agent = Runner::new(prepared.setup);
         if !prepared.skills.is_empty() {
@@ -194,6 +194,8 @@ struct Prepared {
     /// The workspace as shown: `~/ws/sprcode`.
     place: String,
     unicode: bool,
+    /// How questions are shown.
+    questions: Style,
 }
 
 impl Run {
@@ -260,6 +262,21 @@ impl Run {
         let place = workspace.tilde(workspace.root());
         let root = workspace.root().to_path_buf();
         let unicode = unicode(config.tui.symbols, ctx.startup.getenv());
+        // Questions on standard error, coloured on a terminal (RFC 0060).
+        let colour =
+            can_ask && ctx.startup.stderr_terminal && ctx.startup.var_os("NO_COLOR").is_none();
+        let questions = Style {
+            name: "sprcode".to_owned(),
+            place: place.clone(),
+            unicode,
+            colour,
+            code: Code::detect(
+                config.tui.syntax_highlight,
+                colour,
+                ctx.startup.var("COLORTERM").as_deref(),
+            ),
+            pager: false,
+        };
         tracing::info!(model = %model_ref, "run");
         Ok(Prepared {
             setup: Setup {
@@ -298,6 +315,7 @@ impl Run {
             root,
             place,
             unicode,
+            questions,
             skills,
             agent: applied,
         })
@@ -352,15 +370,14 @@ impl Run {
 }
 
 /// The asker for who answers: a policy, or the terminal.
-fn asker(answering: Answering, place: String, unicode: bool) -> Box<dyn Asker> {
+fn asker(answering: Answering, style: Style) -> Box<dyn Asker> {
     match answering {
         Answering::Allow => Box::new(PolicyAsker::Allow),
         Answering::Deny => Box::new(PolicyAsker::Deny),
         Answering::Terminal => Box::new(LineAsker::new(
             Box::new(io::BufReader::new(io::stdin())),
             Box::new(io::stderr()),
-            place,
-            unicode,
+            style,
         )),
     }
 }

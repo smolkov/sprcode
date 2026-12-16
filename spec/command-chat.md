@@ -128,7 +128,8 @@ rule [1]>
 ```
 
 - Diffs are shown in full, with colour when standard output is a terminal
-  and `NO_COLOR` is not set; new file content is shown up to 40 lines,
+  and `NO_COLOR` is not set, highlighted as under "Syntax highlighting"
+  below; new file content is shown up to 40 lines,
   then `… N more lines, [v] view all`. `v` shows everything through
   `$PAGER` (default `less`), then asks again.
 - With several sessions, questions are shown one at a time, oldest first.
@@ -157,6 +158,36 @@ Answer: a number, or text of your own; "s" skips, "c" cancels the turn
   again.
 - After the last of several questions the answers are listed and
   `send [y/n]>` asks; `n` starts again at the first question.
+
+**Syntax highlighting** (RFC 0060): with `tui.syntax_highlight = true` (the
+default) and colour on (standard output a terminal, `NO_COLOR` not set),
+`sprcode chat` colours code as the TUI does ([`tui-settings.md`](tui-settings.md),
+"Syntax highlighting"), with the same grammars, limits and cache:
+
+- **Theme:** always `ansi`, on the terminal's 16 colours: `sprcode chat`
+  paints no background, so a syntax theme made for the TUI's background may
+  not be readable on the terminal's. Written as SGR sequences; each coloured
+  piece ends with a reset.
+- **Code blocks of answers**, while they stream and when the history is
+  replayed on attach. Text outside a fence is written as it arrives; only a
+  line that may still open a fence (up to three spaces, then `` ` `` or
+  `~`) waits until it is clear. Inside a fence each line is held back until
+  its newline and then written highlighted; the rest is written at the end
+  of the message (or of the turn), also when the fence never closes. Fence
+  lines are dim. The language comes from the fence; an unknown one stays
+  plain.
+- **Diffs** in questions: `@@` cyan, the `+` and `-` markers green and red,
+  the code after them highlighted, the old and new side of each hunk apart;
+  no background tint. The `---`/`+++` header and a file of no known
+  language keep whole lines in the diff colours.
+- **New files** in questions, by their name; the **command parts** of a
+  `run_command` question as shell; **code blocks of the context** of an
+  `ask_user` question.
+- Text is cleaned of escape sequences and controls first
+  ([`command.md`](command.md), RFC 0035), so a grammar never sees, and the
+  output never carries, a sequence from the model.
+- `--questions` and the questions of `sprcode run` (on standard error, see
+  [`command.md`](command.md), "sprcode run") are shown the same way.
 
 **List** (`--list`): prints the open questions, one per line: session, id,
 age, summary. `--json` prints the full questions, with all fields of

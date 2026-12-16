@@ -10,7 +10,7 @@ use crate::events::{Closed, Question, SessionEvent};
 use crate::output::note;
 use crate::protocol::{Notice, Payload, Request, ServerMessage, SessionInfo};
 use crate::runtime::current_thread;
-use crate::text::{Dialog, Step, Style, Terminal, full_content, render_question_styled};
+use crate::text::{Code, Dialog, Step, Style, Terminal, full_content, render_question_styled};
 
 use super::{Lines, pager, pager_command, symbols};
 use crate::command::Context;
@@ -34,12 +34,14 @@ struct Interactive {
     said_waiting: bool,
     unicode: bool,
     colour: bool,
+    code: Option<Code>,
     /// The pager for the whole question.
     pager: String,
 }
 
 pub fn questions(ctx: &Context, names: &[String]) -> Result<()> {
     let Terminal { unicode, colour } = Terminal::detect(symbols(ctx), &ctx.startup);
+    let code = super::code(ctx, colour);
     current_thread()?.block_on(async {
         let mut client = Client::connect(&Connect::chat(ctx, true)).await?;
         let all = client.list().await?;
@@ -66,6 +68,7 @@ pub fn questions(ctx: &Context, names: &[String]) -> Result<()> {
             said_waiting: false,
             unicode,
             colour,
+            code,
             pager: pager_command(ctx),
         };
         for session in chosen {
@@ -140,6 +143,7 @@ impl Interactive {
             place: question.session.workspace.clone(),
             unicode: self.unicode,
             colour: self.colour,
+            code: self.code,
             pager: true,
         }
     }

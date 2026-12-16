@@ -8,6 +8,8 @@ use crate::tools::todo;
 
 use super::ansi::{BOLD, DIM, GREEN, RED, YELLOW, paint};
 use super::events::tool_line;
+use super::fences::Fences;
+use super::highlight::Code;
 use super::safe::terminal;
 
 /// Turns session events into text. Questions are not shown here; the
@@ -22,13 +24,16 @@ pub struct Conversation {
     mid_line: bool,
     /// Messages this client sent and whose echo is still to come.
     sent: VecDeque<String>,
+    /// Code blocks of the model text, highlighted as they stream.
+    fences: Fences,
 }
 
 impl Conversation {
-    pub fn new(unicode: bool, colour: bool) -> Conversation {
+    pub fn new(unicode: bool, colour: bool, code: Option<Code>) -> Conversation {
         Conversation {
             unicode,
             colour,
+            fences: Fences::new(code),
             ..Conversation::default()
         }
     }
@@ -74,11 +79,18 @@ impl Conversation {
                 }
                 // Escape sequences are left out (RFC 0035); one cut between
                 // two parts loses its ESC here and cannot act.
-                let text = terminal(text).into_owned();
-                self.mid_line = !text.ends_with('\n');
+                let text = terminal(text);
+                let text = self.fences.push(&text);
+                self.wrote(&text);
                 text
             }
-            SessionEvent::TextDone { .. } => self.break_line().to_owned(),
+            SessionEvent::TextDone { .. } => self.end_text(),
+            SessionEvent::TurnEnd(_) => {
+                // A turn cancelled in the middle of a message.
+                let rest = self.fences.finish();
+                self.wrote(&rest);
+                rest
+            }
             SessionEvent::ToolCall(call) => {
                 if let Some(summary) = &call.summary {
                     self.summaries.insert(call.id.clone(), summary.clone());
@@ -131,9 +143,23 @@ impl Conversation {
             | SessionEvent::Question(_)
             | SessionEvent::QuestionClosed { .. }
             | SessionEvent::Usage { .. }
-            | SessionEvent::ImagesMade { .. }
-            | SessionEvent::TurnEnd(_) => String::new(),
+            | SessionEvent::ImagesMade { .. } => String::new(),
         }
+    }
+
+    /// Notes where the cursor is after writing model text.
+    fn wrote(&mut self, text: &str) {
+        if !text.is_empty() {
+            self.mid_line = !text.ends_with('\n');
+        }
+    }
+
+    /// The end of a message: what the fences held back, then a newline.
+    fn end_text(&mut self) -> String {
+        let mut out = self.fences.finish();
+        self.wrote(&out);
+        out.push_str(self.break_line());
+        out
     }
 
     /// `sprcode: <text>`, dimmed.
