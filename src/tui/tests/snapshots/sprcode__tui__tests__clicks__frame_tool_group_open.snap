@@ -6,25 +6,25 @@ expression: open
                                                                                 
 ▾ Ran 5 commands                                                          ✓ 5 ok
   ▾ run cargo test t1                                              ✓ exit code 0
-    $ cargo test t1                                                             
-    ok                                                                          
-    exit code 0                                                                 
+      $ cargo test t1                                                           
+      ok                                                                        
+      exit code 0                                                               
   ▾ run cargo test t2                                              ✓ exit code 0
-    $ cargo test t2                                                             
-    ok                                                                          
-    exit code 0                                                                 
+      $ cargo test t2                                                           
+      ok                                                                        
+      exit code 0                                                               
   ▾ run cargo test t3                                              ✓ exit code 0
-    $ cargo test t3                                                             
-    ok                                                                          
-    exit code 0                                                                 
+      $ cargo test t3                                                           
+      ok                                                                        
+      exit code 0                                                               
   ▾ run cargo test t4                                              ✓ exit code 0
-    $ cargo test t4                                                             
-    ok                                                                          
-    exit code 0                                                                 
+      $ cargo test t4                                                           
+      ok                                                                        
+      exit code 0                                                               
   ▾ run cargo test t5                                              ✓ exit code 0
-    $ cargo test t5                                                             
-    ok                                                                          
-    exit code 0                                                                 
+      $ cargo test t5                                                           
+      ok                                                                        
+      exit code 0                                                               
                                                                                 
                                                                                 
                                                                                 

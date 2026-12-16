@@ -30,6 +30,10 @@ const SHORT_RESULT: usize = 24;
 const ANSWER_INDENT: usize = 2;
 /// The last lines of a command's output in its preview.
 const COMMAND_TAIL: usize = 6;
+/// Cells a call's body is indented by.
+const BODY_INDENT: usize = 2;
+/// Cells of padding before a body that is not a diff (RFC 0059).
+const BODY_PADDING: usize = 2;
 /// Cells the calls of an open group are indented by.
 const GROUP_INDENT: usize = 2;
 /// Tools whose calls are never grouped: their diff or question is the point.
@@ -1138,7 +1142,13 @@ impl Render<'_> {
     fn call(&self, call: &ToolCall, width: usize) -> Vec<Drawn> {
         let expansion = self.expansion(call);
         let mut lines = vec![self.summary(call, expansion, width)];
-        let indent = ("  ".to_owned(), self.look.styles.dim);
+        // A diff stays at the indent; other bodies get the padding (RFC 0059).
+        let cells = if is_diff(call) {
+            BODY_INDENT
+        } else {
+            BODY_INDENT + BODY_PADDING
+        };
+        let indent = (" ".repeat(cells), self.look.styles.dim);
         let more = |lines: &mut Vec<Drawn>, text: String| {
             for (line, _) in wrap_rows(&[(text, self.look.styles.dim)], width, &indent, &indent) {
                 lines.push((line, Source::skipped()));
@@ -1189,10 +1199,7 @@ impl Render<'_> {
         } else {
             self.limit
         };
-        if call.state == CallState::Error
-            || (call.name != "run_command"
-                && !matches!(call.name.as_str(), "edit_file" | "write_file"))
-        {
+        if call.state == CallState::Error || (call.name != "run_command" && !is_diff(call)) {
             let mut out = Vec::new();
             if let Some(result) = &call.result {
                 lines_into(&mut out, &result.text, styles.error);
@@ -1700,6 +1707,12 @@ impl Render<'_> {
             None => lines_into(out, &format!("$ {command}"), styles.text),
         }
     }
+}
+
+/// Whether a call's body is a diff: of `edit_file` or `write_file`, not
+/// failed. The preview of a failed call is its error.
+fn is_diff(call: &ToolCall) -> bool {
+    matches!(call.name.as_str(), "edit_file" | "write_file") && call.state != CallState::Error
 }
 
 /// The rows of a call inside an open group, two columns in.

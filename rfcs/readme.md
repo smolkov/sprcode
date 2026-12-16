@@ -125,3 +125,4 @@ Sections that do not apply may be left out.
 | [0055](0055-stable-client-api.md) | Stable client API | done |
 | [0056](0056-background-commands-panel.md) | Background commands in the status row | done |
 | [0057](0057-mcp-client.md) | MCP client | done |
+| [0059](0059-tool-output-padding.md) | Padding for tool output | done |

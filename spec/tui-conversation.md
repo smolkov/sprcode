@@ -38,6 +38,16 @@ for permission. Long outputs are cut to `tui.tool_output_lines` lines (default
 available in the expanded entry and the [details view](#details-view). See
 [`config.md`](config.md), "TUI".
 
+The body of an open call (preview, details, live output, error) is
+indented by two columns and has two cells of padding before its text, so
+it stands apart from the model's answer, whose rows are indented by two
+(RFC 0059). A wrapped row continues at the same column; the `… N more
+lines` row has the padding too. A diff of `edit_file` or `write_file`
+(also a new file's first lines) has no padding: its `+`/`-` colours set
+it apart. A failed `edit_file` or `write_file` shows its error, with the
+padding. Copied text leaves the indent and the padding out. Inside an open
+group, all of it is two columns further in.
+
 ```
 ▸ read src/parse.rs                                               ✓ 120 lines
 ▾ edit src/parse.rs                                               ✓ edited …
@@ -45,11 +55,11 @@ available in the expanded entry and the [details view](#details-view). See
   - for i in 0..lines.len() - 1 {
   + for i in 0..lines.len() {
 ▾ run cargo test parse                                            ✓ exit code 0
-  $ cargo test parse
-  … 38 lines
-  test parse::last_line ... ok
-  test result: ok. 4 passed; 0 failed; 0 ignored
-  exit code 0
+    $ cargo test parse
+    … 38 lines
+    test parse::last_line ... ok
+    test result: ok. 4 passed; 0 failed; 0 ignored
+    exit code 0
 ```
 
 **Previews.** With `tui.tool_preview = "changes"` (the default), a finished

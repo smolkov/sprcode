@@ -495,6 +495,7 @@ suite runs in parallel, and passes alone.
   - [x] `server start`, `server socket` (step 8)
   - [x] Docs and security (step 9)
   - [ ] Use it from the `ri3` agent panel
+- [x] Padding for tool output in the conversation (RFC 0059)
 - [x] MCP client (RFC 0057)
   - [x] MCP transport and server pool (step 1)
   - [x] `sprcode mcp` and the MCP tab of the status box (step 2)
