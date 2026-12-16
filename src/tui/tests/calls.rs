@@ -290,6 +290,58 @@ fn frame_tool_previews() {
     insta::assert_snapshot!(screen(&mut app, 80, 34));
 }
 
+/// RFC 0059: bodies other than diffs get two cells of padding.
+#[test]
+fn tool_output_is_padded_and_diffs_are_not() {
+    let mut events = edited();
+    let mut failed = call("e2", "edit_file", CallState::Running);
+    failed.state = CallState::Error;
+    failed.result = Some(CallResult {
+        text: "old_text not found".into(),
+        is_error: true,
+    });
+    events.push(SessionEvent::ToolCall(failed));
+    let mut running = call("r1", "run_command", CallState::Running);
+    running.summary = Some("echo".into());
+    running.arguments = json!({"command": "echo"});
+    let long = "word ".repeat(20);
+    let finished = done(running.clone(), long.trim_end());
+    events.push(SessionEvent::ToolCall(running));
+    events.push(SessionEvent::ToolCall(finished));
+    let mut app = previewing(events);
+    let text = screen(&mut app, 40, 30);
+    let lines: Vec<&str> = text.lines().collect();
+    // The diff stays at column 2, the error of a failed edit is at 4.
+    assert!(lines.iter().any(|l| l.starts_with("  +for i")), "{text}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.starts_with("    old_text not found")),
+        "{text}"
+    );
+    // A wrapped row of the output keeps the padding: 36 cells of text.
+    let output: Vec<&&str> = lines
+        .iter()
+        .filter(|l| l.trim_start().starts_with("word"))
+        .collect();
+    assert!(output.len() > 1, "{text}");
+    for line in &output {
+        assert!(line.starts_with("    word"), "{text}");
+        assert!(line.trim_end().len() <= 40, "{text}");
+    }
+    // A selection leaves the padding out.
+    let shown = screen(&mut app, 80, 30);
+    let first = shown
+        .lines()
+        .position(|l| l.starts_with("    old_text not found"))
+        .and_then(|row| u16::try_from(row).ok())
+        .unwrap();
+    app.update(mouse(MouseEventKind::Down(MouseButton::Left), 0, first));
+    app.update(mouse(MouseEventKind::Drag(MouseButton::Left), 79, first));
+    let effects = app.update(mouse(MouseEventKind::Up(MouseButton::Left), 79, first));
+    assert_eq!(copies(&effects), ["old_text not found"]);
+}
+
 #[test]
 fn tool_preview_none_keeps_calls_on_one_line() {
     let mut app = app_with(edited());
