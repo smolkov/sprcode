@@ -8,28 +8,9 @@ use ratatui::symbols::border;
 
 use crate::config::{BuiltinTheme, CODE_THEMES, Colour, Theme};
 
+pub use crate::highlight::{Colouring, nearest_256};
+
 use super::highlight::{CodeTheme, Syntax};
-
-/// What colours the terminal shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Colouring {
-    /// `NO_COLOR`, or standard output is not a terminal: attributes only.
-    None,
-    /// `#rrggbb` is shown as the nearest of the 256 colours.
-    Ansi256,
-    /// `COLORTERM` is `truecolor` or `24bit`.
-    TrueColour,
-}
-
-impl Colouring {
-    pub fn detect(colour: bool, colorterm: Option<&str>) -> Colouring {
-        match colorterm {
-            _ if !colour => Colouring::None,
-            Some("truecolor" | "24bit") => Colouring::TrueColour,
-            _ => Colouring::Ansi256,
-        }
-    }
-}
 
 /// All styles the TUI uses.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -291,37 +272,6 @@ pub fn colour_of(colour: Colour, colouring: Colouring) -> Color {
         Colour::Rgb(r, g, b) if colouring == Colouring::TrueColour => Color::Rgb(r, g, b),
         Colour::Rgb(r, g, b) => Color::Indexed(nearest_256(r, g, b)),
     }
-}
-
-/// The nearest colour of the 6×6×6 cube (16–231) and the grey ramp
-/// (232–255), by distance in RGB.
-pub fn nearest_256(r: u8, g: u8, b: u8) -> u8 {
-    const LEVELS: [u8; 6] = [0, 95, 135, 175, 215, 255];
-    let distance = |(r2, g2, b2): (u8, u8, u8)| {
-        let d = |a: u8, b: u8| (i32::from(a) - i32::from(b)).pow(2);
-        d(r, r2) + d(g, g2) + d(b, b2)
-    };
-    let level = |c: u8| {
-        LEVELS
-            .iter()
-            .enumerate()
-            .min_by_key(|(_, l)| (i32::from(**l) - i32::from(c)).abs())
-            .map_or(0, |(i, _)| i)
-    };
-    let (ri, gi, bi) = (level(r), level(g), level(b));
-    let at = |i: usize| LEVELS.get(i).copied().unwrap_or(0);
-    let cube = (at(ri), at(gi), at(bi));
-    let cube_index = 16 + 36 * ri + 6 * gi + bi;
-    let grey_step = ((u32::from(r) + u32::from(g) + u32::from(b)) / 3).saturating_sub(3) / 10;
-    let grey_step = grey_step.min(23);
-    let grey_level = u8::try_from(8 + 10 * grey_step).unwrap_or(238);
-    let grey = (grey_level, grey_level, grey_level);
-    let index = if distance(grey) < distance(cube) {
-        232 + usize::try_from(grey_step).unwrap_or(0)
-    } else {
-        cube_index
-    };
-    u8::try_from(index).unwrap_or(231)
 }
 
 /// All symbols the TUI uses.

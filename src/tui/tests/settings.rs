@@ -729,7 +729,7 @@ fn a_streamed_block_ends_as_the_whole_block() {
 
 #[test]
 fn a_long_diff_lays_out_within_its_budget() {
-    let lines: String = (0..crate::tui::highlight::MAX_LINES / 2)
+    let lines: String = (0..crate::highlight::MAX_LINES / 2)
         .map(|i| format!("-let a{i} = {i};\n+let b{i} = \"{i}\";\n"))
         .collect();
     let diff = format!("@@ -1,2500 +1,2500 @@\n{lines}");

@@ -148,6 +148,11 @@ language:
 | New files of `write_file` | As for diffs. |
 | The `$ command` line of `run_command` | Shell. The output is not highlighted. |
 
+`sprcode chat` and the questions of `sprcode run` highlight the same
+places, as ANSI escape sequences ([`command-chat.md`](command-chat.md),
+"Syntax highlighting"); tool output and the answer of `sprcode run` on
+standard output are not highlighted.
+
 - **Diffs:** the `+` and `-` keep the `diff_add` and `diff_remove` colours;
   the code after them is highlighted. Each hunk is highlighted twice, its old
   side (`-` and context lines) and its new side (`+` and context lines), so a
@@ -187,6 +192,10 @@ language:
 - **Limits:** a block or diff side of more than 5000 lines, or with a line
   longer than 2000 characters, is not highlighted.
 - Copying is not changed: colours are not copied.
-- Languages: those `syntect` bundles (Rust, Python, JavaScript, Go, C, C++,
-  Java, Shell, JSON, YAML, Markdown, HTML, CSS, SQL, Ruby, PHP, Makefile, …).
-  TOML and TypeScript are not among them; a `ts` fence uses JavaScript.
+- Languages: the grammars of `two-face`, the set `bat` ships (Rust, Python,
+  JavaScript, TypeScript, TSX, Go, C, C++, Java, Shell, JSON, YAML, TOML,
+  Markdown, HTML, CSS, SQL, Ruby, PHP, Makefile, Dockerfile, Terraform, …),
+  without those `fancy-regex` cannot compile (PowerShell, Sass, ARM
+  assembly, LiveScript, Salt). A `ts` or `typescript` fence is TypeScript,
+  `tsx` TSX. A large grammar (TypeScript) takes a moment the first time it
+  is used. Their licences are in `licenses/grammars.md`.

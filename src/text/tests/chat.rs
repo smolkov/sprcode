@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn conversation_streams() {
-    let mut c = Conversation::new(true, false);
+    let mut c = Conversation::new(true, false, None);
     let call = |state, result: Option<&str>| {
         SessionEvent::ToolCall(ToolCallEvent {
             details: None,
@@ -84,7 +84,7 @@ fn conversation_streams() {
 
 #[test]
 fn plain_output_leaves_out_escape_sequences() {
-    let mut c = Conversation::new(true, true);
+    let mut c = Conversation::new(true, true, None);
     let out = c.event(
         &SessionEvent::TextDelta {
             text: "copied\u{1b}]52;c;ZXZpbA==\u{7} \u{1b}[2Kdone\n".into(),
@@ -114,7 +114,7 @@ fn plain_output_leaves_out_escape_sequences() {
 #[test]
 fn chat_shows_a_task_list_change_as_one_line() {
     use crate::tools::todo::{Task, TaskState};
-    let mut c = Conversation::new(true, false);
+    let mut c = Conversation::new(true, false, None);
     let items = vec![
         Task {
             text: "Read".into(),

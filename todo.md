@@ -219,9 +219,11 @@ Milestones and their order: the "Next milestones" part below.
 - [x] Syntax themes: `code` checked, defaults per theme, `ansi` on 16
       colours, bundled themes name one.
 - [x] Code blocks, diffs (old and new side apart), new files, commands.
-- [ ] TOML, TypeScript and other grammars (`two-face`; RFC 0017, open
-      question 2).
-- [ ] `sprcode chat` and `sprcode run`: highlighted diffs and code blocks.
+- [x] TOML, TypeScript and other grammars (`two-face`; RFC 0060).
+- [x] `sprcode chat` and `sprcode run`: highlighted diffs and code blocks
+      (RFC 0060).
+- [ ] Packages ship `licenses/grammars.md` (the grammar licences, RFC
+      0060): `ci/package.sh`, the Debian package.
 - [ ] Look at the colours in a real terminal, each bundled theme.
 
 ## Language server tools (RFC 0019)
@@ -320,7 +322,7 @@ Milestones and their order: the "Next milestones" part below.
 - [x] `sprcode`'s own agent directories: `~/.config/sprcode/agents` and
       `.sprcode/agents`, each before OpenCode's; `planner`, `builder` and
       `code-reviewer` for this repository in `.sprcode/agents/`.
-- [ ] Subagents (`mode: subagent`): a later RFC.
+- [ ] Subagents (`mode: subagent`): RFC 0058.
 - [ ] Claude Code agent files (`.claude/agents/`): not read yet.
 - [x] Docs (step 7).
 
@@ -499,6 +501,7 @@ suite runs in parallel, and passes alone.
 - [x] MCP client (RFC 0057)
   - [x] MCP transport and server pool (step 1)
   - [x] `sprcode mcp` and the MCP tab of the status box (step 2)
+- [x] `sprcode mcp add` and `remove` (RFC 0061)
 - [ ] MCP tools in a turn: names, permissions, results (RFC 0054, draft)
 - [x] Images from text: `generate_image` with an image model,
       `[tools] image_model` (RFC 0047)
@@ -597,3 +600,12 @@ suite runs in parallel, and passes alone.
       environment, SHA pinning, Dependabot security updates);
       `sh ci/settings.sh` shows every line `ok`.
 - [ ] Once, on a fork: a tag on a side branch stops in the `version` job.
+
+## Subagents (RFC 0058)
+
+- [ ] Child sessions in the server: parent link, questions, cancel,
+      usage, saving and resuming (step 1).
+- [ ] The `agent` tool, built-in `general` and `explore`, parallel
+      groups, `explore_model` (step 2).
+- [ ] Clients: live line, opening the child, Running tab, `ls` (step 3).
+- [ ] Docs (step 4).

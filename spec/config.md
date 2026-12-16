@@ -829,6 +829,8 @@ start   = "first-use"            # "first-use" (a turn starts) or "session"
 - Unknown keys are load errors.
 - A reload that changes or removes a server's table stops its processes;
   the other servers keep running.
+- `sprcode mcp add` and `remove` write a server's table from the command
+  line (see [`command.md`](command.md), "sprcode mcp").
 
 ## Commit
 
@@ -949,7 +951,7 @@ user              = true        # the server's OS user before the path, when it 
 | `group_tools_min` | The fewest calls that form a group, 2–100. |
 | `expand_tool_calls` | Deprecated: `true` reads as `tool_preview = "all"`; `tool_preview` wins when both are set. |
 | `clipboard` | How copied text reaches the clipboard ([`tui-conversation.md`](tui-conversation.md), "Copy"): `auto` the terminal's OSC 52 sequence and, when the session is local, `wl-copy`, `xclip`, `xsel` or `pbcopy`; `osc52` only the sequence; `command` only the command; `off` nothing. Also whether `Ctrl-V` may read images from it ([`tui-conversation.md`](tui-conversation.md), "Images"): `auto` when local, `command` always, `osc52` and `off` never. |
-| `syntax_highlight` | Colour code by its language ([`tui-settings.md`](tui-settings.md), "Syntax highlighting"); `false` for slow terminals or plain output. |
+| `syntax_highlight` | Colour code by its language ([`tui-settings.md`](tui-settings.md), "Syntax highlighting"), in the TUI and in `sprcode chat` and the questions of `sprcode run` (RFC 0060); `false` for slow terminals or plain output. |
 | `timestamps` | Prefix entries with `HH:MM`. |
 | `scroll_lines` | Mouse-wheel scroll step. |
 | `max_fps` | Upper limit for redraws per second. |
@@ -1082,7 +1084,9 @@ shows the error in the status line.
 `sprcode` writes the user file only from `/settings` and `/theme` (see
 [`tui-settings.md`](tui-settings.md), "Settings"), which set or remove keys of `[tui]`, and from
 the model picker's default tick, `/model … --default` (TUI and `sprcode chat`) and
-`sprcode models --set-default`, which set `default_model` (RFC 0021). It keeps the
+`sprcode models --set-default`, which set `default_model` (RFC 0021), and from
+`sprcode mcp add` and `remove`, which add or remove `[mcp.servers.NAME]` (RFC 0061,
+see [`command.md`](command.md), "sprcode mcp"). It keeps the
 rest of the file, comments and order included; it checks the new text as
 loading would and writes nothing if that fails; for `[tui]` it also writes
 nothing if the file changed since it was read; it replaces the file atomically
@@ -1092,6 +1096,10 @@ with its mode kept, through a link to its target.
   short form was given. An existing key keeps its place and the comment on
   its line; a new one goes before the first table.
 - The project file is never written: it comes with the repository.
+- `sprcode mcp add` and `remove` check the new `[mcp]` as loading would, and
+  the whole new text too if the file loaded before, so a file that has
+  only servers can still be added to. Without a user file, `add` creates
+  it with mode `0600`.
 - `SPRCODE_MODEL` and a project file's `default_model` still win over the saved
   value; the clients say so after the save.
 

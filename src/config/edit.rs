@@ -1,6 +1,7 @@
 //! Writing the user file: `[tui]` keys for the TUI's `/settings` and
 //! `/theme`, and `default_model` for the model picker, `/model --default` and
-//! `sprcode models --set-default` (see `spec/config.md`, "Writing the user
+//! `sprcode models --set-default`, and `[mcp.servers.NAME]` for `sprcode mcp
+//! add` and `remove` (see `spec/config.md`, "Writing the user
 //! file"). Everything else in the file stays as it is, comments and order
 //! included.
 
@@ -104,6 +105,105 @@ pub fn set_top(text: &str, key: &str, value: &str) -> Result<String, String> {
         }
     }
     Ok(doc.to_string())
+}
+
+/// A server table to write, as `sprcode mcp add` gives it (RFC 0061).
+/// `timeout` and `start` are written only when set.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct McpEntry {
+    pub command: Vec<String>,
+    pub env: Vec<(String, String)>,
+    pub timeout: Option<i64>,
+    pub start: Option<String>,
+}
+
+impl McpEntry {
+    fn table(&self) -> Table {
+        let mut table = Table::new();
+        let command: toml_edit::Array = self.command.iter().map(String::as_str).collect();
+        table.insert("command", toml_edit::value(command));
+        if !self.env.is_empty() {
+            let mut env = toml_edit::InlineTable::new();
+            for (k, v) in &self.env {
+                env.insert(k, Value::from(v.as_str()));
+            }
+            table.insert("env", toml_edit::value(env));
+        }
+        if let Some(timeout) = self.timeout {
+            table.insert("timeout", toml_edit::value(timeout));
+        }
+        if let Some(start) = &self.start {
+            table.insert("start", toml_edit::value(start.as_str()));
+        }
+        table
+    }
+}
+
+fn parse(text: &str) -> Result<DocumentMut, String> {
+    text.parse()
+        .map_err(|e: toml_edit::TomlError| format!("cannot read the file: {}", e.message()))
+}
+
+/// Adds `[mcp.servers.NAME]` to a TOML text: after the other servers, or
+/// at the end without them. `[mcp]` and
+/// `[mcp.servers]` are created as implicit tables when missing, so only the
+/// server's own header shows. A name that is already there is an error.
+pub fn add_mcp_server(text: &str, name: &str, entry: &McpEntry) -> Result<String, String> {
+    let mut doc = parse(text)?;
+    let mut parent = doc.as_table_mut();
+    for key in ["mcp", "servers"] {
+        if !parent.contains_key(key) {
+            let mut implicit = Table::new();
+            implicit.set_implicit(true);
+            parent.insert(key, Item::Table(implicit));
+        }
+        parent = parent
+            .get_mut(key)
+            .and_then(Item::as_table_mut)
+            .ok_or_else(|| {
+                format!("`{key}` is not a [table] in the file; add the server by hand")
+            })?;
+    }
+    if parent.contains_key(name) {
+        return Err(format!(
+            "{name}: already in the user file; remove it first with sprcode mcp remove {name}"
+        ));
+    }
+    parent.insert(name, Item::Table(entry.table()));
+    Ok(doc.to_string())
+}
+
+/// Removes `[mcp.servers.NAME]` from a TOML text, and `[mcp.servers]` and
+/// `[mcp]` when they become empty and were not written as headers.
+pub fn remove_mcp_server(text: &str, name: &str) -> Result<String, String> {
+    let mut doc = parse(text)?;
+    let missing = || format!("{name}: not in [mcp] of the user file");
+    let mcp = doc
+        .get_mut("mcp")
+        .and_then(Item::as_table_like_mut)
+        .ok_or_else(missing)?;
+    let servers = mcp
+        .get_mut("servers")
+        .and_then(Item::as_table_like_mut)
+        .ok_or_else(missing)?;
+    servers.remove(name).ok_or_else(missing)?;
+    let empty_implicit = |item: Option<&Item>| {
+        item.and_then(Item::as_table)
+            .is_some_and(|t| t.is_empty() && t.is_implicit())
+    };
+    if empty_implicit(mcp.get("servers")) {
+        mcp.remove("servers");
+    }
+    if empty_implicit(doc.get("mcp")) {
+        doc.remove("mcp");
+    }
+    // The blank line before the next table does not move to the top.
+    let new = doc.to_string();
+    if text.starts_with('\n') {
+        Ok(new)
+    } else {
+        Ok(new.trim_start_matches('\n').to_owned())
+    }
 }
 
 /// Writes `changes` into `[tui]` of the user file at `path`; see
@@ -338,5 +438,93 @@ api = "openai-compatible"
         .unwrap_err();
         assert_eq!(e, "tui.theme: unknown");
         assert!(fs::read_to_string(&path).unwrap().contains("mouse = false"));
+    }
+
+    fn ri3() -> McpEntry {
+        McpEntry {
+            command: vec!["ri3-mcp".into(), "--stdio".into()],
+            ..McpEntry::default()
+        }
+    }
+
+    #[test]
+    fn a_server_is_added_at_the_end() {
+        let new = add_mcp_server("", "ri3", &ri3()).unwrap();
+        assert_eq!(
+            new,
+            "[mcp.servers.ri3]\ncommand = [\"ri3-mcp\", \"--stdio\"]\n"
+        );
+        let new = add_mcp_server(FILE, "ri3", &ri3()).unwrap();
+        assert_eq!(
+            new,
+            format!("{FILE}\n[mcp.servers.ri3]\ncommand = [\"ri3-mcp\", \"--stdio\"]\n")
+        );
+    }
+
+    #[test]
+    fn optional_keys_are_written_only_when_given() {
+        let entry = McpEntry {
+            command: vec!["web-mcp".into()],
+            env: vec![
+                ("WEB_LOG".into(), "warn".into()),
+                ("A".into(), "b c".into()),
+            ],
+            timeout: Some(60),
+            start: Some("session".into()),
+        };
+        let new = add_mcp_server("", "web", &entry).unwrap();
+        assert_eq!(
+            new,
+            "[mcp.servers.web]\ncommand = [\"web-mcp\"]\n\
+             env = { WEB_LOG = \"warn\", A = \"b c\" }\ntimeout = 60\nstart = \"session\"\n"
+        );
+    }
+
+    #[test]
+    fn a_server_goes_next_to_others_and_a_name_is_added_once() {
+        let file =
+            "# servers\n[mcp.servers.a]\ncommand = [\"a\"] # first\n\n[tui]\nmouse = false\n";
+        let new = add_mcp_server(file, "ri3", &ri3()).unwrap();
+        assert_eq!(
+            new,
+            "# servers\n[mcp.servers.a]\ncommand = [\"a\"] # first\n\n\
+             [mcp.servers.ri3]\ncommand = [\"ri3-mcp\", \"--stdio\"]\n\n\
+             [tui]\nmouse = false\n"
+        );
+        let e = add_mcp_server(&new, "ri3", &ri3()).unwrap_err();
+        assert_eq!(
+            e,
+            "ri3: already in the user file; remove it first with sprcode mcp remove ri3"
+        );
+        assert!(add_mcp_server("mcp = 1\n", "ri3", &ri3()).is_err());
+        assert!(add_mcp_server("mcp = { servers = {} }\n", "ri3", &ri3()).is_err());
+        assert!(add_mcp_server("[mcp\n", "ri3", &ri3()).is_err());
+    }
+
+    #[test]
+    fn a_server_is_removed_with_its_empty_parents() {
+        let added = add_mcp_server(FILE, "ri3", &ri3()).unwrap();
+        let removed = remove_mcp_server(&added, "ri3").unwrap();
+        assert_eq!(removed.trim_end(), FILE.trim_end());
+        // Another server stays; a header the user wrote stays.
+        let file = "[mcp]\n\n[mcp.servers.a]\ncommand = [\"a\"]\n\n# ri3\n[mcp.servers.ri3]\ncommand = [\"b\"]\n";
+        let new = remove_mcp_server(file, "ri3").unwrap();
+        assert_eq!(new, "[mcp]\n\n[mcp.servers.a]\ncommand = [\"a\"]\n");
+        let new = remove_mcp_server(&new, "a").unwrap();
+        assert_eq!(new, "[mcp]\n");
+        // Inline tables are changed as they are.
+        let new = remove_mcp_server("mcp.servers.a.command = [\"a\"]\nx = 1\n", "a").unwrap();
+        assert_eq!(new, "x = 1\n");
+        // The next table does not start with a blank line.
+        let file = "[mcp.servers.a]\ncommand = [\"a\"]\n\n[mcp.servers.b]\ncommand = [\"b\"]\n";
+        let new = remove_mcp_server(file, "a").unwrap();
+        assert_eq!(new, "[mcp.servers.b]\ncommand = [\"b\"]\n");
+    }
+
+    #[test]
+    fn removing_a_missing_server_is_an_error() {
+        let e = remove_mcp_server(FILE, "ri3").unwrap_err();
+        assert_eq!(e, "ri3: not in [mcp] of the user file");
+        assert!(remove_mcp_server("[mcp.servers.a]\ncommand = [\"a\"]\n", "b").is_err());
     }
 }

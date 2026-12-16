@@ -125,4 +125,7 @@ Sections that do not apply may be left out.
 | [0055](0055-stable-client-api.md) | Stable client API | done |
 | [0056](0056-background-commands-panel.md) | Background commands in the status row | done |
 | [0057](0057-mcp-client.md) | MCP client | done |
+| [0058](0058-subagents.md) | Subagents: the `agent` tool | accepted |
 | [0059](0059-tool-output-padding.md) | Padding for tool output | done |
+| [0060](0060-syntax-highlighting-everywhere.md) | Syntax highlighting: more grammars, `sprcode chat` and `sprcode run` | done |
+| [0061](0061-mcp-add-remove.md) | MCP servers from the command line: `sprcode mcp add` and `remove` | done |

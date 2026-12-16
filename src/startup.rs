@@ -37,6 +37,7 @@ pub struct Startup {
     pub uid: u32,
     pub stdin_terminal: bool,
     pub stdout_terminal: bool,
+    pub stderr_terminal: bool,
 }
 
 impl Default for Startup {
@@ -55,6 +56,7 @@ impl Startup {
         startup.uid = nix::unistd::getuid().as_raw();
         startup.stdin_terminal = std::io::stdin().is_terminal();
         startup.stdout_terminal = std::io::stdout().is_terminal();
+        startup.stderr_terminal = std::io::stderr().is_terminal();
         startup
     }
 
@@ -94,6 +96,7 @@ impl Startup {
             uid: 0,
             stdin_terminal: false,
             stdout_terminal: false,
+            stderr_terminal: false,
             vars,
         }
     }

@@ -15,6 +15,9 @@ reaches the model.
 [`config.md`](config.md), "MCP"): its command, extra environment
 variables, the timeout of a call and when it starts. A project file, an
 agent file, a skill or an imported session cannot add or change one.
+`sprcode mcp add` and `remove` write the table from the command line (RFC
+0061, see [`command.md`](command.md), "sprcode mcp"); they refuse inside
+a command of a session.
 
 - **One process per server and workspace**, shared by the sessions of that
   workspace, like the language servers. The processes belong to the sprcode

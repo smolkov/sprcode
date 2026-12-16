@@ -60,7 +60,7 @@ Tab then completes commands, options, and the configured models for
 | `sprcode models` | List configured providers and models. |
 | `sprcode skills` | List the skills found for the current directory. |
 | `sprcode agents` | List the agents found for the current directory (`-C DIR` for another). |
-| `sprcode mcp` | List the MCP servers of the user file (`--json`); `mcp restart NAME`, `mcp stop NAME`. |
+| `sprcode mcp` | List the MCP servers of the user file (`--json`); `mcp restart NAME`, `mcp stop NAME`; `mcp add NAME -- PROGRAM [ARGS...]`, `mcp remove NAME`. |
 | `sprcode commit` | Print a commit message for the staged changes (`-a`: all changes of tracked files): `sprcode commit -a \| git commit -a -F -`. |
 | `sprcode export`, `sprcode import` | Write a session to a file, add one from a file. |
 | `sprcode server` | Run, start, stop or check the background server; `server socket` prints its socket. |
@@ -177,7 +177,9 @@ which a click or `Enter` opens) with `group_tools_min` (2), `clipboard`
 commands by their language, with the syntax theme a theme's `code` key names
 (`ansi` on the terminal's 16 colours, `atom-one-dark`, `nord`, `gruvbox-dark`,
 `monokai`, `tokyo-night` and the other bundled themes' names, `base16-ocean.dark`, `InspiredGitHub`, `Solarized (dark)`, …; each bundled theme
-uses the syntax colours of its own scheme); `NO_COLOR` turns colours off. `expand_tool_calls = true`
+uses the syntax colours of its own scheme), in the grammars `bat` ships (TOML,
+TypeScript, TSX, Dockerfile, Terraform, …); `sprcode chat` and the questions of
+`sprcode run` highlight the same way, always with `ansi`; `NO_COLOR` turns colours off. `expand_tool_calls = true`
 still works and means `tool_preview = "all"`.
 
 While the session works, a line above the input shows what it does, since
@@ -580,6 +582,19 @@ turn starts there (or with the session), and stops it after 5 minutes
 without use. A server that exits is started again once; a second exit
 within a minute leaves it failed until you restart it. It gets your
 environment without provider keys and `SPRCODE_*` variables.
+
+Or add and remove one from your shell; this writes the same table, keeps
+the rest of the file, and creates the file if there is none. Everything
+after `--` is the command:
+
+```sh
+sprcode mcp add ri3 -e RI3_LOG=warn --timeout 30 --start session -- ri3-mcp --stdio
+sprcode mcp remove ri3       # or: sprcode mcp rm ri3
+```
+
+A running server picks the change up: a new server starts at the next
+turn (or session), a removed one stops. The commands refuse inside a
+command that a session runs.
 
 ```sh
 sprcode mcp                  # servers, state, tools, last lines of stderr

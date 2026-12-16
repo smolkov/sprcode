@@ -10,7 +10,7 @@ use crate::events::{Question, Reply};
 use crate::turn::Asker;
 
 use super::dialog::{Dialog, Step};
-use super::question::render_question;
+use super::question::{Style, render_question_styled};
 use crate::sync::lock;
 
 type Input = Arc<Mutex<Box<dyn BufRead + Send>>>;
@@ -22,8 +22,7 @@ type Output = Arc<Mutex<Box<dyn Write + Send>>>;
 pub struct LineAsker {
     input: Input,
     output: Output,
-    place: String,
-    unicode: bool,
+    style: Style,
 }
 
 /// Who answered, in `question_closed`.
@@ -33,14 +32,12 @@ impl LineAsker {
     pub fn new(
         input: Box<dyn BufRead + Send>,
         output: Box<dyn Write + Send>,
-        place: String,
-        unicode: bool,
+        style: Style,
     ) -> LineAsker {
         LineAsker {
             input: Arc::new(Mutex::new(input)),
             output: Arc::new(Mutex::new(output)),
-            place,
-            unicode,
+            style,
         }
     }
 }
@@ -81,7 +78,7 @@ impl LineAsker {
 
     /// Shows the question and reads until there is an answer.
     fn dialog(&self, question: &Question) -> Reply {
-        self.write(&render_question(question, &self.place, self.unicode));
+        self.write(&render_question_styled(question, &self.style));
         let mut dialog = Dialog::new(question.clone(), false);
         loop {
             let Some(line) = self.read(dialog.prompt()) else {

@@ -376,6 +376,16 @@ pub(super) fn symbols(ctx: &Context) -> Symbols {
         .map_or(Symbols::Auto, |c| c.tui.symbols)
 }
 
+/// How code is highlighted (RFC 0060): `tui.syntax_highlight` from the
+/// configuration, if it loads, and colour on standard output.
+pub(super) fn code(ctx: &Context, colour: bool) -> Option<crate::text::Code> {
+    let on = ctx
+        .workspace(None)
+        .and_then(|workspace| ctx.load(workspace))
+        .map_or(true, |c| c.tui.syntax_highlight);
+    crate::text::Code::detect(on, colour, ctx.startup.var("COLORTERM").as_deref())
+}
+
 /// The pager: `$PAGER`, default `less`.
 pub(super) fn pager_command(ctx: &Context) -> String {
     ctx.startup

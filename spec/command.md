@@ -21,7 +21,7 @@ Statements marked **(assumption)** need a decision from the user.
 | [`sprcode models`](#sprcode-models) | List configured providers and models. | [`config.md`](config.md) |
 | [`sprcode skills`](#sprcode-skills) | List the skills the current directory finds. | [`skills.md`](skills.md) |
 | [`sprcode agents`](#sprcode-agents) | List the agents a workspace finds. | [`agents.md`](agents.md) |
-| [`sprcode mcp`](#sprcode-mcp) | List, restart or stop the MCP servers of the user file. | [`tools-mcp.md`](tools-mcp.md) |
+| [`sprcode mcp`](#sprcode-mcp) | List, restart or stop the MCP servers of the user file; add or remove one. | [`tools-mcp.md`](tools-mcp.md) |
 | [`sprcode commit`](#sprcode-commit) | Print a commit message for the staged changes of a repository, or with `-a` all changes of tracked files. | [`commit.md`](commit.md) |
 | [`sprcode export`](#sprcode-export), [`sprcode import`](#sprcode-import) | Write a session to a file, add one from a file. | [`sessions.md`](sessions.md), "Persistence" |
 | [`sprcode server`](#sprcode-server) | Run, stop or check the background server. | [`sessions.md`](sessions.md) |
@@ -201,7 +201,8 @@ Runs one task without the TUI and exits when it is done.
   `run_command`, else the first line; each cut to 120 characters. With
   `tui.symbols = "ascii"`, or `auto` and a locale that is not UTF-8, the
   marks are `+`, `x` and `-`. Notices and errors start with `sprcode: `.
-  There is no colour and no summary line. **(assumption)**
+  Tool lines and notices have no colour, and there is no summary line.
+  **(assumption)**
 - Questions: when standard input is a terminal and the task is not read
   from it (`-`), `sprcode run` asks like [`sprcode chat`](command-chat.md): the
   question on standard error, the answer as a line on standard input:
@@ -214,7 +215,11 @@ Runs one task without the TUI and exits when it is done.
   `not accepted: …` and the question is asked again. The end of standard
   input counts as "no one can answer". New file content is shown up to 40
   lines, then `… N more lines`; `v` (the pager) is not offered here.
-  **(assumption)**
+  **(assumption)** When standard error is a terminal and `NO_COLOR` is not
+  set, questions are coloured as in `sprcode chat`: diffs, and with
+  `tui.syntax_highlight` code highlighted with the `ansi` theme
+  ([`command-chat.md`](command-chat.md), "Syntax highlighting", RFC 0060).
+  Standard output does not change.
 - Otherwise there is no one to ask: a tool call whose action is `ask` is
   denied and the model is told so, and a limit question stops the turn with
   "limit reached" on standard error and exit code `1`.
@@ -598,6 +603,8 @@ as the list shows it.
 sprcode mcp [--json]       # the MCP servers and their processes
 sprcode mcp restart NAME   # stop all processes of NAME and start them again
 sprcode mcp stop NAME      # stop them; they start when a session needs them
+sprcode mcp add NAME [-e|--env KEY=VALUE]... [--timeout SECS] [--start first-use|session] -- PROGRAM [ARGS...]
+sprcode mcp remove NAME    # also: sprcode mcp rm NAME
 ```
 
 Lists the MCP servers of the user file (RFC 0057, see
@@ -628,6 +635,31 @@ list. They need a running sprcode server and fail with `1` without one; a
 name not in `[mcp]`, and `restart` of a server that has no process, fail
 with `2`. `restart` prints why each process that did not start again
 failed, on standard error, and exits `1`.
+
+`add` and `remove` (RFC 0061) write the user file (`--config FILE` if
+given) and do not talk to the sprcode server: its reload of the user file
+starts or stops the server's processes (see [`tools-mcp.md`](tools-mcp.md),
+"Servers"). They write as [`config.md`](config.md), "Writing the user
+file", says.
+
+- `add` writes `[mcp.servers.NAME]` after the other servers, or at the end
+  of the file; `[mcp]` and `[mcp.servers]` are not written as headers.
+  Everything after `--` is the command, so `add ri3 -- ri3-mcp --stdio`
+  passes `--stdio` to `ri3-mcp`. `--env` can be repeated, and a later key
+  replaces an earlier one; `env`, `timeout` and `start` are written only
+  when given. Without a user file, `add` creates it, mode `0600`, with only
+  the new table.
+- `remove` deletes the table, and `[mcp.servers]` and `[mcp]` when they
+  become empty and were not written as headers.
+- Each prints one line: `added NAME to ~/.config/sprcode/config.toml`
+  (with ` (a new file)` when it created it), `removed NAME from …`.
+- Nothing is written, and they exit `2`, when the name is not valid, the
+  program is empty, an `--env` is not `KEY=VALUE` with a key, the timeout
+  is outside 1–600, `--json` is given, `add` names a server that is
+  already there (remove it first), `remove` names one that is not, or the
+  new text does not load.
+- They refuse, with `2`, when `SPRCODE_TMP` is set: `not from a command of
+  a session; run it in your own shell` (see [`security.md`](security.md)).
 
 ## sprcode commit
 

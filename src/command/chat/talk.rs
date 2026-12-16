@@ -18,7 +18,7 @@ use crate::protocol::{
 use crate::runtime::current_thread;
 use crate::text::sessions::table;
 use crate::text::{
-    Conversation, Dialog, Step, Style, Terminal, full_content, render_question_styled,
+    Code, Conversation, Dialog, Step, Style, Terminal, full_content, render_question_styled,
     short_tokens, usage_line,
 };
 
@@ -75,6 +75,7 @@ pub enum Target {
 
 pub fn talk(ctx: &Context, target: Target) -> Result<()> {
     let Terminal { unicode, colour } = Terminal::detect(symbols(ctx), &ctx.startup);
+    let code = super::code(ctx, colour);
     current_thread()?.block_on(async {
         let mut client = Client::connect(&Connect::chat(ctx, true)).await?;
         let name = match target {
@@ -103,13 +104,14 @@ pub fn talk(ctx: &Context, target: Target) -> Result<()> {
             pager: super::pager_command(ctx),
             client,
             lines: Lines::start(),
-            conversation: Conversation::new(unicode, colour),
+            conversation: Conversation::new(unicode, colour, code),
             session,
             usage: TokenTotals::default(),
             context_tokens: 0,
             dialog: None,
             unicode,
             colour,
+            code,
             interrupted: None,
         };
         talk.replay().await?;
@@ -303,6 +305,7 @@ struct Talk {
     dialog: Option<Dialog>,
     unicode: bool,
     colour: bool,
+    code: Option<Code>,
     /// When `Ctrl-C` was last pressed while idle.
     interrupted: Option<Instant>,
 }
@@ -446,7 +449,7 @@ impl Talk {
         // not shown.
         let _ = self.client.request(Request::Detach { session: left }).await;
         self.session = session;
-        self.conversation = Conversation::new(self.unicode, self.colour);
+        self.conversation = Conversation::new(self.unicode, self.colour, self.code);
         self.usage = TokenTotals::default();
         self.context_tokens = 0;
         self.dialog = None;
@@ -617,6 +620,7 @@ impl Talk {
             place: self.session.workspace.clone(),
             unicode: self.unicode,
             colour: self.colour,
+            code: self.code,
             pager: true,
         };
         let text = format!(

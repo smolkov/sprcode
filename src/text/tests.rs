@@ -18,6 +18,7 @@ use super::*;
 
 mod chat;
 mod files;
+mod highlight;
 mod lines;
 mod questions;
 
@@ -130,13 +131,24 @@ impl Shared {
     }
 }
 
+/// The style of `sprcode run`'s questions without colour.
+fn plain(place: &str) -> crate::text::Style {
+    crate::text::Style {
+        name: "sprcode".into(),
+        place: place.into(),
+        unicode: true,
+        colour: false,
+        code: None,
+        pager: false,
+    }
+}
+
 async fn answer(question: &Question, input: &str) -> (Reply, String) {
     let out = Shared::default();
     let asker = LineAsker::new(
         Box::new(Cursor::new(input.to_owned())),
         Box::new(out.clone()),
-        "~/ws".into(),
-        true,
+        plain("~/ws"),
     );
     let reply = asker.ask(question).await;
     (reply, out.text())
