@@ -33,7 +33,9 @@ use crate::tools::Env;
 use crate::tools::report::Reported;
 
 pub use asker::{Asker, PolicyAsker};
-pub use handles::{AgentHandle, CancelReason, ModelHandle, SkillsHandle};
+pub use handles::{
+    AgentHandle, CancelReason, InstructionsHandle, InstructionsState, ModelHandle, SkillsHandle,
+};
 pub use history::{History, INTERRUPTED, Journal, Record};
 pub use input::UserInput;
 pub use prompt::{system_prompt, with_agent_and_skills, with_lsp, with_skills};
@@ -61,6 +63,9 @@ pub struct Setup {
     /// Hides secrets from the model (RFC 0030); `None` with `[secrets]
     /// redact = false`.
     pub secrets: Option<Arc<Redactor>>,
+    /// Where the project instructions are read (RFC 0038); `None` with
+    /// `[context] instructions = false`.
+    pub instructions: Option<crate::context::instructions::Places>,
 }
 
 /// The state of a session that turns work on.
@@ -101,6 +106,15 @@ pub struct Runner {
     /// Models (`provider/model`) that refused an image in this session; they
     /// get the text note in place of images from then on.
     refused_images: BTreeSet<String>,
+    /// Where the project instructions are read; `None` when off.
+    instructions_places: Option<crate::context::instructions::Places>,
+    /// The files of the last `instructions` event.
+    instructions_last: Vec<crate::context::instructions::FileInfo>,
+    /// The section of the prompt in use.
+    instructions_section: String,
+    /// The section changed: the prompt is built again.
+    instructions_dirty: bool,
+    instructions_handle: InstructionsHandle,
 }
 
 impl Runner {
@@ -138,6 +152,11 @@ impl Runner {
             reported: false,
             secrets: setup.secrets,
             refused_images: BTreeSet::new(),
+            instructions_handle: InstructionsHandle::default(),
+            instructions_places: setup.instructions,
+            instructions_last: Vec::new(),
+            instructions_section: String::new(),
+            instructions_dirty: false,
         }
     }
 
@@ -236,6 +255,57 @@ impl Runner {
         self.skills.clone()
     }
 
+    /// What the last turn read of the project instructions (RFC 0038).
+    pub fn instructions(&self) -> InstructionsHandle {
+        self.instructions_handle.clone()
+    }
+
+    /// The files of the session's last `instructions` event, from its log:
+    /// a resumed session compares with them and so says nothing when they
+    /// did not change.
+    pub fn set_instructions_seen(&mut self, files: Vec<crate::context::instructions::FileInfo>) {
+        self.instructions_last = files;
+    }
+
+    /// Reads the project instructions for the turn that starts: the
+    /// prompt's section, an `instructions` event when the files changed
+    /// since the last one, and the state for the session (RFC 0038).
+    fn read_instructions(&mut self, events: &EventSink) {
+        use crate::context::instructions as ins;
+        let Some(places) = self.instructions_places.clone() else {
+            self.instructions_handle.set(InstructionsState::default());
+            return;
+        };
+        let (_, model, _) = self.model.get_named();
+        let checker = self.env.checker();
+        let found = ins::find(&places, ins::max_chars(model.context_window), |name| {
+            read_refused(&checker, name)
+        });
+        if let Some((files, removed)) = ins::compare(&self.instructions_last, &found) {
+            events.emit(SessionEvent::Instructions {
+                files: files.clone(),
+                removed,
+            });
+            self.instructions_last = files;
+        }
+        let section = ins::section(&found);
+        if section != self.instructions_section {
+            self.instructions_section = section;
+            self.instructions_dirty = true;
+        }
+        let text = found.text();
+        self.instructions_handle.set(InstructionsState {
+            on: true,
+            read: true,
+            files: self.instructions_last.clone(),
+            left_out: found.left_out,
+            text: match &self.secrets {
+                Some(secrets) => secrets.hide(&text),
+                None => text,
+            },
+        });
+    }
+
     /// The handle to change the agent (RFC 0036).
     pub fn agent(&self) -> AgentHandle {
         self.agent_handle.clone()
@@ -255,9 +325,10 @@ impl Runner {
     fn apply_changes(&mut self) {
         let agent = self.agent_handle.changed_since(self.agent_seen);
         let skills = self.skills.changed_since(self.skills_seen);
-        if agent.is_none() && skills.is_none() {
+        if agent.is_none() && skills.is_none() && !self.instructions_dirty {
             return;
         }
+        self.instructions_dirty = false;
         if let Some((seen, agent)) = agent {
             self.agent_seen = seen;
             self.env.permissions = match &agent {
@@ -280,7 +351,13 @@ impl Runner {
             Arc::new(self.base_workspace.with_read_dirs(&dirs))
         };
         let chosen = self.agent.as_deref().map(|a| &a.chosen);
-        self.system = with_agent_and_skills(&self.base_system, &workspace, chosen, &skills);
+        self.system = with_agent_and_skills(
+            &self.base_system,
+            &workspace,
+            &self.instructions_section,
+            chosen,
+            &skills,
+        );
         if let Some(secrets) = &self.secrets {
             self.system = secrets.hide(&self.system);
         }
@@ -378,6 +455,7 @@ impl Runner {
             events.notice("images are sent as they are; secrets in them are not hidden");
         }
         self.push(Role::User, input.blocks());
+        self.read_instructions(events);
         let reason = self.turn(&mut budget, events, asker, &cancel).await;
         match reason {
             EndReason::Cancelled => match self.cancel_reason.take() {
@@ -399,4 +477,24 @@ impl Runner {
         events.emit(SessionEvent::State { state: State::Idle });
         end
     }
+}
+
+/// Why the `read_file` rules keep the project file `name` from the model,
+/// or `None`. `ask` keeps it out too: nobody can be asked when a turn
+/// starts (RFC 0038).
+fn read_refused(checker: &crate::permissions::Checker<'_>, name: &str) -> Option<String> {
+    use crate::config::{Action, Tool};
+    use crate::permissions::Reason;
+    let resolved = checker.workspace.resolve(name);
+    let decision = checker.check_path(Tool::ReadFile, &resolved);
+    let verb = match decision.action {
+        Action::Allow => return None,
+        Action::Ask => "asks",
+        Action::Deny => "denied",
+    };
+    Some(match decision.reason {
+        Reason::Rule { source, .. } => format!("{verb} by rule ({source})"),
+        _ if decision.action == Action::Ask => "asks before reading".to_owned(),
+        _ => "denied".to_owned(),
+    })
 }

@@ -28,6 +28,7 @@ pub struct UserFile {
     pub agents: Option<AgentsFile>,
     pub history: Option<HistoryFile>,
     pub session: Option<SessionFile>,
+    pub context: Option<ContextFile>,
     pub secrets: Option<SecretsFile>,
     pub run_command: Option<RunCommandFile>,
     pub sandbox: Option<SandboxFile>,
@@ -75,6 +76,13 @@ pub struct SessionFile {
     pub scratch: Option<bool>,
 }
 
+/// `[context]` (RFC 0038).
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContextFile {
+    pub instructions: Option<bool>,
+}
+
 /// `[history]` (RFC 0008, RFC 0028).
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -105,6 +113,8 @@ pub struct ProjectFile {
     pub agents: Option<Spanned<toml::Value>>,
     pub history: Option<Spanned<toml::Value>>,
     pub session: Option<Spanned<toml::Value>>,
+    /// Only `instructions = false`; checked by hand.
+    pub context: Option<Spanned<toml::Value>>,
     pub run_command: Option<Spanned<toml::Value>>,
     pub sandbox: Option<Spanned<toml::Value>>,
     pub tools: Option<Spanned<toml::Value>>,

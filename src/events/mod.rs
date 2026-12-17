@@ -222,6 +222,17 @@ pub enum SessionEvent {
         from: String,
         agent: Box<crate::agents::Chosen>,
     },
+    /// The project instructions changed since the last such event, or
+    /// came for the first time (RFC 0038): before the first request of the
+    /// turn that sends them. Names, sizes and hashes; never the text.
+    Instructions {
+        /// The files sent from now on, each marked how it changed.
+        #[serde(default)]
+        files: Vec<crate::context::instructions::FileInfo>,
+        /// Files that went away.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        removed: Vec<String>,
+    },
     /// The model's task list, whole; replaces the last one (RFC 0046).
     TodoChanged {
         items: Vec<crate::tools::todo::Task>,
@@ -305,6 +316,18 @@ pub fn current_agent(log: &[SessionEvent]) -> Option<crate::agents::Chosen> {
         SessionEvent::AgentChanged { agent, .. } => Some((**agent).clone()),
         _ => None,
     })
+}
+
+/// The project instruction files a session log leaves: those of the last
+/// `instructions` event.
+pub fn last_instructions(log: &[SessionEvent]) -> Vec<crate::context::instructions::FileInfo> {
+    log.iter()
+        .rev()
+        .find_map(|event| match event {
+            SessionEvent::Instructions { files, .. } => Some(files.clone()),
+            _ => None,
+        })
+        .unwrap_or_default()
 }
 
 /// The task list a session log leaves: the last `todo_changed`.

@@ -49,6 +49,7 @@ answer; a first answer that fails closes it with the error.
 │   workspace    ~/ws/project                                                  │
 │   extra dirs   ~/ws/shared-lib  ⚠ missing                                    │
 │   scratch      /run/user/1000/sprcode/sessions/…/tmp  (34 kB)              │
+│   instructions AGENTS.md  (1.1k tokens)                                      │
 │   created      2026-11-01 01:00  (2h 10m ago)                                │
 │   last active  2h 08m ago                                                    │
 │   clients      2: chat pts/5 (watching), tui pts/3 (this)                    │
@@ -112,6 +113,12 @@ answer; a first answer that fails closes it with the error.
   `timed out`, `turned off` (`[tui] git = false`), or git's error. A saved
   session has no Git section. `/status` of `sprcode chat` prints the same
   section.
+- The `instructions` row lists the project instruction files the model got
+  at the last turn, with their tokens, a warning for hidden characters, and
+  each file found but left out with its reason; `none` when no file was
+  found, `off ([context] instructions = false)` when turned off. A saved
+  session shows the files of its log (see [`context.md`](context.md),
+  "Status and the text"). `/status` of `sprcode chat` prints the same rows.
 - The `secrets` row counts the secrets hidden from the model in the
   session (`3 hidden from the model`; see [`agent-loop.md`](agent-loop.md),
   "Secrets"); it is left out at zero.

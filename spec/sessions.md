@@ -382,6 +382,12 @@ also queued messages; the values stay in the server's memory only.
   the session list; it is left out for `build` and missing in a file of an
   older `sprcode`. The format stays `1`.
 
+  The project instruction files the session last sent are those of the
+  last `instructions` event, with names, sizes and hashes but no text (see
+  [`context.md`](context.md), "The event"). A resumed session compares
+  with them at its next turn, so unchanged files bring no new event; a log
+  without one reads the files as new. The format stays `1`.
+
   The configuration is not saved: it is read again on resume. One JSON
   value per line; a last line cut by a crash is left out when loading. A
   file of a newer format than the running `sprcode` reads is refused and left

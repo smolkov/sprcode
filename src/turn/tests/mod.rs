@@ -7,6 +7,7 @@ mod basic;
 mod cancel;
 mod errors;
 mod images;
+mod instructions;
 mod limits;
 mod lsp;
 mod permissions;
@@ -213,6 +214,7 @@ impl Fixture {
                 images: None,
             },
             system,
+            instructions: None,
             can_ask: true,
             secrets: Some(Arc::new(crate::secrets::Redactor::new(
                 &crate::config::SecretsSettings::default(),

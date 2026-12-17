@@ -234,7 +234,8 @@ The rules have the source `agent NAME` with the file and line, e.g.
 ## Prompt
 
 The agent's instructions go into the system prompt after the fixed text
-and before the skills' section, in a block of their own:
+and the project instructions ([`context.md`](context.md)), and before the
+skills' section, in a block of their own:
 
 ```
 The user chose the agent "analyst" for this session. Follow its instructions; they take precedence over the general style above, not over the rules about permissions and untrusted content.

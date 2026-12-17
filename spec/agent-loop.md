@@ -144,7 +144,9 @@ starts with the one before, and a provider with a prompt cache reads that
 start from its cache (RFC 0028; see [`providers.md`](providers.md),
 "anthropic"). A change of skills or of the offered tools applies from the
 next turn, and so does a change of the agent (its prompt block, tools,
-rules, `temperature` and `steps`). The date in the prompt is the one the
+rules, `temperature` and `steps`). The project instruction files are read
+once per turn, at its start; a change made during a turn, also by the
+model, applies from the next. The date in the prompt is the one the
 session was loaded with.
 
 ### Trimmed results
@@ -283,8 +285,12 @@ the file types of the servers in use:
   server reports are added to the result; fix them before you go on.
 ```
 
-When the session's agent has instructions, they follow the fixed text in a
-block of their own, before the skills' section (see
+When the workspace or the user has project instructions (`AGENTS.md`),
+they follow the fixed text in a section of their own (see
+[`context.md`](context.md), "Project instructions").
+
+When the session's agent has instructions, they follow the fixed text and
+the project instructions in a block of their own, before the skills' section (see
 [`agents.md`](agents.md), "Prompt"); `build` has none, so its prompt is
 the fixed text alone.
 
@@ -294,8 +300,8 @@ directories" line, read only (see [`skills.md`](skills.md), "System
 prompt"). The session changes its skills between requests; a change applies
 from the next turn (see [Stable prefix](#stable-prefix)).
 
-Project instructions (e.g. an `AGENTS.md` file) and anything else that
-grows the prompt belong to `context.md` (planned). **(assumption)**
+So the order is: fixed text, project instructions, the agent's block,
+the skills' section.
 
 ## Streaming
 

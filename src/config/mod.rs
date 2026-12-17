@@ -386,6 +386,9 @@ pub struct Config {
     pub history: HistorySettings,
     /// `[session] scratch`: a scratch directory per session (RFC 0029).
     pub scratch: bool,
+    /// `[context] instructions`: project instructions in the system
+    /// prompt (RFC 0038).
+    pub instructions: bool,
     /// `[secrets]`: what is hidden from the model (RFC 0030).
     pub secrets: SecretsSettings,
     pub permissions: Permissions,
@@ -522,6 +525,35 @@ impl Config {
     /// The image model of `generate_image`, if one is configured.
     pub fn image(&self) -> Option<(&Provider, &Model)> {
         self.model(self.image_model.as_ref()?)
+    }
+}
+
+/// `[context]` of a project file: only `instructions = false`, which takes
+/// something away (RFC 0038).
+fn context_project(
+    ctx: FileCtx<'_>,
+    value: &toml::Spanned<toml::Value>,
+    instructions: &mut bool,
+    errors: &mut Vec<ConfigError>,
+) {
+    let Some(table) = value.get_ref().as_table() else {
+        errors.push(ctx.error(
+            Some(value.span()),
+            Some("context".into()),
+            "must be a table",
+        ));
+        return;
+    };
+    for (key, item) in table {
+        if key == "instructions" && item.as_bool() == Some(false) {
+            *instructions = false;
+        } else {
+            errors.push(ctx.error(
+                Some(value.span()),
+                Some(format!("context.{key}")),
+                "a project file may only set instructions = false",
+            ));
+        }
     }
 }
 
@@ -1032,6 +1064,11 @@ fn build(
         .as_ref()
         .and_then(|s| s.scratch)
         .unwrap_or(true);
+    let mut instructions = user_file
+        .context
+        .as_ref()
+        .and_then(|c| c.instructions)
+        .unwrap_or(true);
     let mut keep_env = Vec::new();
     for name in user_file
         .run_command
@@ -1136,6 +1173,9 @@ fn build(
         if let Some(value) = &file.lsp {
             lsp::apply_project(ctx, value, &mut lsp, &mut errors);
         }
+        if let Some(value) = &file.context {
+            context_project(ctx, value, &mut instructions, &mut errors);
+        }
         if let Some(value) = &file.tui {
             tui::apply_project(ctx, value, &mut tui, &mut errors);
         }
@@ -1198,6 +1238,7 @@ fn build(
             limits,
             history,
             scratch,
+            instructions,
             secrets,
             permissions,
             commit,

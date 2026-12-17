@@ -94,7 +94,8 @@ Out:
 - Created in the server with the parent's workspace, extra directories,
   scratch directory and session rules at that moment; `parent` is the
   parent's id and the tool call's id. Name: `<parent>/<agent>-<n>`.
-- System prompt: the base prompt, the subagent's block (`agents.md`,
+- System prompt: the base prompt, the project instructions of the
+  workspace (`context.md`, RFC 0038), the subagent's block (`agents.md`,
   "Prompt", with "The agent tool started the subagent …" instead of "The
   user chose"), active skills of the parent. No history of the parent.
 - Model: the subagent's `model`; for the built-in `explore` without one,

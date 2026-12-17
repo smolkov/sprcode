@@ -37,6 +37,7 @@ commands:
   /status [NAME]   status and statistics of this or another session
   /stats [RANGE]   statistics over all sessions: 7d (default), 30d or all
   /usage           show the tokens used so far
+  /instructions    the project instructions the model got (AGENTS.md)
   /sessions        list the sessions; * is this one
   /attach NAME     attach to another session
   /new [NAME] [MODEL]  start a session in this workspace and attach;
@@ -386,6 +387,27 @@ impl Talk {
         Ok(())
     }
 
+    /// `/instructions` (RFC 0038): the text the model got, with hidden
+    /// characters shown, through the pager.
+    fn show_instructions(&mut self, text: Option<String>) {
+        match text {
+            None => {
+                self.note("no turn has read the project instructions since the session was loaded")
+            }
+            Some(text) if text.is_empty() => self.note("no project instructions are in use"),
+            Some(text) => {
+                let (shown, hidden) = crate::text::safe::visible(&text, self.unicode);
+                let mut shown = crate::text::safe::terminal(&shown).into_owned();
+                match hidden {
+                    0 => {}
+                    1 => shown.push_str("\n(1 hidden character, shown visibly)\n"),
+                    n => shown.push_str(&format!("\n({n} hidden characters, shown visibly)\n")),
+                }
+                pager(&self.pager, &shown);
+            }
+        }
+    }
+
     fn out(&self, text: &str) {
         let mut stdout = io::stdout().lock();
         let _ = stdout.write_all(text.as_bytes());
@@ -499,6 +521,19 @@ impl Talk {
                     Ok(Payload::SessionStatus { status }) => {
                         let text = status_text(&status, self.unicode, crate::tui::local_offset());
                         self.out(&text);
+                        Ok(())
+                    }
+                    Ok(other) => Err(unexpected(&other)),
+                    Err(e) => Err(e),
+                }
+            }
+            "instructions" => {
+                let request = Request::Instructions {
+                    session: self.session.name.clone(),
+                };
+                match self.client.request(request).await {
+                    Ok(Payload::Instructions { text, .. }) => {
+                        self.show_instructions(text);
                         Ok(())
                     }
                     Ok(other) => Err(unexpected(&other)),

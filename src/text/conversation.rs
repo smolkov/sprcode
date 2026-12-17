@@ -127,6 +127,10 @@ impl Conversation {
             SessionEvent::AgentChanged { from, agent } => {
                 self.note(&terminal(&crate::agents::change_text(from, &agent.name)))
             }
+            SessionEvent::Instructions { files, removed } => {
+                let text = crate::context::instructions::change_text(files, removed);
+                text.lines().map(|line| self.note(line)).collect()
+            }
             SessionEvent::TodoChanged { items } => {
                 let separator = if self.unicode { "·" } else { "-" };
                 let line = terminal(&todo::change_line(items, separator)).into_owned();

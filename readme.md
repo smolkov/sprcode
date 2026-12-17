@@ -104,7 +104,7 @@ Commands: `/help`, `/model [PROVIDER/MODEL]` (without one, choose it as with
 `Ctrl-O`; with `--default` also make it the default of new sessions), `/sessions`, `/new [NAME]` (a session in the same workspace; the model
 picker starts on `default_model`, so `Enter` takes it), `/attach [NAME]`,
 `/rename NAME`, `/status [NAME]`, `/stats [7d|30d|all]`, `/background` (the background commands and what they print), `/lsp` (the language servers; `r` restart, `k` stop), `/mcp` (the MCP servers; `r` restart, `k` stop), `/skills [NAME]` (choose the session's skills; with a name, turn one on or off), `/agent [NAME]` (choose the session's agent; with a name, set it), `/agents running` (every running session with its agent and what it does now; `Enter` attaches, `a` changes its agent), `/settings`, `/theme [NAME]`, `/kill`, `/copy [N|code]`
-(the last answer, the one N back, or its last code block), `/diff` (the changes of the last turn), `/image-gen PATH PROMPT` (an image from the image model, see [Images](#images)), `/detach`, `/quit`. `/` in the empty input lists them:
+(the last answer, the one N back, or its last code block), `/diff` (the changes of the last turn), `/instructions` (the project instructions the model got), `/image-gen PATH PROMPT` (an image from the image model, see [Images](#images)), `/detach`, `/quit`. `/` in the empty input lists them:
 type to search, `Up` / `Down` select, `Enter` runs, `Tab` completes, `Esc` closes
 the list and keeps the text. After `/attach `, `/model `, `/skills ` and `/agent ` a list
 offers the session names, models, skills and agents the same way. The list also shows commands of later
@@ -513,6 +513,34 @@ given. The status view shows it as `scratch`. To turn it off:
 [session]
 scratch = false
 ```
+
+## Project instructions
+
+Each turn, the session reads the project's instruction file at the
+workspace root, `AGENTS.md` (or `AGENT.md`, `agent.md`, else `CLAUDE.md`),
+and your own `AGENTS.md` next to the user config file
+(`~/.config/sprcode/AGENTS.md`), and puts them into the system prompt. So
+the model knows the project's build and test commands and conventions
+without you asking it to read the file. A change to a file applies from
+the next turn; a notice says which files are in use:
+
+```
+sprcode: instructions: AGENTS.md (1.1k tokens)
+```
+
+The `read_file` rules apply: a file they deny or ask for is left out.
+Each file is cut at 32 000 characters, less for a model with a small
+context window. `/status` lists the files, and `/instructions` shows the
+text the model got, with hidden characters made visible. The file is an
+instruction to the model, not configuration: it cannot change
+permissions. To turn it off (also in a project file):
+
+```toml
+[context]
+instructions = false
+```
+
+Details: [`spec/context.md`](spec/context.md).
 
 ## Language servers
 

@@ -36,3 +36,4 @@
 {"id":45,"request":{"command":"mcp_status"},"type":"request"}
 {"id":46,"request":{"command":"mcp_restart","name":"ri3"},"type":"request"}
 {"id":47,"request":{"command":"mcp_stop","name":"ri3"},"type":"request"}
+{"id":48,"request":{"command":"instructions","session":"s"},"type":"request"}

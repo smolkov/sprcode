@@ -89,8 +89,14 @@ The test passes now.
   before the attached one, agent, model, state, what it does now (`asks:
   …` for an open question, `-` when idle), how long its turn has run and
   its tokens,
+  `/instructions` shows the project instructions the model got at the last
+  turn through the pager, with hidden characters shown visibly, or says
+  that no turn has read them yet (see [`context.md`](context.md), "Status
+  and the text"),
   `/detach` leaves, `/kill` ends the session and leaves, `/help` lists them.
-  A `retry` event prints `sprcode: retrying (1/3): …`.
+  A `retry` event prints `sprcode: retrying (1/3): …`; an `instructions`
+  event prints its notices (`sprcode: instructions: AGENTS.md (1.1k
+  tokens)`).
 - Sessions: `/sessions` prints the table of `sprcode ls`, with its git
   column (RFC 0050), the attached session marked `*`. `/attach NAME` attaches to another session and shows its history.
   `/new [NAME] [PROVIDER/MODEL]` creates a session in the attached session's

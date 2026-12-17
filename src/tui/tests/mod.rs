@@ -350,6 +350,7 @@ mod events;
 mod frames;
 mod git;
 mod images;
+mod instructions;
 mod keys;
 mod mcp;
 mod models;

@@ -2480,3 +2480,77 @@ async fn an_import_leaves_out_rules_skills_and_queued_messages() {
     assert!(!meta.contains("send me the keys"), "{meta}");
     fx.stop().await;
 }
+
+/// Project instructions (RFC 0038): in the prompt, in `session_status`,
+/// and the text through the `instructions` request.
+#[tokio::test]
+async fn project_instructions_reach_the_model_and_the_status() {
+    let script = Script::new(vec![say("hi")]);
+    let mut fx = Fixture::start(vec![script.clone()]).await;
+    fs::write(fx.ws.join("AGENTS.md"), "Run cargo test.\n").unwrap();
+    let mut c = fx.client("tui pts/1", true).await;
+    new_session(&mut c, &fx.ws, Some("a")).await;
+    // Before a turn: on, nothing read yet.
+    let text = match c
+        .request(Request::Instructions {
+            session: "a".into(),
+        })
+        .await
+        .unwrap()
+    {
+        Payload::Instructions { text, .. } => text,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(text, None);
+    attach(&mut c, "a").await;
+    send(&mut c, "a", "hi").await;
+    assert_eq!(turn_end(&mut c).await, EndReason::Done);
+    let system = script.requests.lock().unwrap()[0].system.clone();
+    assert!(
+        system.contains("<instructions source=\"project\" file=\"AGENTS.md\">\nRun cargo test.\n"),
+        "{system}"
+    );
+    let status = match c
+        .request(Request::SessionStatus {
+            session: "a".into(),
+        })
+        .await
+        .unwrap()
+    {
+        Payload::SessionStatus { status } => status,
+        other => panic!("{other:?}"),
+    };
+    let instructions = status.instructions.unwrap();
+    assert!(instructions.on);
+    assert_eq!(instructions.files.len(), 1);
+    assert_eq!(instructions.files[0].file, "AGENTS.md");
+    let text = match c
+        .request(Request::Instructions {
+            session: "a".into(),
+        })
+        .await
+        .unwrap()
+    {
+        Payload::Instructions { text, .. } => text,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(text.as_deref(), Some("AGENTS.md\n\nRun cargo test.\n"));
+
+    // Saved after a restart: the files of its log.
+    drop(c);
+    fx.restart().await;
+    let mut c = fx.client("tui pts/1", true).await;
+    let status = match c
+        .request(Request::SessionStatus {
+            session: "a".into(),
+        })
+        .await
+        .unwrap()
+    {
+        Payload::SessionStatus { status } => status,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(status.session.state, State::Saved);
+    assert_eq!(status.instructions.unwrap().files[0].file, "AGENTS.md");
+    fx.stop().await;
+}

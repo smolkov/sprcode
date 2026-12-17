@@ -50,3 +50,6 @@
 {"notice":{"answer":{"choice":"allow"},"by":"ri3-agent","closed":"answered","connection":1797183363325,"id":"q1","kind":"question_closed","session":1797183363354},"type":"notice"}
 {"notice":{"kind":"session_ended","name":"s","reason":"killed","session":1797183363354},"type":"notice"}
 {"id":45,"result":{"ok":{"kind":"mcp","servers":[{"left_out":[{"name":"bad name","reason":"the name is not 1 to 64 characters of A-Z, a-z, 0-9, `_` and `-`"}],"name":"ri3","sessions":["s"],"state":"ready","stderr":["listening"],"tools":["windows","focus"],"workspace":"/home/u/ws"},{"left_out":[],"name":"web","reason":"exited: no config","sessions":[],"state":"failed","stderr":[],"tools":[]}]}},"type":"response"}
+{"event":{"event":"instructions","files":[{"change":"added","chars":4210,"cut":false,"file":"AGENTS.md","hash":"0f1e2d3c4b5a6978","hidden":0,"source":"project"}]},"session":1,"type":"event"}
+{"event":{"event":"instructions","files":[],"removed":["AGENTS.md"]},"session":1,"type":"event"}
+{"id":48,"result":{"ok":{"files":[{"change":"same","chars":17,"cut":false,"file":"AGENTS.md","hash":"0f1e2d3c4b5a6978","hidden":0,"source":"project"}],"kind":"instructions","text":"AGENTS.md\n\nRun cargo test.\n"}},"type":"response"}

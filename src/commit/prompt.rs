@@ -1,7 +1,6 @@
 //! The request for a commit message: the system prompt, the agent file and
 //! the user message (see `spec/commit.md`, "Agent file" and "Prompt").
 
-use std::fs;
 use std::path::Path;
 
 use super::changes::Changes;
@@ -9,10 +8,8 @@ use super::changes::Changes;
 /// The fixed system prompt.
 pub const SYSTEM: &str = include_str!("prompt.md");
 
-/// Names of the agent file at the repository root, the first found counts.
-pub const AGENT_FILES: [&str; 3] = ["AGENTS.md", "AGENT.md", "agent.md"];
 /// Characters of the agent file sent; a longer file is cut.
-pub const AGENT_FILE_MAX: usize = 32_000;
+pub const AGENT_FILE_MAX: usize = crate::context::instructions::MAX_CHARS;
 
 /// The agent file as sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,31 +19,20 @@ pub struct AgentFile {
     pub cut: bool,
 }
 
-/// The agent file at `root`: a regular file, or a link to one inside
-/// `root`. `protected` says whether a name must not be sent.
+/// The agent file at `root`: the project file of a session
+/// (`spec/context.md`, "Project instructions"), with the same names and
+/// checks. `protected` says whether a name must not be sent.
 pub fn agent_file(root: &Path, protected: impl Fn(&str) -> bool) -> Option<AgentFile> {
-    let canonical_root = fs::canonicalize(root).ok()?;
-    AGENT_FILES.iter().find_map(|name| {
-        let target = fs::canonicalize(root.join(name)).ok()?;
-        if !target.starts_with(&canonical_root) || !target.is_file() || protected(name) {
-            return None;
-        }
-        let bytes = fs::read(&target).ok()?;
-        let text = String::from_utf8_lossy(&bytes);
-        let (text, cut) = cut(&text, AGENT_FILE_MAX);
-        Some(AgentFile {
-            name: (*name).to_owned(),
-            text,
-            cut,
-        })
-    })
-}
-
-/// `text` up to `max` characters, and whether it was cut.
-fn cut(text: &str, max: usize) -> (String, bool) {
-    match text.char_indices().nth(max) {
-        Some((at, _)) => (text.get(..at).unwrap_or(text).to_owned(), true),
-        None => (text.to_owned(), false),
+    use crate::context::instructions::{Look, PROJECT_NAMES, project};
+    match project(root, &PROJECT_NAMES, AGENT_FILE_MAX, |name| {
+        protected(name).then(|| "protected".to_owned())
+    }) {
+        Look::Found(found) => Some(AgentFile {
+            name: found.name,
+            text: found.text,
+            cut: found.cut,
+        }),
+        Look::LeftOut(_) | Look::None => None,
     }
 }
 
@@ -103,6 +89,7 @@ pub fn user_message(parts: &Parts<'_>, changes: &Changes) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn changes(left_out: usize) -> Changes {
         Changes {
@@ -120,7 +107,7 @@ mod tests {
         fs::create_dir(root.join("sub")).unwrap();
         fs::write(root.join("sub/AGENTS.md"), "below").unwrap();
         assert_eq!(agent_file(root, |_| false), None);
-        for name in AGENT_FILES.iter().rev() {
+        for name in crate::context::instructions::PROJECT_NAMES.iter().rev() {
             fs::write(root.join(name), format!("rules of {name}")).unwrap();
             let found = agent_file(root, |_| false).unwrap();
             // Case-insensitive file systems see one file under all names.

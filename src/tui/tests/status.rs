@@ -137,6 +137,7 @@ pub(super) fn status_of(state: State) -> crate::protocol::SessionStatus {
         scratch: None,
         scratch_size: None,
         skills: Vec::new(),
+        instructions: None,
         model: Some(ModelStatus {
             info: ModelInfo {
                 model: "anthropic/sonnet".into(),

@@ -41,6 +41,7 @@ The input editor, the command list and the commit dialog. Part of the [TUI](tui.
 | `/commit [HINT]` | Generate a commit message for all changes in the workspace and commit them after confirmation; see [Commit](#commit) and [`commit.md`](commit.md). |
 | `/copy [N\|code]` | Copy the last answer of the model as Markdown; `N` the answer N back (`/copy 2` is the one before the last); `code` the last code block of the last answer. See [Copy](tui-conversation.md#copy). |
 | `/diff` | Open the details view with the diffs of all edits and writes of the last turn, one after the other. |
+| `/instructions` | Open the details view with the project instructions the model got at the last turn, hidden characters shown visibly; a notice when no turn has read them since the session was loaded, or when none are in use. See [`context.md`](context.md), "Status and the text". |
 | `/image PATH` | Add the image file `PATH` (relative to the workspace, or `~/…`) to the message at the cursor. See [Images](tui-conversation.md#images). |
 | `/image-gen PATH PROMPT` | Make one image with the image model and write it to `PATH`, without the chat model and without a question; the boundary and `deny` rules hold. See [`tools-images.md`](tools-images.md), "/image-gen". |
 | `/detach`, `/quit` | Detach and exit the TUI; the session keeps running. |

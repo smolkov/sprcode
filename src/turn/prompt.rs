@@ -22,20 +22,23 @@ pub fn system_prompt(workspace: &Workspace, today: &str) -> String {
 /// from `workspace`, which has their directories, and a section with their
 /// instructions at the end. Without skills, `base` as it is.
 pub fn with_skills(base: &str, workspace: &Workspace, skills: &[Active]) -> String {
-    with_agent_and_skills(base, workspace, None, skills)
+    with_agent_and_skills(base, workspace, "", None, skills)
 }
 
-/// The prompt `base` with the agent's block after the fixed text, then the
-/// skills' section (see [`with_skills`]). An agent without instructions
-/// (`build`) adds nothing, so the prompt stays the same byte for byte.
+/// The prompt `base` with, after the fixed text, the project instructions'
+/// section (`instructions`, from [`crate::context::instructions::section`]),
+/// the agent's block, then the skills' section (see [`with_skills`]). With
+/// no instructions, an agent without them (`build`) and no skills, `base`
+/// stays the same byte for byte.
 pub fn with_agent_and_skills(
     base: &str,
     workspace: &Workspace,
+    instructions: &str,
     agent: Option<&Chosen>,
     skills: &[Active],
 ) -> String {
     let agent = agent.filter(|a| !a.text.trim().is_empty());
-    if skills.is_empty() && agent.is_none() {
+    if skills.is_empty() && agent.is_none() && instructions.is_empty() {
         return base.to_owned();
     }
     let mut out = String::new();
@@ -55,6 +58,7 @@ pub fn with_agent_and_skills(
     if !out.ends_with('\n') {
         out.push('\n');
     }
+    out.push_str(instructions);
     if let Some(agent) = agent {
         out.push_str(&agent_block(workspace, agent));
     }

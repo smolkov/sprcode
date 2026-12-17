@@ -50,7 +50,7 @@ Statements marked **(assumption)** need a decision from the user.
 | LSP | Language server processes: the pool, one process per server and root, shared by sessions; JSON-RPC over standard input and output; files in sync; diagnostics. | Config | [`config.md`](config.md), "LSP"; [`tools-lsp.md`](tools-lsp.md), "lsp" |
 | MCP | MCP server processes (RFC 0057): the pool, one process per server and workspace, shared by its sessions; JSON-RPC over lines on standard input and output; the handshake, tools, calls and cancellation. | Config, the LSP JSON-RPC connection | [`config.md`](config.md), "MCP"; [`tools-mcp.md`](tools-mcp.md) |
 | Permissions | Rule matching, path resolution, command splitting, the decision and its reason. | Config | [`config.md`](config.md), "Permissions" |
-| Context | System prompt, project instructions, history size and truncation. | Config | `context.md` (planned) |
+| Context | Project instructions (`src/context/`); history size and truncation planned. | Config, permissions | [`context.md`](context.md) (partly) |
 | Events | Session events and questions, as the loop emits them and sessions, the protocol and clients pass them on. | Tools (question details) | [`agent-loop.md`](agent-loop.md), "Events"; [`sessions.md`](sessions.md), "Questions" |
 | Agent loop | One turn (`src/turn/`, `Runner`): requests, streaming, tool calls, limits, cancellation, questions. | Provider, tools, permissions, context, events | [`agent-loop.md`](agent-loop.md) |
 | Session | State (`idle`, `working`, `waiting`), history, model, session rules, open question, event log, message queue. | Agent loop | [`sessions.md`](sessions.md) |
@@ -106,7 +106,7 @@ sprcode/
 │   ├── command.md, tui.md, sessions.md, commit.md
 │   ├── tui-*.md                the TUI's topics: sessions, conversation, questions, …
 │   ├── config.md, providers.md, tools.md, tools-*.md, agent-loop.md
-│   └── context.md              planned
+│   └── context.md              partly
 │
 ├── src/
 │   ├── main.rs                 entry point: parse, run, exit code
@@ -189,10 +189,11 @@ sprcode/
 │   │   ├── mod.rs              facts from events, the report, Markdown and JSON
 │   │   ├── work.md             the frame of the task
 │   │   └── tests.rs
-│   ├── context/                system prompt, history, truncation        planned
+│   ├── context/                Context (context.md); history planned
+│   │   └── instructions.rs     AGENTS.md: files, checks, cut, prompt section, event
 │   ├── turn/                   Agent loop (agent-loop.md)
 │   │   ├── mod.rs              `Runner`: construction, restore, `run_turn`
-│   │   ├── handles.rs          `ModelHandle`, `SkillsHandle`, `CancelReason`
+│   │   ├── handles.rs          `ModelHandle`, `SkillsHandle`, `CancelReason`, `InstructionsHandle`
 │   │   ├── run.rs              requests, budget, the limit question
 │   │   ├── calls.rs            tool calls, permission and LSP-start questions
 │   │   ├── ask.rs              `ask_user`, `report`, the tools a request offers

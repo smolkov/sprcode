@@ -121,6 +121,10 @@ pub const COMMANDS: &[Command] = &[
         "[N|code]",
     ),
     command("diff", "Show the changes of the last turn"),
+    command(
+        "instructions",
+        "Show the project instructions the model got (AGENTS.md)",
+    ),
     required(
         command("image", "Add an image file to the message (or Ctrl-V)"),
         "PATH",

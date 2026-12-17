@@ -161,7 +161,7 @@ When a spec file is added, renamed or removed, update this table and
 | [`tools-model.md`](tools-model.md) | draft | `ask_user`, `todo`, `report`. |
 | [`skills.md`](skills.md) | draft | Skills: the `SKILL.md` format, where skills are found and which one wins, active skills in the prompt and as read-only directories, saving. |
 | [`providers.md`](providers.md) | draft | Agent–provider interface: shared request, message, event and error types; adapters per API type that encode and decode the provider's format; retries. |
-| `context.md` | planned | System prompt, project instructions, history size and truncation. |
+| [`context.md`](context.md) | partly | Project instructions (`AGENTS.md`) in the system prompt; history size and truncation planned. |
 
 Related files outside `spec/`: [`AGENTS.md`](../AGENTS.md) (rules for the
 coding agent working on this repository).

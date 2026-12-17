@@ -7,9 +7,9 @@ mod stats;
 mod tests;
 
 pub use stats::{
-    AnswerCounts, ClientInfo, DayTokens, DirInfo, GitStatus, GlobalStats, GlobalTotals, LimitsInfo,
-    ModelStatus, ModelTotals, Range, RunningTurn, SessionCounts, SessionStatus, Stats, ToolCounts,
-    TurnCounts,
+    AnswerCounts, ClientInfo, DayTokens, DirInfo, GitStatus, GlobalStats, GlobalTotals,
+    InstructionsStatus, LimitsInfo, ModelStatus, ModelTotals, Range, RunningTurn, SessionCounts,
+    SessionStatus, Stats, ToolCounts, TurnCounts,
 };
 
 use std::path::PathBuf;
@@ -23,14 +23,14 @@ use crate::events::{Answer, Question, SessionEvent, State};
 /// The protocol version; a new message or event kind needs a new one.
 /// Programs released apart from `sprcode` speak a bridge version instead
 /// (RFC 0055).
-pub const VERSION: u32 = 20;
+pub const VERSION: u32 = 21;
 
 /// The bridge versions this server speaks (RFC 0055).
 pub const BRIDGES: &[u32] = &[1];
 
 /// The features this server has, for clients that check them instead of
 /// the protocol version (RFC 0055).
-pub const FEATURES: &[&str] = &["seq", "client_id", "watch", "labels", "mcp"];
+pub const FEATURES: &[&str] = &["seq", "client_id", "watch", "labels", "mcp", "instructions"];
 
 /// The longest message accepted, in bytes.
 pub const MAX_LINE: usize = 16 << 20;
@@ -313,6 +313,11 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "is_false")]
         full: bool,
     },
+    /// The project instructions a running session sent at its last turn
+    /// (RFC 0038).
+    Instructions {
+        session: String,
+    },
     /// Starts or stops the server-wide notices of all sessions' states and
     /// questions (RFC 0055). Turning it on first sends the whole state;
     /// the response comes after it.
@@ -529,6 +534,15 @@ pub enum Payload {
     },
     /// After `background` (RFC 0056).
     Background(Box<BackgroundInfo>),
+    /// After `instructions` (RFC 0038).
+    Instructions {
+        /// The text the model got at the last turn, secrets hidden; `None`
+        /// before the first turn since the session was loaded.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        files: Vec<crate::context::instructions::FileInfo>,
+    },
     /// The language servers, after `lsp_status`, `lsp_restart`, `lsp_stop`.
     Lsp {
         servers: Vec<LspServerInfo>,
@@ -1213,6 +1227,7 @@ pub const COMMANDS: &[&str] = &[
     "mcp_stop",
     "stop_command",
     "background",
+    "instructions",
     "watch",
     "stop",
 ];
