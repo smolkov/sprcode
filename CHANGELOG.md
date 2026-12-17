@@ -7,6 +7,20 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- Project instructions (RFC 0038): each turn reads the workspace's
+  `AGENTS.md` (or `AGENT.md`, `agent.md`, else `CLAUDE.md`) and the user's
+  `~/.config/sprcode/AGENTS.md` and puts them into the system prompt,
+  before the agent's block. The `read_file` rules apply (`deny` and `ask`
+  leave a file out), files are read bounded and cut at 32 000 characters
+  or 40 % of the model's window. A notice names the files in use; the
+  `instructions` event keeps names, sizes and a hash, never the text.
+  `/status` lists them, `/instructions` shows the text the model got with
+  hidden characters visible. `[context] instructions = false` turns it
+  off, also in a project file. `sprcode commit` reads its agent file the
+  same way, now with `CLAUDE.md` and a bounded read. Protocol version 21:
+  the `instructions` event and request, `session_status.instructions`,
+  feature `instructions`.
+
 - MCP servers (RFC 0057): `[mcp.servers.NAME]` in the user file names a
   program that speaks the Model Context Protocol over standard input and
   output. The background server starts one process per server and

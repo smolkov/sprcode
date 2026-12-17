@@ -9,6 +9,7 @@ pub mod command;
 pub mod commit;
 pub mod complete;
 pub mod config;
+pub mod context;
 pub mod error;
 pub mod events;
 pub mod files;

@@ -402,6 +402,9 @@ pub struct SessionStatus {
     /// The active skills (RFC 0023).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skills: Vec<super::ActiveSkill>,
+    /// The project instructions (RFC 0038); `None` from an older server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instructions: Option<InstructionsStatus>,
     /// `None` when the model is no longer configured.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<ModelStatus>,
@@ -798,4 +801,18 @@ mod tests {
         let back: Stats = serde_json::from_value(json).unwrap();
         assert_eq!(back, stats);
     }
+}
+
+/// The project instructions of a session (RFC 0038), in `session_status`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InstructionsStatus {
+    /// `false` with `[context] instructions = false`.
+    pub on: bool,
+    /// The files sent at the last turn; for a saved session, or one
+    /// without a turn since it was loaded, those of its log.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<crate::context::instructions::FileInfo>,
+    /// Files found and not sent, with the reason; known after a turn.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_out: Vec<crate::context::instructions::LeftOut>,
 }

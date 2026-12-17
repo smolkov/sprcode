@@ -83,6 +83,10 @@ pub struct Report {
     pub background: Vec<crate::tools::jobs::JobInfo>,
     /// The git state's extra parts (RFC 0050).
     pub git: Option<crate::protocol::GitStatus>,
+    /// The project instructions (RFC 0038); `on` is the server's to set.
+    pub instructions: crate::protocol::InstructionsStatus,
+    /// The text the model got at the last turn; `None` before one.
+    pub instructions_text: Option<String>,
 }
 
 /// The background commands of a session, and what hides the secrets in
@@ -470,6 +474,8 @@ struct Actor {
     model_handle: ModelHandle,
     skills_handle: SkillsHandle,
     agent_handle: AgentHandle,
+    /// What the last turn read of the project instructions (RFC 0038).
+    instructions: crate::turn::InstructionsHandle,
     /// The agent as set; `None` is `build`.
     chosen: Option<crate::agents::Chosen>,
     /// Active skills, in the order turned on.
@@ -522,6 +528,10 @@ impl Actor {
         }
         // A turn a stopped server left open gets results for its calls.
         agent.repair();
+        // The instruction files the log knows: unchanged ones bring no new
+        // notice after a restart (RFC 0038).
+        agent.set_instructions_seen(crate::events::last_instructions(&spec.log));
+        let instructions = agent.instructions();
         let jobs = agent.env().jobs.clone();
         let tools_env = agent.env().clone();
         jobs.continue_after(crate::tools::jobs::last_started(&spec.log));
@@ -565,6 +575,7 @@ impl Actor {
             model_handle: agent.model(),
             skills_handle,
             agent_handle,
+            instructions,
             chosen,
             skills,
             cancel_reason: agent.cancel_reason(),
@@ -823,6 +834,26 @@ impl Actor {
                     })
                     .collect();
                 clients.sort_by(|a, b| a.name.cmp(&b.name));
+                let read = self.instructions.get();
+                let (instructions, instructions_text) = if read.read {
+                    (
+                        crate::protocol::InstructionsStatus {
+                            on: read.on,
+                            files: read.files,
+                            left_out: read.left_out,
+                        },
+                        Some(read.text),
+                    )
+                } else {
+                    (
+                        crate::protocol::InstructionsStatus {
+                            on: read.on,
+                            files: crate::events::last_instructions(&self.log),
+                            left_out: Vec::new(),
+                        },
+                        None,
+                    )
+                };
                 let _ = reply.send(Report {
                     info: self.info(),
                     stats: self.stats.clone(),
@@ -830,6 +861,8 @@ impl Actor {
                     skills: self.skills.clone(),
                     background: self.jobs.infos(),
                     git: self.git.status(),
+                    instructions,
+                    instructions_text,
                 });
             }
             Msg::Kill {

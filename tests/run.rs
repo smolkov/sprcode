@@ -617,3 +617,49 @@ fn no_scratch_directory_when_turned_off() {
     assert!(!runtime.join("sprcode/sessions").exists());
     assert!(!stderr(&out).contains("kept"));
 }
+
+/// Project instructions (RFC 0038): the workspace's `AGENTS.md` is in the
+/// system prompt, and standard error says it is in use.
+#[test]
+fn project_instructions_in_the_system_prompt() {
+    let server = Server::start(vec![say("Done.")]);
+    let env = Env::new("instructions", &server, "");
+    fs::write(env.work().join("AGENTS.md"), "Run cargo test.\n").unwrap();
+    let out = env.run(&["run", "go"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let system = server.requests()[0]["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(
+        system.contains("<instructions source=\"project\" file=\"AGENTS.md\">\nRun cargo test.\n"),
+        "{system}"
+    );
+    assert!(
+        stderr(&out).contains("instructions: AGENTS.md (4 tokens)"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+/// `[context] instructions = false` in the project file turns it off.
+#[test]
+fn project_instructions_off() {
+    let server = Server::start(vec![say("Done.")]);
+    let env = Env::new("instructions-off", &server, "");
+    fs::write(env.work().join("AGENTS.md"), "Run cargo test.\n").unwrap();
+    fs::create_dir_all(env.work().join(".sprcode")).unwrap();
+    fs::write(
+        env.work().join(".sprcode/config.toml"),
+        "[context]\ninstructions = false\n",
+    )
+    .unwrap();
+    let out = env.run(&["run", "go"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let system = server.requests()[0]["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(!system.contains("<instructions"), "{system}");
+    assert!(!stderr(&out).contains("instructions"), "{}", stderr(&out));
+}

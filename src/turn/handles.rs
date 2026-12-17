@@ -120,3 +120,31 @@ impl CancelReason {
         lock(&self.0).take()
     }
 }
+
+/// What the last turn did with the project instructions (RFC 0038): for
+/// `session_status` and `/instructions` while a turn runs.
+#[derive(Clone, Default)]
+pub struct InstructionsHandle(Arc<Mutex<InstructionsState>>);
+
+/// The project instructions as the last turn read them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InstructionsState {
+    /// `false` with `[context] instructions = false`.
+    pub on: bool,
+    /// Read at least once in this run of the session.
+    pub read: bool,
+    pub files: Vec<crate::context::instructions::FileInfo>,
+    pub left_out: Vec<crate::context::instructions::LeftOut>,
+    /// The text the model got, secrets hidden.
+    pub text: String,
+}
+
+impl InstructionsHandle {
+    pub fn get(&self) -> InstructionsState {
+        lock(&self.0).clone()
+    }
+
+    pub(super) fn set(&self, state: InstructionsState) {
+        *lock(&self.0) = state;
+    }
+}

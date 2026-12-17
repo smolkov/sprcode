@@ -146,6 +146,50 @@ impl App {
         }
     }
 
+    /// The answer to `/instructions` (RFC 0038): the text the model got,
+    /// with hidden characters shown, in the details view.
+    pub(super) fn instructions_answer(
+        &mut self,
+        result: Result<crate::protocol::Payload, String>,
+        lost: bool,
+    ) {
+        use crate::protocol::Payload;
+        match result {
+            Ok(Payload::Instructions { text: None, .. }) => self
+                .conversation
+                .notice("no turn has read the project instructions since the session was loaded"),
+            Ok(Payload::Instructions {
+                text: Some(text), ..
+            }) if text.is_empty() => {
+                self.conversation
+                    .notice("no project instructions are in use");
+            }
+            Ok(Payload::Instructions {
+                text: Some(text), ..
+            }) => {
+                let look = &self.settings.look;
+                let (shown, hidden) = crate::text::safe::visible(&text, look.symbols.unicode);
+                let lines = shown
+                    .lines()
+                    .map(|line| vec![(line.to_owned(), look.styles.text)])
+                    .collect();
+                let note = match hidden {
+                    0 => None,
+                    1 => Some("1 hidden character, shown visibly".to_owned()),
+                    n => Some(format!("{n} hidden characters, shown visibly")),
+                };
+                self.clear_selection();
+                self.details = Some(crate::tui::details::Details::new(
+                    "project instructions".to_owned(),
+                    lines,
+                    note,
+                ));
+            }
+            Err(message) if !lost => self.conversation.error(message),
+            _ => {}
+        }
+    }
+
     /// A key while the details view is open.
     pub(super) fn details_key(&mut self, key: KeyEvent) -> Vec<Effect> {
         let mut effects = vec![Effect::Redraw];

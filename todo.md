@@ -435,8 +435,11 @@ suite runs in parallel, and passes alone.
 - [ ] Commit: the TUI `/commit` dialog (`sprcode commit` is built, RFC 0013)
 - [ ] Context management: trimming of old tool results is built (RFC 0008,
       in steps by RFC 0028); the rest needs `spec/context.md`
-  - [ ] Project instructions: `AGENTS.md` and a user file in the system
-        prompt (RFC 0038, draft)
+  - [x] Project instructions: `AGENTS.md` and a user file in the system
+        prompt, `/instructions`, `[context] instructions` (RFC 0038)
+  - [ ] Project instructions in the prompt of subagents (with RFC 0058)
+  - [ ] `AGENTS.md` of subdirectories (RFC 0038, open question)
+  - [ ] History size: shortening the history when it outgrows the window
 - [x] Fewer tokens (RFC 0028): cached input counted, stable prefix and
       Anthropic prompt cache, trimming in steps, clean command output,
       unchanged re-reads, `ci/bench.sh`

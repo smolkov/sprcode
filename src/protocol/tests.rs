@@ -782,3 +782,56 @@ fn bridge_version_one_lines_still_read() {
         );
     }
 }
+
+#[test]
+fn instructions_event_request_and_status() {
+    use crate::context::instructions::{Change, FileInfo, LeftOut, Source};
+    let file = FileInfo {
+        source: Source::Project,
+        file: "AGENTS.md".into(),
+        chars: 4210,
+        cut: false,
+        hidden: 0,
+        hash: "cbf29ce484222325".into(),
+        change: Change::Added,
+    };
+    let event = SessionEvent::Instructions {
+        files: vec![file.clone()],
+        removed: Vec::new(),
+    };
+    let value = serde_json::to_value(&event).unwrap();
+    assert_eq!(value["event"], "instructions");
+    assert_eq!(value["files"][0]["source"], "project");
+    assert!(value.get("removed").is_none());
+    assert_eq!(
+        serde_json::from_value::<SessionEvent>(value).unwrap(),
+        event
+    );
+
+    let request = Request::Instructions {
+        session: "s".into(),
+    };
+    assert_eq!(
+        serde_json::to_value(&request).unwrap(),
+        json!({"command": "instructions", "session": "s"})
+    );
+    assert_eq!(round_trip(&request), request);
+    let payload = Payload::Instructions {
+        text: Some("AGENTS.md\n\nRun tests.\n".into()),
+        files: vec![file.clone()],
+    };
+    assert_eq!(round_trip(&payload), payload);
+
+    let status = InstructionsStatus {
+        on: true,
+        files: vec![file],
+        left_out: vec![LeftOut {
+            source: Source::User,
+            file: "~/.config/sprcode/AGENTS.md".into(),
+            reason: "not a regular file".into(),
+        }],
+    };
+    let back: InstructionsStatus =
+        serde_json::from_value(serde_json::to_value(&status).unwrap()).unwrap();
+    assert_eq!(back, status);
+}

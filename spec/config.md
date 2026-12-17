@@ -560,6 +560,9 @@ repository:
 - It may not have `[mcp]`: an MCP server is a program that runs as the
   user, outside the sandbox (RFC 0057). Such a file is rejected with
   `mcp: only allowed in the user file`.
+- Its `[context]` may only have `instructions = false`, which keeps the
+  project instructions out of the prompt (RFC 0038); any other key or value
+  is an error naming it.
 
 An `except` in a project file only narrows that file's own rule; it cannot
 lift a rule of the user file.
@@ -620,6 +623,17 @@ The scratch directory: `spec/sessions.md`, "Scratch directory". With
 `false` there is no directory, no `TMPDIR` or `SPRCODE_TMP`, no prompt
 line and no built-in `allow` rule. User file only; a change applies to
 sessions started or resumed after it.
+
+## Context
+
+```toml
+[context]
+instructions = true   # AGENTS.md and the user's own in the prompt; false: neither
+```
+
+Project instructions: [`context.md`](context.md), "Project instructions".
+A project file may set `instructions = false` and nothing else in
+`[context]`. A change applies to sessions started or resumed after it.
 
 ## run_command
 

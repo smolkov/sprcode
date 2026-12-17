@@ -104,18 +104,22 @@ stopped.
 
 ## Agent file
 
-The project's agent file holds its rules for commit messages. It is, at the
-repository root only, the first that exists of:
+The project's agent file holds its rules for commit messages. It is the
+project instruction file of a session ([`context.md`](context.md), "Project
+instructions"), with the same names and checks, but at the repository root:
+the first that exists of
 
 1. `AGENTS.md`
 2. `AGENT.md`
 3. `agent.md`
+4. `CLAUDE.md`
 
-It must be a regular file, or a link to one inside the repository; a
-protected file is not read. The whole file is sent, cut at 32,000 characters
-with a note. The model follows its rules about commit messages (format,
-subject style, language, trailers), which win over the default rules, and
-ignores the rest of it.
+It must be a regular file, or a link to one inside the repository, read up
+to 128 KiB; a protected file is not read, and then neither are the names
+after it. An empty file counts as not there. The whole file is sent, cut at
+32,000 characters with a note. The model follows its rules about commit
+messages (format, subject style, language, trailers), which win over the
+default rules, and ignores the rest of it.
 
 ## Request
 

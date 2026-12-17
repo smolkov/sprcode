@@ -369,6 +369,7 @@ impl Shared {
             limits: config.limits,
             history: config.history,
             system: system_prompt(&ws, &today()),
+            instructions: crate::context::instructions::places(&config, &ws),
             can_ask: true,
             secrets: crate::secrets::Redactor::from_config(
                 &config.secrets,
@@ -655,6 +656,19 @@ impl Shared {
         })))
     }
 
+    /// The project instructions a running session sent (RFC 0038); a
+    /// saved session has sent none since it was loaded.
+    async fn instructions(&self, name: &str) -> Reply {
+        let (text, files) = match self.find(name)? {
+            (_, Found::Running(handle)) => {
+                let report = handle.report().await.ok_or_else(session::gone)?;
+                (report.instructions_text, report.instructions.files)
+            }
+            (_, Found::Saved) => (None, Vec::new()),
+        };
+        Ok(Payload::Instructions { text, files })
+    }
+
     async fn session_status(&self, name: &str) -> Reply {
         let (id, found) = self.find(name)?;
         let (store, saved) = {
@@ -668,11 +682,13 @@ impl Shared {
         };
         let mut background = Vec::new();
         let mut git_status = None;
+        let mut instructions = crate::protocol::InstructionsStatus::default();
         let (session, stats, clients, active) = match (found, saved) {
             (Found::Running(handle), _) => {
                 let report = handle.report().await.ok_or_else(session::gone)?;
                 background = report.background;
                 git_status = report.git;
+                instructions = report.instructions;
                 (report.info, report.stats, report.clients, report.skills)
             }
             (Found::Saved, Some(meta)) => {
@@ -682,6 +698,15 @@ impl Shared {
                 };
                 let mut info = meta.info(id, State::Saved, meta.queued.len(), None);
                 info.usage = stats.tokens;
+                if let Some(store) = &store {
+                    let log: Vec<SessionEvent> = store
+                        .stamped()
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|s| s.event)
+                        .collect();
+                    instructions.files = crate::events::last_instructions(&log);
+                }
                 let active = self.active_skills(name).await.unwrap_or_default();
                 (info, stats, Vec::new(), active)
             }
@@ -730,6 +755,9 @@ impl Shared {
             max_tool_calls: config.limits.max_tool_calls,
         });
         let scratch = Some(self.scratch(id, store.as_ref())).filter(Scratch::exists);
+        // On or off as the configuration says now: it applies to the next
+        // session loaded.
+        instructions.on = config.as_ref().is_some_and(|c| c.instructions);
         Ok(Payload::SessionStatus {
             status: Box::new(SessionStatus {
                 session,
@@ -741,6 +769,7 @@ impl Shared {
                 scratch: scratch.as_ref().map(|s| s.path().display().to_string()),
                 scratch_size: scratch.as_ref().map(Scratch::size),
                 skills,
+                instructions: Some(instructions),
                 model,
                 limits,
                 background,
@@ -904,6 +933,7 @@ impl Conn {
             Request::Background { session, id, full } => {
                 shared.background(&session, id.as_deref(), full).await
             }
+            Request::Instructions { session } => shared.instructions(&session).await,
             Request::Rename { session, name } => self.rename(&session, name),
             Request::Detach { session } => shared.find(&session).map(|(id, found)| {
                 if let Found::Running(handle) = found {

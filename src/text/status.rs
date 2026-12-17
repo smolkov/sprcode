@@ -152,6 +152,56 @@ pub fn sections(status: &SessionStatus, options: &Options<'_>) -> Vec<Section> {
     sections
 }
 
+/// The project instructions' rows (RFC 0038): each file sent with its
+/// size, each one left out with the reason; none from an older server.
+fn instructions(status: &SessionStatus, options: &Options<'_>) -> Vec<Row> {
+    let Some(ins) = &status.instructions else {
+        return Vec::new();
+    };
+    let label = |i: usize| if i == 0 { "instructions" } else { "" };
+    if !ins.on {
+        return vec![row(
+            label(0),
+            "off ([context] instructions = false)".to_owned(),
+        )];
+    }
+    let mut rows = Vec::new();
+    for file in &ins.files {
+        let mut value = format!(
+            "{}  ({} tokens",
+            file.file,
+            crate::text::tokens(file.tokens())
+        );
+        if file.cut {
+            value.push_str(&format!(", cut at {} characters", file.chars));
+        }
+        value.push(')');
+        let at = rows.len();
+        rows.push(match file.hidden {
+            0 => row(label(at), value),
+            n => warn(
+                label(at),
+                format!(
+                    "{value}  {} {n} hidden character{}",
+                    options.warning(),
+                    if n == 1 { "" } else { "s" }
+                ),
+            ),
+        });
+    }
+    for left in &ins.left_out {
+        let at = rows.len();
+        rows.push(warn(
+            label(at),
+            format!("{}  {} {}", left.file, options.warning(), left.reason),
+        ));
+    }
+    if rows.is_empty() {
+        rows.push(row(label(0), "none".to_owned()));
+    }
+    rows
+}
+
 fn session(status: &SessionStatus, options: &Options<'_>) -> Section {
     let info = &status.session;
     let now_secs = status.now / 1000;
@@ -205,6 +255,7 @@ fn session(status: &SessionStatus, options: &Options<'_>) -> Section {
             rows.push(row(label, value));
         }
     }
+    rows.extend(instructions(status, options));
     if status.stats.secrets_hidden > 0 {
         rows.push(row(
             "secrets",
@@ -711,6 +762,7 @@ pub(crate) mod tests {
             scratch: None,
             scratch_size: None,
             skills: Vec::new(),
+            instructions: None,
             model: None,
             limits: None,
             background: Vec::new(),
@@ -780,6 +832,63 @@ Server         0.4.0 - pid 7 - 1 session, 0 running - 1 client
         assert_eq!(bytes(1_234_567), "1.2 MB");
         assert_eq!(bar(24, false), "[####................]");
         assert_eq!(bar(150, true), "█".repeat(20));
+    }
+
+    #[test]
+    fn the_instructions_rows() {
+        use crate::context::instructions::{Change, FileInfo, LeftOut, Source};
+        use crate::protocol::InstructionsStatus;
+        let options = Options {
+            unicode: false,
+            offset: 0,
+            me: "sprcode chat",
+        };
+        let mut status = saved();
+        let file = |file: &str, chars, hidden| FileInfo {
+            source: Source::Project,
+            file: file.into(),
+            chars,
+            cut: false,
+            hidden,
+            hash: String::new(),
+            change: Change::Same,
+        };
+        status.instructions = Some(InstructionsStatus {
+            on: true,
+            files: vec![
+                file("~/.config/sprcode/AGENTS.md", 800, 0),
+                file("AGENTS.md", 4400, 2),
+            ],
+            left_out: vec![LeftOut {
+                source: Source::Project,
+                file: "CLAUDE.md".into(),
+                reason: "denied by rule (config.toml:3)".into(),
+            }],
+        });
+        let text = text(&sections(&status, &options));
+        assert!(
+            text.contains(
+                "  instructions ~/.config/sprcode/AGENTS.md  (200 tokens)\n\
+                 \x20              AGENTS.md  (1.1k tokens)  ! 2 hidden characters\n\
+                 \x20              CLAUDE.md  ! denied by rule (config.toml:3)\n"
+            ),
+            "{text}"
+        );
+        status.instructions = Some(InstructionsStatus::default());
+        let text = text_of(&status, &options);
+        assert!(
+            text.contains("  instructions off ([context] instructions = false)\n"),
+            "{text}"
+        );
+        status.instructions = Some(InstructionsStatus {
+            on: true,
+            ..InstructionsStatus::default()
+        });
+        assert!(text_of(&status, &options).contains("  instructions none\n"));
+    }
+
+    fn text_of(status: &SessionStatus, options: &Options<'_>) -> String {
+        text(&sections(status, options))
     }
 
     #[test]

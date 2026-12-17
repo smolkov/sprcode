@@ -66,6 +66,12 @@ impl Renderer {
                 out
             }
             SessionEvent::Notice { text } => format!("sprcode: {text}\n"),
+            SessionEvent::Instructions { files, removed } => {
+                crate::context::instructions::change_text(files, removed)
+                    .lines()
+                    .map(|line| format!("sprcode: {line}\n"))
+                    .collect()
+            }
             SessionEvent::Error { message } => format!("sprcode: error: {message}\n"),
             SessionEvent::TurnEnd(end) => {
                 if end.reason == EndReason::Done {

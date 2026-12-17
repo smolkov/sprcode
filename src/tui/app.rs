@@ -1302,6 +1302,12 @@ impl App {
                 self.agent_color = agent.color;
                 self.session.agent = agent.name;
             }
+            SessionEvent::Instructions { files, removed } => {
+                let text = crate::context::instructions::change_text(&files, &removed);
+                for line in text.lines() {
+                    conversation.notice(line.to_owned());
+                }
+            }
             SessionEvent::TodoChanged { items } => self.tasks = items,
             SessionEvent::Renamed { name } => {
                 conversation.notice(format!("session renamed to {name}"));
@@ -1454,6 +1460,7 @@ impl App {
                     Ok(_) => {}
                 }
             }
+            (Request::Instructions { .. }, result) => self.instructions_answer(result, lost),
             (Request::Background { full: true, .. }, result) => {
                 self.background_output(result, lost);
             }
@@ -3032,6 +3039,9 @@ impl App {
                 self.open_diff();
                 Vec::new()
             }
+            ("instructions", _) => vec![Effect::Request(Request::Instructions {
+                session: session.clone(),
+            })],
             ("stats", "") => self.open_stats(Range::default()),
             ("stats", range) => match Range::parse(range) {
                 Some(range) => self.open_stats(range),

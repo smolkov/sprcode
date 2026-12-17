@@ -286,6 +286,7 @@ impl Run {
                 limits: config.limits,
                 history: config.history,
                 system: system_prompt(&workspace, &today()),
+                instructions: crate::context::instructions::places(&config, &workspace),
                 can_ask,
                 secrets: crate::secrets::Redactor::from_config(
                     &config.secrets,

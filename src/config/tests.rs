@@ -1751,6 +1751,35 @@ fn session_scratch_setting() {
 }
 
 #[test]
+fn context_instructions_setting() {
+    assert!(ok(BASE).instructions);
+    assert!(!ok(&with("[context]\ninstructions = false\n")).instructions);
+    let config = load_with(
+        BASE,
+        Some("[context]\ninstructions = false\n"),
+        &Environment::default(),
+    )
+    .unwrap();
+    assert!(!config.instructions);
+    // A project file only takes it away.
+    let e = errs(
+        &with("[context]\ninstructions = false\n"),
+        Some("[context]\ninstructions = true\nfiles = []\n"),
+    );
+    assert_eq!(e.len(), 2, "{e:?}");
+    for (err, key) in e.iter().zip(["instructions", "files"]) {
+        assert!(
+            err.starts_with(&format!(
+                "project.toml:1: context.{key}: a project file may only set instructions = false"
+            )),
+            "{err}"
+        );
+    }
+    let e = errs(&with("[context]\nfiles = []\n"), None);
+    assert!(e[0].contains("unknown field `files`"), "{e:?}");
+}
+
+#[test]
 fn secrets_settings() {
     use crate::config::SecretsSettings;
     assert_eq!(ok(BASE).secrets, SecretsSettings::default());
