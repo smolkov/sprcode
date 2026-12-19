@@ -136,6 +136,7 @@ impl Conversation {
                 let line = terminal(&todo::change_line(items, separator)).into_owned();
                 format!("{}{}\n", self.break_line(), self.paint(DIM, &line))
             }
+            SessionEvent::Undone { turns, .. } => self.note(&crate::events::undone_text(*turns)),
             SessionEvent::Renamed { name } => self.note(&format!("session renamed to {name}")),
             SessionEvent::Ended { reason } => self.note(&format!("session ended: {reason}")),
             SessionEvent::Unknown => {

@@ -109,7 +109,7 @@ impl Runner {
                 && let Some(earlier) = self.history.unchanged_read(
                     &call.arguments,
                     &output.text,
-                    &self.history_settings,
+                    &self.history_settings(),
                 )
             {
                 output.text = history::unchanged_result(&earlier);
@@ -275,6 +275,9 @@ impl Runner {
             }
         };
         let (mut output, ()) = tokio::join!(run, forward);
+        if let Some(problem) = env.record.take_problem() {
+            events.notice(problem);
+        }
         if call.name == "run_command"
             && self.secrets.is_some()
             && call
@@ -343,6 +346,7 @@ impl Runner {
                 reason_text: prepared.decision.reason.to_string(),
                 proposals: prepared.proposals.clone(),
                 text: call.text.clone(),
+                not_undone: prepared.not_undone(&self.env),
             })),
         );
         let validate = |answer: &Answer| -> Result<Option<Vec<Rule>>, String> {
@@ -420,6 +424,7 @@ impl Runner {
                 reason_text: "starting a language server ([lsp] start = \"ask\")".into(),
                 proposals: Vec::new(),
                 text: call.text.clone(),
+                not_undone: None,
             })),
         );
         let validate = |answer: &Answer| -> Result<(), String> {

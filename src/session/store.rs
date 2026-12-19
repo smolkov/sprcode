@@ -379,6 +379,55 @@ impl Store {
         append(&self.dir.join(HISTORY), record)
     }
 
+    /// The records of the history file, counted without reading them.
+    pub fn count_records(&self) -> Result<usize, String> {
+        let path = self.dir.join(HISTORY);
+        match fs::read(&path) {
+            Ok(bytes) => Ok(bytes
+                .split(|b| *b == b'\n')
+                .filter(|line| !line.trim_ascii().is_empty())
+                .count()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(0),
+            Err(e) => Err(io_err(&path, &e)),
+        }
+    }
+
+    /// Cuts the history to its first `records` records, as a new file in
+    /// place of the old one (RFC 0045), and returns them. A history that is
+    /// not longer stays as it is.
+    pub fn cut_history(&self, records: usize) -> Result<Vec<Record>, String> {
+        let path = self.dir.join(HISTORY);
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(io_err(&path, &e)),
+        };
+        let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+        let kept = lines.get(..records).unwrap_or(&lines);
+        // Parsed first: a history that does not load is not replaced.
+        let mut history = Vec::with_capacity(kept.len());
+        for (i, line) in kept.iter().enumerate() {
+            history.push(
+                serde_json::from_str(line)
+                    .map_err(|e| format!("{}:{}: {e}", path.display(), i + 1))?,
+            );
+        }
+        if kept.len() < lines.len() {
+            let mut out = kept.join("\n");
+            if !out.is_empty() {
+                out.push('\n');
+            }
+            super::snapshot::write_private(&self.dir, &path, out.as_bytes())?;
+        }
+        self.load_images(&mut history, &mut []);
+        Ok(history)
+    }
+
+    /// Reads the bytes of the images of a message.
+    pub fn load_message_images(&self, message: &mut UserInput) {
+        self.load_images(&mut [], std::slice::from_mut(message));
+    }
+
     /// Writes an image to `images/<hash>.<ext>`, unless it is there or its
     /// bytes are not loaded.
     pub fn save_image(&self, image: &Image) -> Result<(), String> {
@@ -542,7 +591,7 @@ impl Store {
                     .sum()
             })
             .unwrap_or(0);
-        files + images
+        files + images + super::snapshot::size(&self.dir)
     }
 
     pub fn remove(&self) -> Result<(), String> {

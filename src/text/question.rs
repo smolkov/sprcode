@@ -229,6 +229,9 @@ pub fn full_content(question: &Question) -> Option<&str> {
 fn permission(out: &mut String, question: &Question, p: &Permission, style: &Style) {
     let unicode = style.unicode;
     let _ = writeln!(out, "{}", question.summary);
+    if let Some(why) = &p.not_undone {
+        label(out, "undo", &format!("cannot be undone: {why}"));
+    }
     match &p.details {
         Details::RunCommand {
             cwd,

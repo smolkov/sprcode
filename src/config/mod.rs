@@ -291,28 +291,52 @@ pub struct HistorySettings {
     pub trim_results: bool,
     /// Results of the newest this many answers with tool calls stay whole.
     pub keep_results: usize,
+    /// `keep_results` is the default: answers beyond the newest two stay
+    /// whole only while they fit into half of `trim_after`.
+    pub fit_results: bool,
     /// Results of at most this many characters are never trimmed.
     pub min_chars: usize,
     /// Trim only when the results not yet trimmed have more characters.
     pub trim_after: usize,
+    /// `trim_after` is the default: a small window lowers it.
+    pub fit_window: bool,
 }
 
 impl Default for HistorySettings {
     fn default() -> HistorySettings {
         HistorySettings {
             trim_results: true,
-            keep_results: 2,
+            keep_results: 20,
+            fit_results: true,
             min_chars: 500,
-            trim_after: 60_000,
+            trim_after: 600_000,
+            fit_window: true,
         }
     }
 }
 
 impl HistorySettings {
+    /// The settings for a model with a window of `tokens`: the default
+    /// `trim_after` is at most 1.6 characters per token, about 40 % of the
+    /// window, so that the rest of the conversation fits. A value from the
+    /// configuration is used as written.
+    pub fn for_window(self, tokens: u64) -> HistorySettings {
+        if !self.fit_window {
+            return self;
+        }
+        let most = usize::try_from(tokens.saturating_mul(8) / 5).unwrap_or(usize::MAX);
+        HistorySettings {
+            trim_after: self.trim_after.min(most),
+            ..self
+        }
+    }
+
     fn apply(&mut self, ctx: FileCtx<'_>, file: &file::HistoryFile, errors: &mut Vec<ConfigError>) {
         if let Some(on) = file.trim_results {
             self.trim_results = on;
         }
+        self.fit_window &= file.trim_after.is_none();
+        self.fit_results &= file.keep_results.is_none();
         for (key, value, slot, range) in [
             (
                 "history.keep_results",

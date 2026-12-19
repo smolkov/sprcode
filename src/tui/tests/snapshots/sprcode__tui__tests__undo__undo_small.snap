@@ -1,0 +1,24 @@
+---
+source: src/tui/tests/undo.rs
+expression: "screen(&mut app, 80, 20)"
+---
+> first                                                                         
+                                                                                
+● answer one                                                                    
+                                                                                
+> second                                                                        
+                                                                                
+▸ edit src/parse.rs                                                         ✓ ok
+                                                                                
+● answer two                                                                    
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+── Undo 1 turn: "Split the parser into modules" ────────────────────────────────
+  put back      src/parse.rs, src/lib.rs                                        
+  delete        src/parse/mod.rs                                                
+[Enter] undo  [Esc] back                                                        
+────────────────────────────────────────────────────────────────────────────────
+  idle · /help · Ctrl-D detach                                                  
+  ~/ws/project · build · anthropic/sonnet · session 1/1 · 0/200k 0%

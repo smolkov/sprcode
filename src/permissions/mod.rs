@@ -15,6 +15,6 @@ mod tests;
 pub use check::{Checker, CommandDecision, Decision, PartDecision, Reason, RedirectDecision};
 pub use command_pattern::CommandPattern;
 pub use host_pattern::HostPattern;
-pub use path_pattern::{PathInfo, PathPattern};
+pub use path_pattern::{PathInfo, PathPattern, below};
 pub use session::{Proposal, SessionRules, command_proposals, move_proposals, path_proposals};
-pub use workspace::{Area, Resolved, Workspace};
+pub use workspace::{Area, Resolved, Workspace, resolve_path};

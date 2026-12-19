@@ -411,8 +411,8 @@ sandbox (open question 5 in [`readme.md`](readme.md)).
 
 ### Built-in rules
 
-`sprcode` ships `deny` rules for secret files and for `.git`, and `ask`
-rules for command options that run another command (RFC 0010, RFC 0035).
+`sprcode` ships `deny` rules for secret files, for `.git` and for its own
+state directory, and `ask` rules for command options that run another command (RFC 0010, RFC 0035).
 
 Three `deny` rules for the `read` group are for files whose content is
 almost always a secret:
@@ -466,6 +466,14 @@ commands change `.git` as they mean to, behind their own rules. The model
 gets: `files in .git change how git runs; use git commands instead, or ask
 the user.` `builtin_except` lifts it for a path, e.g.
 `".git/info/exclude"`.
+
+A `deny` rule for the `read` and `edit` groups and `generate_image` covers
+the state directory (`$XDG_STATE_HOME/sprcode`, RFC 0045): saved sessions,
+the log, and the copies of files that undo keeps, whose names do not say
+what is in them. It matters when the state directory lies in the workspace,
+as when that is the home directory. `builtin_except` does not lift it. The
+model gets: `sprcode keeps its saved sessions there; they are not for the
+model.`
 
 `ask` rules for `run_command` cover options whose purpose is to run another
 command, so that `allow run_command(find)` (which "always" proposes for
@@ -602,10 +610,17 @@ happens at the limit: [`agent-loop.md`](agent-loop.md), "Limits".
 ```toml
 [history]
 trim_results = true    # replace old tool results with placeholders
-keep_results = 2       # results of the newest 2 answers stay whole
+keep_results = 20      # results of the newest 20 answers stay whole
 min_chars    = 500     # results this size or smaller are never trimmed
-trim_after   = 60000   # trim once untrimmed results have more characters
+trim_after   = 600000  # trim once untrimmed results have more characters
 ```
+
+Without `trim_after`, the default is lowered for a small window: at most 1.6
+characters per token of the model's `context_window`, so 320 000 for 200 000
+tokens and 52 428 for 32 768. Without `keep_results`, the default keeps
+fewer than 20 answers when they are large: the newest two, and older ones
+while all fit into half of `trim_after`. A value in the file is used as
+written.
 
 What the keys do: [`agent-loop.md`](agent-loop.md), "Trimmed results".
 `keep_results` is 1–100, `min_chars` 0–30 000, `trim_after`

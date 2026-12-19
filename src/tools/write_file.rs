@@ -11,6 +11,7 @@ use crate::permissions::{Resolved, path_proposals};
 
 use super::output::{ToolOutput, plural};
 use super::question::{Details, PathDetails, Text};
+use super::record::{Change, Recording};
 use super::text::{is_binary, write_atomic};
 use super::{Call, Env, Failure, Op as AnyOp};
 
@@ -111,12 +112,20 @@ pub(super) fn prepare(env: &Env, args: Result<Args, Failure>) -> Result<Call, Fa
 }
 
 impl Op {
-    pub fn run(self) -> ToolOutput {
+    pub(super) fn change(&self) -> Change<'_> {
+        Change::Write {
+            path: &self.path.abs,
+            dirs: &self.dirs,
+        }
+    }
+
+    pub fn run(self, record: &Recording) -> ToolOutput {
         let shown = self.path.display();
         let now = fs::read(&self.path.abs).ok();
         if now != self.original {
             return ToolOutput::error("file changed while waiting for permission");
         }
+        record.before(Tool::WriteFile, self.change());
         for dir in &self.dirs {
             if let Err(e) = fs::create_dir_all(dir) {
                 return ToolOutput::error(format!("{}: {e}", dir.display()));
@@ -130,6 +139,7 @@ impl Op {
         if let Err(e) = write_atomic(&self.path.abs, self.content.as_bytes(), keep) {
             return ToolOutput::error(format!("{shown}: {e}"));
         }
+        record.wrote(&self.path.abs, self.content.as_bytes());
         let lines = plural(self.content.lines().count(), "line", "lines");
         match self.original {
             None => ToolOutput::ok(format!("created {shown} ({lines})")),

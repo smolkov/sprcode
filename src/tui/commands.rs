@@ -87,6 +87,13 @@ pub const COMMANDS: &[Command] = &[
         "background",
         "Show the background commands and their output",
     ),
+    optional(
+        command(
+            "undo",
+            "Go back a turn, or N: the conversation and the changed files",
+        ),
+        "[N]",
+    ),
     command("lsp", "Show the language servers; restart or stop one"),
     command("mcp", "Show the MCP servers; restart or stop one"),
     optional(

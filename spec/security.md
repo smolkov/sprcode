@@ -51,6 +51,7 @@ run_command(*)`, `--yes` in an untrusted repository).
 | The repository's git state (the session row, RFC 0050) | No: a cloned repository, its `.git/config` and branch names | `git` without a shell, with fixed arguments and the options of `sprcode commit`, so no program from the repository's configuration runs (`core.fsmonitor=false`; `rev-parse`, `symbolic-ref` and `for-each-ref` run no diff drivers, text conversion, filters or hooks); `GIT_OPTIONAL_LOCKS=0`, nothing written; no provider keys in its environment; 2 s and 64 KiB per read, one read at a time and every 2 s at most, none after three timeouts until the turn ends. Only the branch, two counts, the upstream's name and the operation reach the client, cleaned of escape sequences and control characters and cut. A project file may only turn it off. |
 | The terminal | — | Plain output (`sprcode run`, `sprcode chat`) removes escape sequences and bidirectional controls from text that comes from outside `sprcode`; the TUI drops control characters. Questions show hidden characters visibly ([`command.md`](command.md), "Terminal output"). |
 | Imported session files | No: written by someone else | Session rules, active skills and queued messages are not imported; the agent keeps only its `deny` and `ask` rules and stricter tool defaults, marked so that it cannot widen later either ([`sessions.md`](sessions.md), "Persistence"); image names must be their hash. A skill directory is readable only while it holds a `SKILL.md`. |
+| Undo: the files of the workspace since the turn, `undo.json` and the snapshots (RFC 0045) | No: a repository or an allowed command may have changed them, with a link in the place of a file or a directory | The user confirms a plan that shows every path, hidden characters visible. Each path is checked again just before it is changed: the boundary, the `deny` rules of now for the file tool that made the change (no other tool is accepted), its directory still the same place, no link in its place, its state as the plan showed it, the content by its hash. Nothing is put back that was not there before, no permission is widened. Only regular files of at most 8 MiB are read; 20 turns, 256 MiB, 30 days. Not exported or imported ([`sessions.md`](sessions.md#undo)). |
 | Clients | Yes, same user | Socket directory mode `0700`, owned by the user, not a link; the server never listens on the network. |
 | Bridge clients (RFC 0055: programs such as a window manager's panel) | Yes, same user, as any client | They reach only the socket, whose directory mode is the guard; `auth` in their hello is not checked over it (a transport that checks it is its own RFC). An unknown request or message is answered with an error, not a crash; a line that is not JSON ends only that connection. `watch` shows nothing that `list` and `attach` do not; question choices only to a client that answers. Labels (8, 32 characters of `[a-z0-9._-]`) and `client_id` (64 printable ASCII; 64 kept per session) are checked and bounded by the server; the plain text of a question is cut at 64 KiB. Answers are checked as from any client ([`protocol.md`](protocol.md), "Bridges"). |
 | A later web UI | Only through a bridge the user starts and authenticates | Same protocol and same answer checks as any client (see [`sessions.md`](sessions.md), "Clients"). |
@@ -69,6 +70,7 @@ call. A buggy client can therefore not allow more than the user chose.
 | Risk | Why it stays |
 |------|--------------|
 | Secrets the model read stay in the saved session until `sprcode kill`. | The journal files are `0600`; RFC 0030 hides known secret shapes before they are saved. Encrypting sessions is out of scope. |
+| Snapshots hold files as they were, with their secrets, also a `.env` the model was allowed to edit (RFC 0045). | Hiding them would put placeholders back into the file. They are `0600`, in the state directory, which the file tools may not read and the sandbox hides, never exported, and gone after 20 turns, 30 days without one, or with the session. |
 | Without the sandbox, an allowed command may read and write anything the user can, and use the network. | The sandbox is opt-in, because `bwrap` is often missing and user namespaces are off on some systems. |
 | Commands that run code by their nature (`make`, `npm run`, interpreters, `awk` with `system`, `sed` with `e`) do whatever the code says. | A rule that allows them allows that; the built-in asks cover only options whose purpose is to run another command. |
 | Joined short options (`tar -xIzstd`) and globs (`cat .e*`, `find . -ex?c`) are not matched by the built-in rules. | Only plain words are matched; a glob is a file name pattern, so it needs a file of that name; words built at run time ask (RFC 0048); the sandbox is the full answer. |
@@ -178,6 +180,15 @@ Reviews of the code against this model. Each finding names its place.
 | 0048 | 6 | low | A skill of the repository replaced the user's skill of the same name, so `--skill NAME` loaded the repository's text as the user's instructions. | closed: the user's directories first |
 | 0048 | 7 | low | `sh -o posix -c 'rm -rf x'`: the string after an option with a value was not checked, so `deny` rules did not reach it. | closed: `-o`, `-O`, `--rcfile`, `--init-file` take their value |
 | 0048 | 8 | low | Questions did not show the soft hyphen, U+061C, U+180E, U+2028–U+2029, U+2060–U+2064 and the tag characters. | closed: shown visibly |
+| 0045 | 1 | high | With the home directory as the workspace, `read_file` was denied for `.env` but would have been allowed for its copy in the snapshots. Found before building, as 2 to 6. | closed: built-in `deny` for the state directory |
+| 0045 | 2 | medium | With a directory replaced by a link to `.git/hooks`, undo would have written a hook. | closed: `deny` rules and the directory are checked |
+| 0045 | 3 | medium | A file created where one was moved away or deleted would have been replaced without a warning. | closed: shown as changed later |
+| 0045 | 4 | medium | Hashing a FIFO at the end of a turn would have blocked the server. | closed: regular files of at most 8 MiB |
+| 0045 | 5 | low | A resume would have trusted `undo.json`. | closed: checked again |
+| 0045 | 6 | low | Snapshots of a session nobody continues would have stayed for good. | closed: 30 days |
+| 0045 | 7 | low | `write_atomic` created the temporary copy of a file it replaces with the default mode: a `0600` file could be read by other local users until the mode was set. | closed: created with `0600` |
+| 0045 | 8 | low | A changed `undo.json` or snapshot could name `read_file` as the tool of a change; its rules allow `.git`, so undo wrote a hook. It needs a command that can write the state directory. | closed: only the five file tools |
+| 0045 | 9 | low | Planning compared every entry with every other: 18,000 deleted files kept the session busy for 25 s. | closed: looked up by path |
 
 Checked and sound in RFC 0046: secret placeholders in a URL are never
 filled in; secrets in pages are hidden like other results; no cookies,
@@ -199,6 +210,12 @@ not inherited (close-on-exec); the agent file of `sprcode commit` is read
 only as a regular file inside the workspace; search and read
 check where links point; the binary check reads at most 8 KiB; bundle image
 names.
+
+Checked and sound in the build of RFC 0045 (undo): names of saved contents
+must be a hash, so they lead nowhere else; files are replaced by a rename
+that follows no link; the plan is cleaned before the TUI shows it; commands
+and messages in it have their secrets hidden; an import brings no snapshots
+and no `undo.json`; no process is started.
 
 Checked in RFC 0036 (agents, step 2): a link from a user agent directory
 into the workspace makes the file a project one, and a link out of the

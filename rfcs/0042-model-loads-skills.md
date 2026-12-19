@@ -1,294 +1,291 @@
-# The model turns on skills
+# The model turns skills on and off
 
 - RFC: 0042
-- Status: draft
-- Milestone: none
-- Spec: [`spec/skills.md`](../spec/skills.md), "Active skills",
-  "System prompt", "Saving"; [`spec/tools.md`](../spec/tools.md);
-  [`spec/agent-loop.md`](../spec/agent-loop.md), "Requests", "System
-  prompt"; [`spec/config.md`](../spec/config.md), "Permissions",
-  "Skills"; [`spec/sessions.md`](../spec/sessions.md), "Persistence";
-  [`spec/tui.md`](../spec/tui.md), "Skills";
-  [`spec/security.md`](../spec/security.md); RFC 0023
+- Status: accepted (2026-12-19)
+- Milestone: `todo.md`, "Next milestones", "The model turns on skills"
+- Spec: [`skills.md`](../spec/skills.md);
+  [`tools.md`](../spec/tools.md), "Permissions";
+  [`agent-loop.md`](../spec/agent-loop.md), "Stable prefix";
+  [`config.md`](../spec/config.md), "Skills";
+  [`tui-conversation.md`](../spec/tui-conversation.md);
+  [`security.md`](../spec/security.md)
 
 ## Summary
 
-A new tool, `use_skill`, lets the model turn on a skill that fits the
-current task. Its description lists the skills the model may choose, by
-name and description. A call turns the skill on exactly as `/skills NAME`
-does: the same `skills_changed` event, the same block in the system
-prompt, the same read access to its directory. The model can only turn
-skills on; turning them off stays with the user.
+A new tool, `use_skill`, lets the model turn on a skill that fits the task,
+and turn it off again when the task is done, or have it turned off by itself
+at the end of the turn. Its description lists the
+skills the model may choose. A skill turned on this way works as one from
+`/skills NAME`: its text is in the system prompt and its directory is
+readable. The conversation shows it:
 
-It is off by default. `[skills] model` in the user file turns it on, for
-the user's own skills only (`user`) or also for the workspace's (`all`).
-A workspace skill is never turned on without a question.
+```
+● Skill(security-engineer)
+  Loaded skill
+```
+
+It is off by default; `[skills] model` in the user file turns it on.
 
 ## Motivation
 
-- Today a skill helps only when the user remembers it and turns it on
-  before the task (`spec/skills.md`: "The model does not choose skills
-  itself"). A user with twenty skills does not keep them all in mind; the
-  model reads the task and knows which one fits.
-- Other agents that use the same `SKILL.md` format (Claude Code,
-  OpenCode) let the model load skills; skills written for them expect it,
-  e.g. descriptions that say "Use when the user asks to …".
-- RFC 0023 left this out, for three reasons. This RFC answers each:
-  - *Every session pays for the list.* Off by default; with it on, the
-    list is bounded (see "Catalogue") and only skills the model may load
-    are in it. No such skill, no tool, no tokens.
-  - *A project skill from an untrusted repository could be pulled in.*
-    Workspace skills are left out unless the user sets `model = "all"`,
-    and then each one asks, also under `--yes`.
-  - *The fixed tool list changes.* `use_skill` joins the tools that are
-    offered only sometimes (`spec/agent-loop.md`, like `lsp`).
+- Today a skill helps only when the user remembers it and turns it on before
+  the task. The model reads the task and knows which skill fits.
+- Skills are written for that: "Use when the user asks to …". Claude Code
+  and OpenCode, which use the same format, let the model load them.
+- A skill that is no longer needed costs tokens in every request, so the
+  model should also be able to put it away.
+
+RFC 0023 left this out for three reasons: every session pays for the list
+(here: off by default, and bounded), a repository's skill could be pulled in
+(here: it always asks), and the tool list changes (here: the list stays the
+same while the skills on disk do).
 
 ## Scope
 
-In: the tool, its catalogue, the setting, the permission, the prompt
-rebuild after a call, the event field and the notice.
+In: the tool, the setting, questions, limits, the prompt after a call, the
+event field, the display in the TUI, `sprcode chat` and `sprcode run`.
 
-Out: the model turning skills off; the model loading a skill's other
-files without the file tools; skills for sub-agents (RFC 0036, see "Open
-questions"); `allowed-tools` and other frontmatter keys, which stay
-ignored.
+Out: the model turning off a skill the user turned on; installing or writing
+skills; `allowed-tools` and other frontmatter keys, which stay ignored.
 
 ## Design
 
 ### Setting
 
-`spec/config.md`, "Skills". User file only, as all of `[skills]`:
+User file only, as all of `[skills]`:
 
 ```toml
 [skills]
-# Which skills the model may turn on itself with use_skill:
-# none, user (skills.dirs and the home directory), all (also the
-# workspace's). Default: none.
+# Which skills the model may turn on itself: "none", "user" (your own)
+# or "all" (also the workspace's, each with a question). Default: "none".
 model = "user"
 ```
 
-**(proposal)** Default `none`: a new release does not change what the
-model sees, and the user opts in once.
+Whose a skill is follows its **real path**, not only the directory it was
+found in: a skill whose `SKILL.md` lies in the workspace, or in an extra
+directory with write access, is a workspace skill, also when a user
+directory or `skills.dirs` leads there. Otherwise the model could write a
+skill with `write_file` and then load it as the user's.
 
-Sources, by the table of `spec/skills.md`, "Where skills are found":
+### The list
 
-| `model` | Rows offered |
-|---------|--------------|
-| `none` | none; the tool is not offered |
-| `user` | 1 (`skills.dirs`) and 5–7 (home directory) |
-| `all` | 1–7; rows 2–4 (workspace) always ask |
-
-A shadowed skill is never offered. An already active skill is not in the
-catalogue.
-
-### Catalogue
-
-The tool's description holds the list, built once per turn with the
-other tool specs (`spec/agent-loop.md`, "Requests"), so it does not break
-the provider cache within a turn:
+The tool's description holds the skills, in the order of `skills.md`:
 
 ```
-Turn on a skill: its instructions join the system prompt from your next
-request, and its directory becomes readable. Use it when a skill below
-fits the task; do not turn on skills the task does not need.
+Turn a skill on or off. On: its instructions join the system prompt from
+your next request. Use it when a skill below fits the task, before you start
+the work. With until = "turn_end" it goes off by itself when this turn ends:
+for a single task. Off: when the task is done and the rest does not need it.
 
-- release-check: Steps before tagging a release of a Rust crate. Use when the user asks to prepare or check a release.
+- release-check: Steps before tagging a release of a Rust crate. Use when …
 - pdf: Read, merge and fill PDF files. …
 ```
 
-- Order: the order of `spec/skills.md` (directory priority, then name).
-- **(proposal)** At most 50 skills and 8 KiB of list; the rest are left
-  out, and the last line says `… N more skills; ask the user to turn them
-  on`. A description is cut at 300 characters in the list; the full one
-  stays in `/skills`.
-- Names and descriptions are cleaned like other text from files before
-  they go into a prompt (control characters removed); they are data the
-  user installed, not checked further.
-- When no skill is offered, the tool is not offered.
+- Built at the start of a turn, with the other tools. Active skills stay in
+  it, so turning one on does not change the tools, which come first in a
+  provider's cached prefix.
+- Shadowed skills are left out. At most 50 skills and 8 KiB; a description
+  is cut at 300 characters. The last line then says `… N more skills; ask
+  the user to turn them on`.
+- Control and hidden characters are removed from names and descriptions.
+- Without a skill to offer, the tool is not offered.
 
-### Tool
-
-`spec/tools.md`, new section `use_skill`:
+### The tool
 
 ```json
-{ "name": "release-check" }
+{ "name": "release-check", "action": "on", "until": "turn_end" }
 ```
 
-- `name` must be a skill in the current catalogue. Anything else is an
-  error result `unknown skill NAME; the skills you may turn on are listed
-  in the tool's description`. The tool never takes a path, so it reads
-  nothing the model names beyond the found skill's `SKILL.md`.
-- The call reads `SKILL.md` again (it may have changed since the list was
-  built); a file that now fails to load is an error result with the
-  warning text.
-- On success the result is short: `release-check turned on; its
-  instructions are in the system prompt from your next request.` The text
-  is not repeated in the result.
-- Shown in the TUI as `skill release-check`, state `✓ turned on`.
+- `action`: `on` (the default) or `off`.
+- `until`, only with `on`: `off` (the default), the skill stays on until it is
+  turned off; or `turn_end`, it goes off by itself when the turn ends.
 
-### Permission
+| Call | Result |
+|------|--------|
+| `on` | `release-check is on; its instructions are in the system prompt from your next request` |
+| `on` with `turn_end` | The same, and `until this turn ends` |
+| `on`, already turned on by the model | `release-check is already on`; a different `until` replaces the old one |
+| `on`, already turned on by the user | `release-check is already on`; it stays on, whatever `until` says |
+| `off`, turned on by the model | `release-check is off from the next turn` |
+| `off`, turned on by the user | Error: `the user turned on release-check; only they can turn it off` |
+| A name that is not in the list | Error: `unknown skill NAME; see the list in the tool's description` |
+| A `SKILL.md` that no longer loads | Error with the warning of `skills.md` |
 
-`spec/config.md`, "Permissions": a new tool name `use_skill`, default
-`allow`, with patterns on the skill name (`use_skill(release-*)`).
+The tool takes a name, never a path. `on` reads `SKILL.md` again, once: the
+text the user was asked about is the text that is used. When the user turns
+on a skill the model has on, it becomes the user's and no longer goes off by
+itself.
 
-- A workspace skill (rows 2–4) always asks, like a command the built-in
-  rules mark unsafe: `--yes`, `allow` rules and an "always" answer do not
-  reach it. **(proposal)** The question names the directory, so the user
-  sees that the skill comes from the repository.
-- A project file may set `use_skill = "deny"` or add `deny` rules, never
-  `allow` (`spec/config.md`, "Project files").
+### When it applies
 
-### Limit
+- **On: from the next request.** The task needs it now. The system prompt is
+  built again with the session's skills as they are then, so a change of the
+  user that was waiting for the next turn comes along. This is the one
+  exception to "Stable prefix": the provider reads the conversation without
+  its cache once. Several calls in one answer cost this once.
+- **Off: from the next turn**, as a change by the user. Taking it out at
+  once would cost the same again, for nothing the running turn needs.
+- **`turn_end`: when the turn ends, however it ends** (done, cancelled,
+  failed, a limit). A question to the user does not end it. A queued message
+  starts a new turn, without the skill. The next turn's prompt is then a
+  different one, so its first request is read without the cache; that is why
+  it is not the default: a skill needed again in the next turn would be
+  loaded, and for a workspace skill asked about, each time.
 
-**(proposal)** At most 5 skills turned on by the model per session; then
-the tool is no longer offered, and a call in the same turn is an error
-`limit of 5 skills reached; ask the user`. Skills the user turns on do
-not count. The limit is `[skills] model_max`, 1–50, user file only.
+The section's first line becomes `These skills are on.` instead of `The user
+turned on these skills.`, for every session, so the text does not depend on
+who did it.
 
-### Prompt rebuild
+### Questions
 
-Today the system prompt is built once per turn (`spec/agent-loop.md`),
-while `spec/skills.md` says a change applies "from the next model
-request". After a successful `use_skill` the loop rebuilds the system
-prompt before its next request, with the new skill block last.
+`use_skill` is a tool name in `[permissions]`, default `allow`, with
+patterns on the skill's name: `use_skill(release-*)`.
 
-- This breaks the provider's prompt cache once per skill; the history
-  part stays cached where the provider caches by prefix after the system
-  prompt **(assumption: Anthropic's cache is prefix-based and restarts
-  at the system prompt)**.
-- The same rule then holds for a user's `/skills` change during a turn;
-  `spec/agent-loop.md` and `spec/skills.md` are made to say the same.
+- A workspace skill asks, whatever `allow` rules say: any repository can give
+  its skill a name the user has allowed. There is no "always". `--yes`
+  answers it, as any `ask`; `deny` holds.
+- The question names the skill, its directory and size, and says `comes from
+  this repository; the model will follow it as your instructions`. The
+  details show the whole text, hidden characters visible.
+- `off` never asks.
+- Project files and agent files of the repository may only make it stricter.
+  An agent can leave the tool out, as any other. A subagent (RFC 0058) starts
+  with its parent's skills and does not get the tool.
 
-Rejected: the text as the tool result (see "Alternatives").
+### Limits
 
-### Saving and display
+At most 5 skills turned on by the model are active at once, with at most
+64 KiB of text together; beyond that the call is an error that says so. As
+"off" applies from the next turn, this also bounds the prompt to 5 rebuilds a
+turn. Skills the user turned on do not count. No setting.
 
-- `skills_changed` (`spec/sessions.md`, "Persistence") gains `by:
-  "user" | "model"`; a missing field reads as `user`, so older logs load
-  unchanged. Replay and export are as today.
-- TUI notice: `skills: + release-check (model)`. The `/skills` box marks
-  a skill the model turned on with `model`; the user can turn it off
-  there as any other.
-- `sprcode chat` prints the notice; `sprcode run --report` lists the
-  skills the model turned on.
+### Saving
 
-### Security checklist
+`skills_changed` gets `by`: `user` (also when missing, as in older logs) or
+`model`, and an added skill may carry `until: "turn_end"`. The end of the turn
+writes a `skills_changed` that removes it. If the server stopped before that,
+a resume removes it. Otherwise a resume replays the event as today, and an
+import leaves it out as today.
+Undo (RFC 0045) keeps the skills the user set; those the model turned on in
+the undone turns go off.
 
-1. *Input, from which attacker:* the skill name from the model (prompt
-   injection can choose it); names and descriptions from skill files,
-   which for workspace skills come from the repository.
-2. *Writes:* the session log (`skills_changed`). It widens later steps:
-   the skill's directory becomes readable and its text an instruction of
-   the user. Guard: only found skills, workspace skills always ask, a
-   limit per session.
-3. *Child processes:* none.
-4. *Terminal output:* the name in the notice and the question, from a
-   file; cleaned by `text::safe::terminal` like other names.
-5. *Limit:* catalogue 50 skills / 8 KiB, 5 skills per session,
-   `SKILL.md` at 64 KiB as today.
-6. *Project or imported file:* a project file may only deny. An imported
-   session replays the skills it had, as today; `by: "model"` changes
-   nothing about that.
+### Display
 
-Row for `spec/security.md`, entry points: "`use_skill` | the model,
-prompt injection | only found skills; off by default; workspace skills
-always ask; limit per session".
+In the TUI the call has two lines, in place of the one-line summary, and no
+separate notice:
 
-Row for accepted risks: "A skill the user installed may be turned on by
-the model for a task the user did not mean it for. The user opted in with
-`[skills] model`; the notice shows it; `/skills` turns it off."
+```
+● Skill(security-engineer)
+  Loaded skill
+```
+
+| State | Second line |
+|-------|-------------|
+| Turned on | `Loaded skill` |
+| Turned on with `turn_end` | `Loaded skill for this turn`; its end adds no line |
+| Turned off | `Unloaded skill` |
+| Already on | `Already loaded` |
+| Waiting for the answer | `From this repository: .claude/skills/security-engineer` |
+| Denied, failed | `Denied`, or the error, in the error colour |
+
+- The marker is that of model text (`●`, `*` in ASCII). The call is never
+  grouped. `Enter` opens the details: directory, size, text.
+- The `/skills` box and the status box mark such a skill with `model`, or
+  `model, this turn`. The
+  user can turn it off there.
+- `sprcode chat` and `sprcode run` print `Skill(security-engineer): loaded`,
+  cleaned for the terminal; the run report lists the skills used.
+
+### Security
+
+The checklist of `security.md`:
+
+1. **Input and attacker:** the name, from the model, so also from injected
+   text; names, descriptions and texts of the repository's skills.
+2. **What it writes:** the session log. It widens: a text becomes an
+   instruction and a directory readable. Guards: only found skills, the real
+   path decides whose it is, workspace skills ask.
+3. **Child processes:** none.
+4. **Terminal:** names, paths and texts from files, cleaned or with hidden
+   characters visible.
+5. **Limits:** 50 skills and 8 KiB of list; 5 skills and 64 KiB active.
+6. **Project and imported files:** may only deny; imports bring no skills.
+
+With `all`, descriptions of the repository's skills are in the request before
+any question, as the text of its `AGENTS.md` is. Accepted risk: the model may
+turn on an own skill for a task the user did not mean it for. They opted in,
+the conversation shows it, and `/skills` turns it off.
 
 ## Spec changes
 
-- `spec/skills.md`: drop "The model does not choose skills itself";
-  new section "Turned on by the model": setting, catalogue, permission,
-  limit; "System prompt": the heading line becomes "These skills are
-  on." when one came from the model **(proposal)**, since "The user
-  turned on" is no longer true.
-- `spec/tools.md`: new section `use_skill`; "Display" table: `skill`.
-- `spec/agent-loop.md`, "Requests": `use_skill` among the tools offered
-  only sometimes; the system prompt is rebuilt after a skill change.
-- `spec/config.md`: `[skills] model`, `model_max`; `use_skill` in
-  `[permissions]`; project files may only deny it.
-- `spec/sessions.md`: the `by` field of `skills_changed`.
-- `spec/tui.md`, "Skills": the `(model)` notice and mark.
-- `spec/security.md`: the rows above.
+- `skills.md`: "The model does not choose skills itself" goes; new section
+  "Turned on by the model"; the first line of the prompt section.
+- `tools.md`: `use_skill`, its permission row and display.
+- `agent-loop.md`: "Stable prefix", the exception; when the tool is offered.
+- `config.md`: `[skills] model`; `use_skill` in `[permissions]`.
+- `protocol.md`, `sessions.md`: `by` and `until` in `skills_changed`.
+- `tui-conversation.md`, `tui-boxes.md`, `command-chat.md`, `command.md`: the
+  display.
+- `security.md`: the entry point and the accepted risk.
 - `readme.md`: the setting and the permission.
-
-## Testing
-
-- Config: `model` values, `model_max` range, `[skills]` in a project file
-  still rejected, `use_skill = "allow"` in a project file rejected.
-- Catalogue: not offered with `none`, without skills, or when all are
-  active; `user` leaves out workspace skills; shadowed skills left out;
-  cut at 50 skills and 8 KiB with the "more" line; control characters
-  removed.
-- Tool: unknown name; a name of a workspace skill under `user`; a
-  `SKILL.md` broken since the list was built; success writes
-  `skills_changed` with `by: "model"`.
-- Permission: a workspace skill asks under `--yes` and with an `allow`
-  rule; a project `deny` holds.
-- Limit: the sixth call fails; the tool is gone in the next turn.
-- Loop (`tests/run.rs`, fake server): the request after `use_skill` has
-  the skill block in its system prompt; the request before has not.
-- Session: resume and export/import keep the skill; an old log without
-  `by` loads.
 
 ## Implementation plan
 
-1. **Setting and permission**
+1. **Setting, permission and whose a skill is**
    - Status: todo
-   - Files: `src/config/mod.rs`, `src/config/file.rs`,
-     `src/permissions/`, `spec/config.md`
-   - Result: `[skills] model`, `model_max` and `use_skill` load and check
-   - Tests: config and permission tests above
-2. **Catalogue and tool**
+   - Files: `src/config/`, `src/permissions/`, `src/skills/mod.rs`
+   - Result: `[skills] model` and `use_skill` rules load; each found skill is
+     the user's or the workspace's by its real path.
+   - Tests: bad values; a project file with `allow`; a user directory that is
+     a link into the workspace, or lies in it; `skills.dirs` in a writable
+     extra directory.
+2. **The tool and the prompt**
    - Status: todo
-   - Files: `src/skills/mod.rs`, `src/tools/use_skill.rs`,
-     `src/tools/mod.rs`, `spec/tools.md`, `spec/skills.md`
-   - Result: the tool is offered with its list and turns a skill on
-   - Tests: catalogue and tool tests
-3. **Prompt rebuild and limit**
+   - Files: `src/tools/use_skill.rs` (new), `src/tools/mod.rs`, `src/turn/`,
+     `src/session/mod.rs`, `src/events/mod.rs`
+   - Result: the model turns skills on and off.
+   - Tests: with the scripted provider: the next request has the text, the
+     tools stay the same; off applies from the next turn; two calls, one
+     rebuild; each row of the results table; `turn_end` with a turn that is
+     done, cancelled and failed, with a queued message, after a restart in
+     the turn, and with a skill the user turned on meanwhile; the list's
+     limits and a list with nothing to offer; the sixth skill; 64 KiB; a
+     workspace skill asks with an `allow` rule and is loaded with the text that was shown although
+     the file changed; `deny`; a log without `by`; resume and import.
+3. **Display**
    - Status: todo
-   - Files: `src/agent/`, `spec/agent-loop.md`
-   - Result: the next request carries the skill; the limit holds
-   - Tests: loop tests in `tests/run.rs`
-4. **Event, notice, box**
+   - Files: `src/tui/`, `src/text/`, `src/command/`
+   - Result: the two lines, the marks, chat and run output.
+   - Tests: frame snapshots of each state, in ASCII too; an escape sequence
+     in a description.
+4. **Docs and security review**
    - Status: todo
-   - Files: `src/session/`, `src/tui/`, `src/command/chat.rs`,
-     `spec/sessions.md`, `spec/tui.md`
-   - Result: `by: "model"` saved and shown
-   - Tests: session and TUI tests
-5. **Security and readme**
-   - Status: todo
-   - Files: `spec/security.md`, `readme.md`, `todo.md`
-   - Result: rows and documentation in place
-   - Tests: `ci/check.sh`, `ci/test.sh`
+   - Files: the spec files above, `readme.md`, `CHANGELOG.md`, `todo.md`
+   - Result: the specification says what is built; the change is checked with
+     the `security-engineer` skill.
+   - Tests: none.
 
 ## Alternatives
 
-- **The skill text as the tool result.** No prompt change and no cache
-  break. Rejected as in RFC 0023: the user cannot turn it off, trimming
-  of old results (RFC 0008) would drop it, and a result is data, not an
-  instruction (`spec/agent-loop.md`, "System prompt").
-- **The catalogue in the system prompt.** Same tokens, but it changes
-  the prompt when skills on disk change; in the tool description it is
-  built with the tools and goes away with them.
-- **On by default for user skills.** Less setup, but every user pays for
-  the list and sees the model act on skills they installed for another
-  agent. Can be changed later without a format change.
-- **The model may also turn skills off.** Saves context in long sessions,
-  but a skill the user chose could vanish behind their back; left to the
-  user.
-- **Ask for every skill.** Safer, but for the user's own skills the
-  question adds little; `use_skill = "ask"` gives it to who wants it.
+- **The text as the tool result**, as Claude Code does. It keeps the cache,
+  but the skill cannot be turned off, trimming old results (RFC 0008) would
+  drop it, and the prompt tells the model that results are data, not
+  instructions.
+- **Two tools, `load_skill` and `unload_skill`.** Clearer names, but the
+  second tool is paid for in every request and rarely used.
+- **Always off at the end of the turn.** No parameter, but work on one task
+  often takes several turns, and each would load the skill again.
+- **The list in the system prompt.** The same tokens; in the tool it goes
+  away with the tool.
+- **The model may turn off any skill.** Text from a web page or a file could
+  then make it drop a skill the user relies on.
+- **Ask for every skill.** Adds little for the user's own skills;
+  `use_skill = "ask"` gives it to those who want it.
 
-## Open questions
+## Decided
 
-1. Default of `[skills] model`: `none` **(proposal)** or `user`?
-2. Catalogue bounds: 50 skills, 8 KiB, 300 characters per description
-   **(proposal)**.
-3. Limit per session: 5 **(proposal)**, and whether it is a setting.
-4. Agents (RFC 0036, draft): does an agent's session get the tool, and
-   may an agent file limit which skills it offers?
-5. Heading of the prompt section once the model turned a skill on.
+By the user, on 2026-12-19:
+
+1. `[skills] model` is `none` by default: a new release changes nothing.
+2. The model turns off only skills it turned on itself.
+3. A skill stays on after the turn unless the model says `turn_end`.

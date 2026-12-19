@@ -19,6 +19,7 @@ mod move_file;
 mod output;
 mod question;
 mod read_file;
+pub mod record;
 pub mod report;
 mod run_command;
 mod search_files;
@@ -46,6 +47,8 @@ use crate::provider::ToolSpec;
 pub use ask_user::{AskOption, AskQuestion, UserAnswer};
 pub use output::{FULL_BYTES, ImagesMade, ToolOutput, cut_for_model, group};
 pub use question::{Details, PathDetails, Text};
+pub(crate) use text::write_atomic;
+pub use tree::MAX_ENTRIES;
 
 /// The name the TUI shows for a tool call: the short label of a built-in
 /// tool (`edit` for `edit_file`), else the name itself.
@@ -73,6 +76,8 @@ pub struct Env {
     pub jobs: Arc<jobs::Jobs>,
     /// The image model; `None` without `generate_image` (RFC 0047).
     pub images: Option<Arc<generate_image::ImageEnv>>,
+    /// Keeps what the file tools change, for undo (RFC 0045).
+    pub record: record::Recording,
 }
 
 impl Env {
@@ -156,21 +161,43 @@ impl PreparedCall {
             }
             Op::Edit(op) => {
                 let path = op.path.clone();
-                let output = blocking(move || op.run()).await;
+                let record = env.record.clone();
+                let output = blocking(move || op.run(&record)).await;
                 with_diagnostics(env, &path, output).await
             }
             Op::Write(op) => {
                 let path = op.path.clone();
-                let output = blocking(move || op.run()).await;
+                let record = env.record.clone();
+                let output = blocking(move || op.run(&record)).await;
                 with_diagnostics(env, &path, output).await
             }
             Op::Run(op) => op.run(env, cancel, progress).await,
             Op::Lsp(op) => op.run(env, cancel).await,
-            Op::Move(op) => blocking(move || op.run()).await,
-            Op::Delete(op) => blocking(move || op.run()).await,
+            Op::Move(op) => {
+                let record = env.record.clone();
+                blocking(move || op.run(&record)).await
+            }
+            Op::Delete(op) => {
+                let record = env.record.clone();
+                blocking(move || op.run(&record)).await
+            }
             Op::Fetch(op) => op.run(env, cancel).await,
             Op::Image(op) => op.run(env, cancel).await,
         }
+    }
+
+    /// Why undo could not put back what the call changes, for its question:
+    /// `412.0 MB` (RFC 0045).
+    pub fn not_undone(&self, env: &Env) -> Option<String> {
+        let change = match &self.op {
+            Op::Edit(op) => op.change(),
+            Op::Write(op) => op.change(),
+            Op::Move(op) => op.change(),
+            Op::Delete(op) => op.change(),
+            Op::Image(op) => return op.refuses(&env.record),
+            _ => return None,
+        };
+        env.record.refuses(change)
     }
 
     /// For an `lsp` call: whether its server may be used, or what to ask

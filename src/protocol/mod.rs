@@ -5,12 +5,15 @@
 mod stats;
 #[cfg(test)]
 mod tests;
+mod undo;
 
 pub use stats::{
     AnswerCounts, ClientInfo, DayTokens, DirInfo, GitStatus, GlobalStats, GlobalTotals,
     InstructionsStatus, LimitsInfo, ModelStatus, ModelTotals, Range, RunningTurn, SessionCounts,
     SessionStatus, Stats, ToolCounts, TurnCounts,
 };
+
+pub use undo::{UndoFailure, UndoPlan};
 
 use std::path::PathBuf;
 
@@ -23,14 +26,22 @@ use crate::events::{Answer, Question, SessionEvent, State};
 /// The protocol version; a new message or event kind needs a new one.
 /// Programs released apart from `sprcode` speak a bridge version instead
 /// (RFC 0055).
-pub const VERSION: u32 = 21;
+pub const VERSION: u32 = 22;
 
 /// The bridge versions this server speaks (RFC 0055).
 pub const BRIDGES: &[u32] = &[1];
 
 /// The features this server has, for clients that check them instead of
 /// the protocol version (RFC 0055).
-pub const FEATURES: &[&str] = &["seq", "client_id", "watch", "labels", "mcp", "instructions"];
+pub const FEATURES: &[&str] = &[
+    "seq",
+    "client_id",
+    "watch",
+    "labels",
+    "mcp",
+    "instructions",
+    "undo",
+];
 
 /// The longest message accepted, in bytes.
 pub const MAX_LINE: usize = 16 << 20;
@@ -318,6 +329,20 @@ pub enum Request {
     Instructions {
         session: String,
     },
+    /// What undoing the last turns would do (RFC 0045). Answered with
+    /// `undo_plan`; nothing is changed.
+    UndoPlan {
+        session: String,
+        #[serde(default = "one", skip_serializing_if = "is_one")]
+        turns: u64,
+    },
+    /// Does what a plan says. Answered with `undone`, or with a new
+    /// `undo_plan` that is `stale` when something changed since.
+    UndoApply {
+        session: String,
+        /// The `id` of the plan.
+        plan: String,
+    },
     /// Starts or stops the server-wide notices of all sessions' states and
     /// questions (RFC 0055). Turning it on first sends the whole state;
     /// the response comes after it.
@@ -407,6 +432,14 @@ where
 
 fn is_zero(n: &usize) -> bool {
     *n == 0
+}
+
+fn one() -> u64 {
+    1
+}
+
+fn is_one(n: &u64) -> bool {
+    *n == 1
 }
 
 fn is_false(b: &bool) -> bool {
@@ -542,6 +575,17 @@ pub enum Payload {
         text: Option<String>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         files: Vec<crate::context::instructions::FileInfo>,
+    },
+    /// After `undo_plan`, and after an `undo_apply` that came too late.
+    UndoPlan(Box<UndoPlan>),
+    /// After `undo_apply`: the message of the first undone turn.
+    Undone {
+        text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        images: Vec<Upload>,
+        /// What was not put back.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        failed: Vec<UndoFailure>,
     },
     /// The language servers, after `lsp_status`, `lsp_restart`, `lsp_stop`.
     Lsp {
@@ -1226,6 +1270,8 @@ pub const COMMANDS: &[&str] = &[
     "mcp_restart",
     "mcp_stop",
     "stop_command",
+    "undo_plan",
+    "undo_apply",
     "background",
     "instructions",
     "watch",

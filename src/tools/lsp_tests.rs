@@ -112,6 +112,7 @@ impl Fixture {
             workspace: Arc::new(workspace),
             lsp: Some(Arc::new(lsp)),
             jobs: Arc::default(),
+            record: Default::default(),
             images: None,
         };
         Fixture {

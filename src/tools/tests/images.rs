@@ -371,3 +371,30 @@ async fn for_the_user_it_asks_nothing_but_keeps_the_rules() {
         "nothing is paid for a refused path"
     );
 }
+
+/// Undo can put back what an image replaced (RFC 0045).
+#[tokio::test]
+async fn what_it_replaces_is_recorded() {
+    use crate::session::snapshot::{Kind, Old, Snapshot, Snapshots};
+    let (mut f, _) = openai(FakeImages::new(vec![answer(vec![png(64)])]));
+    let store = Arc::new(Snapshots::new(
+        &f.env.workspace.root().join("../session"),
+        None,
+    ));
+    f.env.record = crate::tools::record::Recording::new(store.clone());
+    store.begin(Snapshot::new(1, 0, 0, "go".into(), Vec::new(), 0));
+    f.write("a.png", "old");
+    let arguments = json!({"prompt": "x", "path": "a.png", "overwrite": true});
+    let call = f.ready("generate_image", arguments);
+    let out = call.run(&f.env, CancellationToken::new()).await;
+    assert!(!out.is_error, "{}", out.text);
+    let snapshot = store.list().remove(0);
+    let Kind::Write {
+        old: Old::File { hash, .. },
+        ..
+    } = &snapshot.changes[0].kind
+    else {
+        panic!("{snapshot:?}");
+    };
+    assert_eq!(store.blob(hash).unwrap(), b"old");
+}

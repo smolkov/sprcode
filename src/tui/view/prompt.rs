@@ -98,6 +98,13 @@ fn choices(out: &mut Vec<Line<'static>>, prompt: &Prompt, width: usize, look: &L
                 head.push((format!("{summary}  "), look.styles.text));
                 head.push((format!("asks: {}", p.reason_text), look.styles.dim));
             }
+            if let Some(why) = &p.not_undone {
+                out.extend(plain(
+                    &format!("cannot be undone: {why}"),
+                    width,
+                    look.styles.warning,
+                ));
+            }
             for choice in &question.choices {
                 let label = match choice {
                     Choice::Allow => "[y] yes",

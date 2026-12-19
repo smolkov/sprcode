@@ -33,6 +33,7 @@ The input editor, the command list and the commit dialog. Part of the [TUI](tui.
 | `/skills [NAME]` | Choose the session's skills in the skills box; with a name, turn that skill on or off. See [Skills](tui-boxes.md#skills). |
 | `/agent [NAME]`, `/agents` | Choose the session's agent in the agent box; with a name, set that agent. `/agents running` opens the box on its Running tab: every running session, with what it does now. See [Agents](tui-boxes.md#agents). |
 | `/background` | Open the background box: the session's background commands and what they print. See [Background commands](tui-boxes.md#background-commands). |
+| `/undo [N]` | Show what undoing the last turn, or the last `N`, would do, and do it after `Enter`. See [Undo](tui-boxes.md#undo). |
 | `/lsp` | Open the language server box: the servers of the sprcode server, their state and the sessions using them; restart or stop one. See [Language servers](tui-boxes.md#language-servers). |
 | `/mcp` | Open the status box on its MCP tab: the MCP servers of the user file, their processes, tools and state; restart or stop one (RFC 0057). See [MCP tab](tui-status.md#mcp-tab). |
 | `/settings` | Open the settings box: the `[tui]` settings, changed with a preview and saved into the user file. See [Settings](tui-settings.md#settings). |

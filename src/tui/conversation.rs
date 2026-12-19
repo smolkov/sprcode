@@ -136,6 +136,9 @@ pub struct Conversation {
     pub entries: Vec<Entry>,
     /// Messages sent whose `user_message` event has not come yet.
     pub queued: Vec<String>,
+    /// Undone messages that were not put into the input (RFC 0045): the
+    /// message history has them.
+    pub recalled: Vec<String>,
     /// Given to new entries; see [`Entry`].
     pub stamp: Option<String>,
     /// `tui.tool_output_lines`; 0 = no limit.
@@ -168,6 +171,7 @@ impl Conversation {
             look,
             entries: Vec::new(),
             queued: Vec::new(),
+            recalled: Vec::new(),
             stamp: None,
             limit,
             preview,
@@ -258,6 +262,29 @@ impl Conversation {
     pub fn user(&mut self, text: &str) {
         self.unqueue(text);
         self.push(Kind::User(text.to_owned()));
+    }
+
+    /// Forgets the last `turns` turns (RFC 0045): everything from their
+    /// first message on.
+    pub fn drop_turns(&mut self, turns: usize) {
+        let start = self
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| matches!(e.kind, Kind::User(_)))
+            .map(|(i, _)| i)
+            .rev()
+            .take(turns)
+            .last();
+        let Some(start) = start else { return };
+        self.entries.truncate(start);
+        self.calls.retain(|_, at| *at < start);
+        self.open_text = None;
+        self.tops.clear();
+        self.places.clear();
+        // Laid out again: the rows after the cut are gone.
+        self.width = 0;
+        self.regroup();
     }
 
     pub fn unqueue(&mut self, text: &str) {
@@ -907,6 +934,7 @@ impl Conversation {
                 Kind::User(text) => Some(text.clone()),
                 _ => None,
             })
+            .chain(self.recalled.iter().cloned())
             .chain(self.queued.iter().cloned())
             .collect()
     }

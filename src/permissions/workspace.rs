@@ -317,7 +317,7 @@ impl Workspace {
 /// and `..` are removed, and parts that do not exist yet are added as they
 /// are. A link that points to a missing file is followed to where it points,
 /// because writing through it would create that file.
-fn resolve_path(path: &Path) -> PathBuf {
+pub fn resolve_path(path: &Path) -> PathBuf {
     resolve_depth(path, 0)
 }
 

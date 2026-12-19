@@ -174,6 +174,11 @@ whether it is in the workspace or in an `extra_dirs` entry.
 | `lsp` | The path (none for `workspace_symbols` without one), the operation, the server's name and its project root. |
 | `lsp_start` (starting a language server, see [lsp](tools-lsp.md#lsp)) | The server's name, its command, its project root (the working directory, with `~`), and its extra environment variables. |
 
+When undo could not put back what a file tool overwrites or deletes (a file
+over 8 MiB, more than a session may save), the question has a line `cannot
+be undone: 412.0 MB` (`not_undone` in the details; see
+[`sessions.md`](sessions.md#undo)).
+
 For `run_command`, the parts that ask are marked, so the user sees which part
 of `cargo build && ./deploy.sh` needs the answer. The proposals for "always"
 cover only those parts.

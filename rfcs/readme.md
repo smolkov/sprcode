@@ -109,10 +109,10 @@ Sections that do not apply may be left out.
 | [0038](0038-project-instructions.md) | Project instructions | done |
 | [0039](0039-automatic-updates.md) | Automatic updates | draft |
 | [0041](0041-cheaper-tools.md) | Cheap tools: tree listings, match ranges, symbol outlines | draft |
-| [0042](0042-model-loads-skills.md) | The model turns on skills | draft |
+| [0042](0042-model-loads-skills.md) | The model turns skills on and off | accepted |
 | [0043](0043-grouped-tool-calls.md) | Grouped tool calls | done |
 | [0044](0044-agent-module-refactoring.md) | Refactoring the agent module | done |
-| [0045](0045-undo.md) | Undo: snapshots of the conversation and the files | draft |
+| [0045](0045-undo.md) | Undo: snapshots of the conversation and the files | done |
 | [0046](0046-missing-tools.md) | Missing tools: task list, several edits, move and delete, fetch, background commands | done |
 | [0047](0047-image-generation.md) | Images from text: the `generate_image` tool | done |
 | [0048](0048-security-review-three.md) | Third security review: imports, expanded words, `find` writes, bounded reads, skill order | done |

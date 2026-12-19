@@ -266,6 +266,7 @@ fn permission() -> Question {
                 vec!["edit_file(src/**)".to_owned()],
             ],
             text: None,
+            not_undone: None,
         })),
     }
 }
@@ -360,6 +361,7 @@ mod sessions;
 mod settings;
 mod status;
 mod tasks;
+mod undo;
 
 #[allow(unused_imports)]
 use activity::*;

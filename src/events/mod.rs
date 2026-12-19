@@ -237,6 +237,20 @@ pub enum SessionEvent {
     TodoChanged {
         items: Vec<crate::tools::todo::Task>,
     },
+    /// The last turns were undone (RFC 0045): clients drop their entries.
+    /// The log keeps them, before this.
+    Undone {
+        /// How many turns, of those not undone before.
+        turns: u64,
+        /// The number of the first of them.
+        first: u64,
+        /// The message of that turn.
+        text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        images: Vec<crate::image::Numbered>,
+        /// The size of the context before it.
+        context_tokens: u64,
+    },
     Renamed {
         name: String,
     },
@@ -253,6 +267,14 @@ pub enum SessionEvent {
 /// The notice for a `retry` event: `retrying (2/3): rate limited`.
 pub fn retry_text(attempt: u32, max: u32, reason: &str) -> String {
     format!("retrying ({attempt}/{max}): {reason}")
+}
+
+/// The line for an `undone` event: `undone: the last 2 turns`.
+pub fn undone_text(turns: u64) -> String {
+    match turns {
+        1 => "undone: the last turn".to_owned(),
+        n => format!("undone: the last {n} turns"),
+    }
 }
 
 /// Where the loop sends its events. Sending never blocks for long; events

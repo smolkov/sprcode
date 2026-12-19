@@ -12,6 +12,7 @@ use crate::permissions::{Resolved, path_proposals};
 use super::output::{ToolOutput, plural};
 use super::question::{Details, PathDetails, Text};
 use super::read_file::file_error;
+use super::record::{Change, Recording};
 use super::text::{is_binary, line_at, write_atomic};
 use super::{Call, Env, Failure, Op as AnyOp};
 
@@ -339,15 +340,26 @@ fn squash(text: &str) -> String {
 }
 
 impl Op {
-    pub fn run(self) -> ToolOutput {
+    pub(super) fn change(&self) -> Change<'_> {
+        Change::Write {
+            path: &self.path.abs,
+            dirs: &[],
+        }
+    }
+
+    pub fn run(self, record: &Recording) -> ToolOutput {
         let shown = self.path.display();
         match fs::read(&self.path.abs) {
             Ok(now) if now == self.original => {}
             _ => return ToolOutput::error("file changed while waiting for permission"),
         }
         let keep = fs::metadata(&self.path.abs).ok().map(|m| m.permissions());
+        record.before(Tool::EditFile, self.change());
         match write_atomic(&self.path.abs, self.new_content.as_bytes(), keep) {
-            Ok(()) => ToolOutput::ok(self.result),
+            Ok(()) => {
+                record.wrote(&self.path.abs, self.new_content.as_bytes());
+                ToolOutput::ok(self.result)
+            }
             Err(e) => ToolOutput::error(format!("{shown}: {e}")),
         }
     }

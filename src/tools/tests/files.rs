@@ -257,3 +257,22 @@ fn always_allows_the_call() {
     assert_eq!(call.proposals[0], ["delete_file(src/a.rs)"]);
     assert!(call.accept_rules(&f.env, &call.proposals[0]).is_ok());
 }
+
+/// RFC 0045: what lies above the state directory cannot be moved or
+/// deleted with it, and a search leaves it out.
+#[tokio::test]
+async fn the_state_directory_stays() {
+    let mut f = Fixture::with("[permissions.allow]\nread = [\"**\"]\nedit = [\"**\"]\n");
+    f.write("state/sprcode/sessions/1/history.jsonl", "needle");
+    f.write("state/other.txt", "needle");
+    let mut permissions = (*f.env.permissions).clone();
+    permissions.deny_state(&f.root().join("state/sprcode"));
+    f.env.permissions = std::sync::Arc::new(permissions);
+    let found = f.ok("search_files", json!({"pattern": "needle"})).await;
+    assert!(found.contains("state/other.txt"), "{found}");
+    assert!(!found.contains("history.jsonl"), "{found}");
+    let why = f.denied("delete_file", json!({"path": "state", "recursive": true}));
+    assert!(why.contains("saved sessions"), "{why}");
+    let why = f.denied("move_file", json!({"from": "state", "to": "away"}));
+    assert!(why.contains("saved sessions"), "{why}");
+}

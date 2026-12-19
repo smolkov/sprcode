@@ -8,7 +8,10 @@ pub mod git;
 pub mod global;
 mod outbox;
 mod questions;
+pub mod snapshot;
 pub mod store;
+pub mod undo;
+mod undoing;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
@@ -34,6 +37,7 @@ use questions::{Pending, Questions};
 
 pub use outbox::{ClientId, MAX_QUEUED, Outbox, OutboxReceiver};
 pub use store::{Meta, Store};
+pub use undoing::{Applied, Undone, checker};
 
 const GONE: &str = "the session has ended";
 
@@ -56,6 +60,8 @@ pub struct Spec {
     pub meta: Meta,
     /// Where it is saved; `None` keeps it in memory only.
     pub store: Option<Store>,
+    /// What undo needs (RFC 0045), with `store`; `agent` records into it.
+    pub snapshots: Option<Arc<snapshot::Snapshots>>,
     /// With its history and session rules, if resumed.
     pub agent: Runner,
     /// The event log so far, if resumed.
@@ -106,6 +112,15 @@ enum Msg {
     },
     Jobs {
         reply: oneshot::Sender<Background>,
+    },
+    /// What undoing the last turns would do (RFC 0045).
+    UndoPlan {
+        turns: u64,
+        reply: oneshot::Sender<Result<crate::protocol::UndoPlan, String>>,
+    },
+    UndoApply {
+        plan: String,
+        reply: oneshot::Sender<Result<Applied, String>>,
     },
     Attach {
         outbox: Outbox,
@@ -368,6 +383,20 @@ impl SessionHandle {
         rx.await.ok()
     }
 
+    /// What undoing the last `turns` turns would do (RFC 0045).
+    pub async fn undo_plan(&self, turns: u64) -> Result<crate::protocol::UndoPlan, String> {
+        let (reply, rx) = oneshot::channel();
+        self.send(Msg::UndoPlan { turns, reply })?;
+        rx.await.unwrap_or_else(|_| Err(GONE.to_owned()))
+    }
+
+    /// Does what the plan says; returns once it is done.
+    pub async fn undo_apply(&self, plan: String) -> Result<Applied, String> {
+        let (reply, rx) = oneshot::channel();
+        self.send(Msg::UndoApply { plan, reply })?;
+        rx.await.unwrap_or_else(|_| Err(GONE.to_owned()))
+    }
+
     pub async fn report(&self) -> Option<Report> {
         let (reply, rx) = oneshot::channel();
         self.send(Msg::Report { reply }).ok()?;
@@ -469,6 +498,13 @@ struct Actor {
     id: u64,
     meta: Meta,
     store: Option<Store>,
+    snapshots: Option<Arc<snapshot::Snapshots>>,
+    /// The last plan shown, and how many were made.
+    undo_plan: Option<undo::Plan>,
+    undo_plans: u64,
+    /// Undo requests that came between the last event of a turn and the
+    /// end of its task.
+    deferred: Vec<Msg>,
     /// Writing failed last time; said once until it works again.
     save_failed: bool,
     model_handle: ModelHandle,
@@ -533,7 +569,11 @@ impl Actor {
         agent.set_instructions_seen(crate::events::last_instructions(&spec.log));
         let instructions = agent.instructions();
         let jobs = agent.env().jobs.clone();
-        let tools_env = agent.env().clone();
+        let tools_env = crate::tools::Env {
+            // `/image-gen` is not a part of a turn.
+            record: crate::tools::record::Recording::default(),
+            ..agent.env().clone()
+        };
         jobs.continue_after(crate::tools::jobs::last_started(&spec.log));
         // The skills of the log, with the text saved there.
         let skills = crate::events::active_skills(&spec.log);
@@ -571,6 +611,10 @@ impl Actor {
             id: spec.id,
             meta,
             store: spec.store,
+            snapshots: spec.snapshots,
+            undo_plan: None,
+            undo_plans: 0,
+            deferred: Vec::new(),
             save_failed: false,
             model_handle: agent.model(),
             skills_handle,
@@ -638,7 +682,13 @@ impl Actor {
                 }
                 Wake::TurnDone(done) => {
                     self.turn = None;
-                    self.turn_done(*done)
+                    let mut flow = self.turn_done(*done);
+                    for msg in std::mem::take(&mut self.deferred) {
+                        if matches!(flow, Flow::Go) {
+                            flow = self.handle_undo(msg).await;
+                        }
+                    }
+                    flow
                 }
                 Wake::GitDone(done) => {
                     self.git.done(done);
@@ -655,8 +705,30 @@ impl Actor {
         }
     }
 
+    /// Handles `undo_plan` and `undo_apply`.
+    async fn handle_undo(&mut self, msg: Msg) -> Flow {
+        match msg {
+            Msg::UndoPlan { turns, reply } => {
+                let _ = reply.send(self.undo_plan(turns).await);
+            }
+            Msg::UndoApply { plan, reply } => {
+                let _ = reply.send(self.undo_apply(&plan).await);
+            }
+            _ => {}
+        }
+        Flow::Go
+    }
+
     async fn handle(&mut self, msg: Msg) -> Flow {
         match msg {
+            // The clients see `idle` a moment before the task has ended.
+            msg @ (Msg::UndoPlan { .. } | Msg::UndoApply { .. }) => {
+                if self.turn.is_some() && self.state == State::Idle {
+                    self.deferred.push(msg);
+                } else {
+                    return self.handle_undo(msg).await;
+                }
+            }
             Msg::Attach {
                 outbox,
                 answers,
@@ -1158,7 +1230,12 @@ impl Actor {
 
     fn handle_ask(&mut self, msg: AskMsg) {
         match msg {
-            AskMsg::SaveFailed(e) => self.save_failed(&e),
+            AskMsg::SaveFailed(e) => {
+                if let Some(snapshots) = &self.snapshots {
+                    snapshots.turn_off();
+                }
+                self.save_failed(&e);
+            }
             AskMsg::Ask { question, reply } => self.questions.ask(question, reply),
             AskMsg::Rejected { question, message } => self.questions.rejected(&question, message),
         }
@@ -1179,11 +1256,18 @@ impl Actor {
         };
         self.meta.turns += 1;
         self.save_meta();
+        let snapshot = self.snapshot(&input);
         let cancel = CancellationToken::new();
         let sink = self.sink.clone();
         let asker = self.asker.clone();
         let token = cancel.clone();
         let join = tokio::spawn(async move {
+            if let Some((snapshots, snapshot)) = snapshot {
+                let begun = tokio::task::spawn_blocking(move || snapshots.begin(snapshot));
+                if let Err(e) = begun.await {
+                    tracing::error!("no snapshot of the turn: {e}");
+                }
+            }
             agent.run_turn(input, &sink, asker.as_ref(), token).await;
             agent
         });

@@ -27,6 +27,7 @@ mod bridge_sessions;
 mod connection;
 mod git;
 mod mcp;
+mod undo;
 
 const CONFIG: &str = r#"
 default_model = "fake/one"
@@ -185,7 +186,7 @@ impl Fixture {
     }
 
     fn sessions_dir(&self) -> PathBuf {
-        self.dir.join("saved")
+        self.dir.join("state/saved")
     }
 
     async fn client(&self, name: &str, answers: bool) -> Client {
@@ -264,7 +265,7 @@ fn options(
     });
     Options {
         dir: dir.to_path_buf(),
-        sessions_dir: dir.join("saved"),
+        sessions_dir: dir.join("state/saved"),
         idle,
         reload_every: Duration::from_millis(50),
         load: LoadOptions {
@@ -641,13 +642,21 @@ async fn detach_and_replay() {
 #[tokio::test]
 async fn messages_are_queued() {
     let script = Script::new(vec![Step::Hang, say("second")]);
-    let fx = Fixture::start(vec![script]).await;
+    let fx = Fixture::start(vec![script.clone()]).await;
     let mut c = fx.client("tui", true).await;
     new_session(&mut c, &fx.ws, Some("s")).await;
     attach(&mut c, "s").await;
     send(&mut c, "s", "one").await;
     send(&mut c, "s", "two").await;
     assert_eq!(c.list().await.unwrap()[0].queued, 1);
+    // The first turn has to take the hanging step before it is cancelled.
+    tokio::time::timeout(WAIT, async {
+        while script.requests.lock().unwrap().is_empty() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .unwrap();
     c.request(Request::Cancel {
         session: "s".into(),
     })
@@ -857,7 +866,14 @@ async fn idle_exit() {
 async fn config_reload() {
     let fx = Fixture::start(vec![]).await;
     let mut c = fx.client("tui", true).await;
-    fs::write(&fx.config, "default_model = 3\n").unwrap();
+    // Replaced at once: the server may look at the file at any time, and
+    // would reject one that is still empty.
+    let replace = |text: &str| {
+        let new = fx.config.with_extension("new");
+        fs::write(&new, text).unwrap();
+        fs::rename(&new, &fx.config).unwrap();
+    };
+    replace("default_model = 3\n");
     let Notice::ConfigRejected { errors } = notice(&mut c).await else {
         panic!("not rejected");
     };
@@ -869,7 +885,7 @@ async fn config_reload() {
         "[providers.fake.models.two]",
         "[providers.fake.models.three]",
     );
-    fs::write(&fx.config, three).unwrap();
+    replace(&three);
     assert_eq!(notice(&mut c).await, Notice::ConfigReloaded);
     let created = c
         .request(Request::New {
@@ -1201,7 +1217,7 @@ async fn idle_exit_with_saved_sessions() {
         .unwrap()
         .unwrap()
         .unwrap();
-    assert_eq!(store::list(&fx.dir.join("saved")).len(), 1);
+    assert_eq!(store::list(&fx.dir.join("state/saved")).len(), 1);
 }
 
 /// An answer that reports its tokens.

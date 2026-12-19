@@ -521,6 +521,13 @@ impl Permissions {
         out
     }
 
+    /// Keeps the file tools out of `sprcode`'s state directory (RFC 0045):
+    /// saved sessions and the copies undo keeps. `builtin_except` does not
+    /// lift it. `state` is resolved, as the paths it is compared with are.
+    pub fn deny_state(&mut self, state: &Path) {
+        self.builtin.extend(state_rule(state));
+    }
+
     /// From the user file.
     pub(crate) fn from_user(
         ctx: FileCtx<'_>,
@@ -694,6 +701,10 @@ const BUILTIN_MESSAGE: &str = "this file usually holds secrets and is not shown 
 const GIT_MESSAGE: &str = "files in .git change how git runs; use git commands instead, \
      or ask the user.";
 
+/// The message of the built-in rule for the state directory.
+const STATE_MESSAGE: &str = "sprcode keeps its saved sessions there; they are not for the \
+     model.";
+
 /// The message of the built-in asks for command options.
 const OPTION_MESSAGE: &str = "this option runs another command";
 
@@ -786,6 +797,32 @@ pub fn builtin_rules_except(extra: Vec<Pattern>, lifted: &[String]) -> Vec<Rule>
         });
     }
     rules
+}
+
+/// The built-in `deny` rule for the state directory, for every tool that
+/// reads or writes files. `None` only for a path that is no pattern.
+fn state_rule(state: &Path) -> Option<Rule> {
+    let dir = crate::permissions::resolve_path(state);
+    let pattern = PathPattern::parse(&crate::permissions::below(&dir, false), None).ok()?;
+    let mut tools = tools_named("read").unwrap_or_default();
+    for tool in tools_named("edit")
+        .unwrap_or_default()
+        .into_iter()
+        .chain([Tool::GenerateImage])
+    {
+        if !tools.contains(&tool) {
+            tools.push(tool);
+        }
+    }
+    Some(Rule {
+        action: Action::Deny,
+        tools,
+        label: "read, edit".to_owned(),
+        patterns: vec![Pattern::Path(pattern)],
+        except: Vec::new(),
+        message: Some(STATE_MESSAGE.to_owned()),
+        source: Source::BuiltIn,
+    })
 }
 
 /// The built-in `deny` rules for well-known secret files, with `extra`

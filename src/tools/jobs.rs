@@ -621,6 +621,18 @@ fn now_ms() -> u64 {
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
 }
 
+fn started_number(result: &str) -> Option<u32> {
+    let rest = result.strip_prefix("started bg")?;
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse::<u32>().ok()
+}
+
+/// The id of the background command that a `run_command` with this result
+/// started.
+pub fn started_id(result: &str) -> Option<String> {
+    started_number(result).map(|n| format!("bg{n}"))
+}
+
 /// The highest `bgN` that a `run_command` result in `log` started.
 pub fn last_started(log: &[crate::events::SessionEvent]) -> u32 {
     log.iter()
@@ -630,11 +642,7 @@ pub fn last_started(log: &[crate::events::SessionEvent]) -> u32 {
             }
             _ => None,
         })
-        .filter_map(|result| {
-            let rest = result.text.strip_prefix("started bg")?;
-            let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
-            digits.parse::<u32>().ok()
-        })
+        .filter_map(|result| started_number(&result.text))
         .max()
         .unwrap_or(0)
 }

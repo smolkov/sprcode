@@ -244,6 +244,10 @@ impl Run {
                 }
             }
         }
+        let mut permissions = config.permissions.clone();
+        if let Some(state) = ctx.paths.state.as_deref() {
+            permissions.deny_state(state);
+        }
         let children = crate::child::Children::from_config(
             &config,
             options.env.home.as_deref(),
@@ -296,11 +300,12 @@ impl Run {
                 .map(Arc::new),
                 env: Env {
                     jobs: Arc::default(),
+                    record: Default::default(),
                     images: crate::tools::generate_image::ImageEnv::from_config(
                         &config,
                         &ctx.startup,
                     ),
-                    permissions: Arc::new(config.permissions.clone()),
+                    permissions: Arc::new(permissions),
                     session: Arc::new(SessionRules::default()),
                     workspace: Arc::new(workspace),
                     lsp: Some(Arc::new(LspEnv::new(

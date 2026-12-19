@@ -80,6 +80,9 @@ long as the command line names the variable nowhere else (no
 `TMPDIR=…`, no `export`); otherwise it is only known when the command
 runs, and asks.
 
+Undo does not take back what a command did; its plan names the commands that
+ran (see [`sessions.md`](sessions.md#undo)).
+
 ## Background commands
 
 `run_command` with `background: true` starts a command that goes on after

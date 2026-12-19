@@ -88,7 +88,9 @@ impl Runner {
 
             let (provider, model, model_name) = self.model.get_named();
             let images = model.images && !self.refused_images.contains(&model_name);
-            let messages = self.history.for_request(&self.history_settings);
+            // For the window of this request's model.
+            let settings = self.history_settings.for_window(model.context_window);
+            let messages = self.history.for_request(&settings);
             let sent_images = images && has_images(&messages);
             let request = Request {
                 model: model.id.clone(),

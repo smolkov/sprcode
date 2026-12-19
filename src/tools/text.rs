@@ -3,6 +3,7 @@
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Write};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -31,7 +32,8 @@ pub fn line_at(text: &str, offset: usize) -> usize {
 
 /// Writes a file through a temporary file in the same directory and a
 /// rename, so it is never left half written. `keep` gives the permissions
-/// of the file being replaced.
+/// of the file being replaced; until they are set, only the user can read
+/// the temporary file, so a private file is never open to others.
 pub fn write_atomic(path: &Path, data: &[u8], keep: Option<fs::Permissions>) -> io::Result<()> {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let dir = path.parent().unwrap_or(Path::new("."));
@@ -42,7 +44,7 @@ pub fn write_atomic(path: &Path, data: &[u8], keep: Option<fs::Permissions>) -> 
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
     let tmp: PathBuf = dir.join(format!(".{name}.sprcode-{}-{n}.tmp", std::process::id()));
     let result = (|| {
-        let mut file = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        let mut file = create_temp(&tmp, keep.is_some())?;
         file.write_all(data)?;
         file.sync_data()?;
         if let Some(perms) = keep {
@@ -54,6 +56,17 @@ pub fn write_atomic(path: &Path, data: &[u8], keep: Option<fs::Permissions>) -> 
         let _ = fs::remove_file(&tmp);
     }
     result
+}
+
+/// Creates the temporary file of [`write_atomic`]: `private` with mode
+/// `0600`, otherwise with the default mode of a new file.
+fn create_temp(path: &Path, private: bool) -> io::Result<fs::File> {
+    let mode = if private { 0o600 } else { 0o666 };
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(mode)
+        .open(path)
 }
 
 /// Up to three names in the directory of `path` that look like its name:
@@ -130,6 +143,29 @@ mod tests {
         assert_eq!(mode & 0o777, 0o755);
         // No temporary file is left.
         assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 1);
+    }
+
+    /// The temporary copy of a private file was readable by others until
+    /// its mode was set (RFC 0045, security review).
+    #[test]
+    fn temporary_file_is_private() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        let private = tmp.path().join("private");
+        create_temp(&private, true).unwrap();
+        assert_eq!(mode(&private), 0o600);
+        // A new file gets the same mode as any other program gives it.
+        let (new, plain) = (tmp.path().join("new"), tmp.path().join("plain"));
+        create_temp(&new, false).unwrap();
+        fs::write(&plain, "").unwrap();
+        assert_eq!(mode(&new), mode(&plain));
+        // Replacing a file takes the private way and keeps its mode.
+        let path = tmp.path().join("secret");
+        fs::write(&path, "old").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        let keep = fs::metadata(&path).unwrap().permissions();
+        write_atomic(&path, b"new", Some(keep)).unwrap();
+        assert_eq!(mode(&path), 0o600);
     }
 
     #[test]

@@ -45,6 +45,7 @@ use super::view;
 mod agents;
 mod background;
 mod copying;
+pub mod undo;
 
 /// `Ctrl-C` twice within this time detaches.
 const DOUBLE_INTERRUPT: Duration = Duration::from_secs(1);
@@ -374,6 +375,8 @@ pub struct App {
     pub lsp_box: Option<LspBox>,
     /// The box of `/background` (RFC 0056).
     pub background_box: Option<BackgroundBox>,
+    /// The plan of `/undo` (RFC 0045).
+    pub undo_box: Option<undo::UndoBox>,
     /// A theme taken in this run: it wins over `SPRCODE_THEME` on a reload.
     chosen_theme: Option<String>,
     /// What the save on its way is for.
@@ -498,6 +501,7 @@ impl App {
             status_box: None,
             lsp_box: None,
             background_box: None,
+            undo_box: None,
             theme_list: None,
             chosen_theme: None,
             saving: None,
@@ -555,6 +559,7 @@ impl App {
             self.status_box = None;
             self.lsp_box = None;
             self.background_box = None;
+            self.undo_box = None;
             self.details = None;
             self.clear_selection();
             let mut restored = self.close_theme_boxes();
@@ -606,6 +611,7 @@ impl App {
             || self.status_box.is_some()
             || self.lsp_box.is_some()
             || self.background_box.is_some()
+            || self.undo_box.is_some()
             || self.prompt.is_some()
             || self.dialog.is_some()
             || self.ended.is_some();
@@ -1078,6 +1084,7 @@ impl App {
         self.follow = view.follow;
         self.focus = view.focus;
         self.selected = view.selected;
+        self.conversation.recalled.clear();
         self.conversation.set_choices(view.expanded, view.queued);
         self.editor = view.editor;
         self.prompt = None;
@@ -1089,6 +1096,7 @@ impl App {
         self.status_box = None;
         self.lsp_box = None;
         self.background_box = None;
+        self.undo_box = None;
         self.details = None;
         self.selection = None;
         self.ended = None;
@@ -1238,6 +1246,10 @@ impl App {
                 _ => open.stale = true,
             }
         }
+        if matches!(event, SessionEvent::Undone { .. }) {
+            self.undone(&event);
+            return;
+        }
         let conversation = &mut self.conversation;
         match event {
             SessionEvent::State { state } => self.session.state = state,
@@ -1271,6 +1283,8 @@ impl App {
             }
             // Counted by the server's statistics (RFC 0047).
             SessionEvent::ImagesMade { .. } => {}
+            // Taken above.
+            SessionEvent::Undone { .. } => {}
             SessionEvent::Error { message } => conversation.error(message),
             SessionEvent::Retry {
                 attempt,
@@ -1316,6 +1330,7 @@ impl App {
             SessionEvent::Ended { reason } => {
                 conversation.notice(format!("session ended: {reason}"));
                 self.ended = Some(reason);
+                self.undo_box = None;
                 self.prompt = None;
                 self.dialog = None;
             }
@@ -1459,6 +1474,9 @@ impl App {
                     Err(message) => open.error = Some(message),
                     Ok(_) => {}
                 }
+            }
+            (Request::UndoPlan { .. } | Request::UndoApply { .. }, result) => {
+                self.undo_answer(result, lost);
             }
             (Request::Instructions { .. }, result) => self.instructions_answer(result, lost),
             (Request::Background { full: true, .. }, result) => {
@@ -2204,6 +2222,9 @@ impl App {
         if self.background_box.is_some() {
             return self.background_key(key);
         }
+        if self.undo_box.is_some() {
+            return self.undo_key(key);
+        }
         if self.theme_list.is_some() {
             return self.theme_list_key(key);
         }
@@ -2809,6 +2830,7 @@ impl App {
             || self.status_box.is_some()
             || self.lsp_box.is_some()
             || (self.background_box.is_some() && self.details.is_none())
+            || self.undo_box.is_some()
             || self.dialog.is_some()
             || self.prompt.as_ref().is_some_and(Prompt::is_ask);
         match mouse.kind {
@@ -3057,6 +3079,14 @@ impl App {
                 vec![Effect::Request(Request::LspStatus)]
             }
             ("background", _) => self.open_background(),
+            ("undo", argument) => match self.undo_command(argument) {
+                Some(effects) => effects,
+                None => {
+                    // The input stays, so that it can be corrected.
+                    self.conversation.notice("usage: /undo [N]");
+                    return Vec::new();
+                }
+            },
             ("status", "") => self.open_status(session),
             ("status", name) => {
                 if !self.sessions.iter().any(|s| s.name == name) && name != session {
