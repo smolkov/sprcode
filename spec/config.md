@@ -612,8 +612,12 @@ happens at the limit: [`agent-loop.md`](agent-loop.md), "Limits".
 trim_results = true    # replace old tool results with placeholders
 keep_results = 2       # results of the newest 2 answers stay whole
 min_chars    = 500     # results this size or smaller are never trimmed
-trim_after   = 60000   # trim once untrimmed results have more characters
+trim_after   = 600000  # trim once untrimmed results have more characters
 ```
+
+Without `trim_after`, the default is lowered for a small window: at most 1.6
+characters per token of the model's `context_window`, so 320 000 for 200 000
+tokens and 52 428 for 32 768. A value in the file is used as written.
 
 What the keys do: [`agent-loop.md`](agent-loop.md), "Trimmed results".
 `keep_results` is 1–100, `min_chars` 0–30 000, `trim_after`

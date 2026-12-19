@@ -7,6 +7,12 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- Old tool results are trimmed much later: the default of `[history]
+  trim_after` is 600 000 characters instead of 60 000, at most 1.6 per token
+  of the model's window. When the files of a task did not fit the old limit,
+  the model read them again and again. A value in the configuration is used
+  as written.
+
 - Undo (RFC 0045): `/undo [N]` goes back the last turn or the last N, the
   conversation and the files changed by the file tools. It shows a plan
   first, warns about files changed since, stops background commands of those

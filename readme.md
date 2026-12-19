@@ -864,8 +864,11 @@ it sends small and cacheable without hiding anything the model needs:
 trim_results = true    # false: always send every result whole
 keep_results = 2       # results of the newest 2 answers stay whole
 min_chars    = 500     # results this size or smaller are never trimmed
-trim_after   = 60000   # trim once untrimmed results pass this many characters
+trim_after   = 600000  # trim once untrimmed results pass this many characters
 ```
+
+The default of `trim_after` is lowered for models with a window under
+375 000 tokens, to 1.6 characters per token; a value you set is not.
 
 User file only. Details: [`spec/agent-loop.md`](spec/agent-loop.md),
 "Trimmed results". [`bench/`](bench/readme.md) measures the effect on fixed

@@ -356,6 +356,7 @@ mod tests {
             keep_results: keep,
             min_chars: 10,
             trim_after: after,
+            fit_window: false,
         }
     }
 

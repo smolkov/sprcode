@@ -109,7 +109,7 @@ impl Runner {
                 && let Some(earlier) = self.history.unchanged_read(
                     &call.arguments,
                     &output.text,
-                    &self.history_settings,
+                    &self.history_settings(),
                 )
             {
                 output.text = history::unchanged_result(&earlier);

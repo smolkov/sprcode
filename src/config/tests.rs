@@ -1694,8 +1694,24 @@ fn history_settings() {
             keep_results: 3,
             min_chars: 0,
             trim_after: 100_000,
+            fit_window: false,
         }
     );
+    // The default fits the window; a value that is set stays.
+    let default = HistorySettings::default();
+    for (window, most) in [
+        (32_768, 52_428),
+        (200_000, 320_000),
+        (400_000, 600_000),
+        (1_048_576, 600_000),
+        (u64::MAX, 600_000),
+    ] {
+        assert_eq!(default.for_window(window).trim_after, most, "{window}");
+        assert_eq!(config.history.for_window(window), config.history);
+    }
+    // Another key does not switch it off.
+    let other = ok(&with("[history]\nkeep_results = 3\n")).history;
+    assert_eq!(other.for_window(32_768).trim_after, 52_428);
     let e = errs(
         &with("[history]\nkeep_results = 0\nmin_chars = 30001\ntrim_after = 10\n"),
         None,

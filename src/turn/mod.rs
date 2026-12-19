@@ -398,6 +398,13 @@ impl Runner {
         self.report.as_ref()
     }
 
+    /// Which old tool results go as placeholders, for the window of the
+    /// model in use.
+    fn history_settings(&self) -> HistorySettings {
+        let (_, model) = self.model.get();
+        self.history_settings.for_window(model.context_window)
+    }
+
     #[cfg(test)]
     pub(crate) fn set_history_settings(&mut self, settings: HistorySettings) {
         self.history_settings = settings;

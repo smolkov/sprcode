@@ -295,6 +295,8 @@ pub struct HistorySettings {
     pub min_chars: usize,
     /// Trim only when the results not yet trimmed have more characters.
     pub trim_after: usize,
+    /// `trim_after` is the default: a small window lowers it.
+    pub fit_window: bool,
 }
 
 impl Default for HistorySettings {
@@ -303,16 +305,33 @@ impl Default for HistorySettings {
             trim_results: true,
             keep_results: 2,
             min_chars: 500,
-            trim_after: 60_000,
+            trim_after: 600_000,
+            fit_window: true,
         }
     }
 }
 
 impl HistorySettings {
+    /// The settings for a model with a window of `tokens`: the default
+    /// `trim_after` is at most 1.6 characters per token, about 40 % of the
+    /// window, so that the rest of the conversation fits. A value from the
+    /// configuration is used as written.
+    pub fn for_window(self, tokens: u64) -> HistorySettings {
+        if !self.fit_window {
+            return self;
+        }
+        let most = usize::try_from(tokens.saturating_mul(8) / 5).unwrap_or(usize::MAX);
+        HistorySettings {
+            trim_after: self.trim_after.min(most),
+            ..self
+        }
+    }
+
     fn apply(&mut self, ctx: FileCtx<'_>, file: &file::HistoryFile, errors: &mut Vec<ConfigError>) {
         if let Some(on) = file.trim_results {
             self.trim_results = on;
         }
+        self.fit_window &= file.trim_after.is_none();
         for (key, value, slot, range) in [
             (
                 "history.keep_results",

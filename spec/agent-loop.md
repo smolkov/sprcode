@@ -162,8 +162,13 @@ every result in full (RFC 0008, RFC 0028).
   characters in all; it then moves to `keep_results` answers before the
   newest. So it stays put between moves, and the start of the request
   with it.
+- The default of `trim_after` is 600 000, but at most 1.6 characters per
+  token of the model's window (about 40 % of it). It has to hold the files
+  a task works on: otherwise the model reads them again after each move. A
+  change of the model applies from the next request. A value from the
+  configuration is used as written.
 - It is replayed from the history alone, so a resumed session trims the
-  same results.
+  same results with the same model and settings.
 - A trimmed result of more than `min_chars` characters becomes one line:
 
   ```

@@ -94,6 +94,7 @@ async fn old_results_are_trimmed_in_requests_only() {
             keep_results: 1,
             min_chars: 100,
             trim_after: 6_000,
+            fit_window: false,
         });
     f.turn("read", &no_questions()).await;
     let requests = f.requests();
@@ -118,6 +119,46 @@ async fn old_results_are_trimmed_in_requests_only() {
     // The history keeps every result.
     let kept = results(&f.messages()[2]);
     assert!(kept[0].0.contains("line of text"));
+}
+
+/// A few large files stay whole with a large window, so the model does not
+/// read them again and again; with a small one the default trims.
+#[tokio::test]
+async fn the_default_trims_by_the_window() {
+    let files = ["a.txt", "b.txt", "c.txt", "d.txt"];
+    let mut steps: Vec<Step> = files
+        .iter()
+        .map(|f| calls(&[(*f, "read_file", json!({"path": f}))]))
+        .collect();
+    steps.extend([say("read"), say("again")]);
+    let mut f = Fixture::new(steps);
+    for (i, file) in files.iter().enumerate() {
+        f.write(file, &format!("line {i} of text\n").repeat(1_500));
+    }
+    let trimmed = |request: &Request| {
+        request
+            .messages
+            .iter()
+            .flat_map(results)
+            .filter(|(text, _)| text.starts_with("[trimmed"))
+            .count()
+    };
+    f.turn("read", &no_questions()).await;
+    let size: usize = f
+        .messages()
+        .iter()
+        .flat_map(results)
+        .map(|(text, _)| text.chars().count())
+        .sum();
+    // As much as the old fixed limit did not keep.
+    assert!(size > 94_000, "{size}");
+    assert_eq!(trimmed(f.requests().last().unwrap()), 0);
+    // The same history for a model with a small window.
+    let (provider, mut model) = f.agent.model.get();
+    model.context_window = 32_768;
+    f.agent.model.set(provider, model, "test/small".into());
+    f.turn("again", &no_questions()).await;
+    assert_eq!(trimmed(f.requests().last().unwrap()), 2);
 }
 
 #[tokio::test]
