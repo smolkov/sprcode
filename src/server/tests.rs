@@ -866,7 +866,14 @@ async fn idle_exit() {
 async fn config_reload() {
     let fx = Fixture::start(vec![]).await;
     let mut c = fx.client("tui", true).await;
-    fs::write(&fx.config, "default_model = 3\n").unwrap();
+    // Replaced at once: the server may look at the file at any time, and
+    // would reject one that is still empty.
+    let replace = |text: &str| {
+        let new = fx.config.with_extension("new");
+        fs::write(&new, text).unwrap();
+        fs::rename(&new, &fx.config).unwrap();
+    };
+    replace("default_model = 3\n");
     let Notice::ConfigRejected { errors } = notice(&mut c).await else {
         panic!("not rejected");
     };
@@ -878,7 +885,7 @@ async fn config_reload() {
         "[providers.fake.models.two]",
         "[providers.fake.models.three]",
     );
-    fs::write(&fx.config, three).unwrap();
+    replace(&three);
     assert_eq!(notice(&mut c).await, Notice::ConfigReloaded);
     let created = c
         .request(Request::New {
