@@ -162,6 +162,10 @@ every result in full (RFC 0008, RFC 0028).
   characters in all; it then moves to `keep_results` answers before the
   newest. So it stays put between moves, and the start of the request
   with it.
+- The default of `keep_results` is 20, but beyond the newest two answers
+  only while all that are kept fit into half of `trim_after`. Otherwise 20
+  large results would pass `trim_after`, and a small window, at every step.
+  A value from the configuration is used as written.
 - The default of `trim_after` is 600 000, but at most 1.6 characters per
   token of the model's window (about 40 % of it). It has to hold the files
   a task works on: otherwise the model reads them again after each move. A

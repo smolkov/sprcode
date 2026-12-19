@@ -270,7 +270,7 @@ impl<'a> Calls<'a> {
     /// The first answer whose results are sent whole: results of earlier
     /// answers are trimmed. The line moves only when the results not yet
     /// trimmed pass `trim_after`, and then to `keep_results` answers before
-    /// the newest; so it stays put between steps and the request keeps its
+    /// the newest (see [`keep_from`]); so it stays put between steps and the request keeps its
     /// start for the prompt cache. It is replayed from the history alone,
     /// so a resumed session trims the same results.
     fn trim_line(&self, settings: &HistorySettings) -> usize {
@@ -290,7 +290,7 @@ impl<'a> Calls<'a> {
         for (k, size) in sizes.iter().enumerate() {
             untrimmed += size;
             if untrimmed > settings.trim_after {
-                let new = (k + 1).saturating_sub(settings.keep_results);
+                let new = keep_from(&sizes, line, k + 1, settings);
                 if new > line {
                     let cut: usize = sizes.get(line..new).unwrap_or_default().iter().sum();
                     untrimmed = untrimmed.saturating_sub(cut);
@@ -300,6 +300,33 @@ impl<'a> Calls<'a> {
         }
         line
     }
+}
+
+/// The first of the answers `line..end` that stays whole: the newest
+/// `keep_results`. With the default, those beyond the newest two only while
+/// all fit into half of `trim_after`: otherwise large results would pass it
+/// at once again, and a small window.
+fn keep_from(sizes: &[usize], line: usize, end: usize, settings: &HistorySettings) -> usize {
+    let oldest = end.saturating_sub(settings.keep_results).max(line);
+    if !settings.fit_results {
+        return oldest;
+    }
+    let mut chars = 0usize;
+    let mut first = end;
+    for (kept, size) in sizes
+        .get(oldest..end)
+        .unwrap_or_default()
+        .iter()
+        .rev()
+        .enumerate()
+    {
+        chars = chars.saturating_add(*size);
+        if kept >= 2 && chars > settings.trim_after / 2 {
+            break;
+        }
+        first = first.saturating_sub(1);
+    }
+    first
 }
 
 /// What the model gets instead of an old result.
@@ -354,6 +381,7 @@ mod tests {
         HistorySettings {
             trim_results: true,
             keep_results: keep,
+            fit_results: false,
             min_chars: 10,
             trim_after: after,
             fit_window: false,
@@ -442,6 +470,42 @@ mod tests {
         assert_eq!(sent5[4], big);
         // The history keeps everything.
         assert!(contents(five.messages()).iter().all(|c| *c == big));
+    }
+
+    /// The default keeps many small answers, but of large ones only what
+    /// fits into half of `trim_after`, and two at least.
+    #[test]
+    fn the_default_keeps_what_fits() {
+        let whole = |sizes: &[usize], s: &HistorySettings| {
+            let texts: Vec<String> = sizes.iter().map(|n| "x".repeat(*n)).collect();
+            let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+            contents(&history(&texts).for_request(s))
+                .iter()
+                .filter(|c| !c.starts_with("[trimmed"))
+                .count()
+        };
+        let fits = HistorySettings {
+            fit_results: true,
+            ..settings(20, 1_000)
+        };
+        // 11 × 100 > 1 000: five fit into 500.
+        assert_eq!(whole(&[100; 11], &fits), 5);
+        // A large one goes, the small ones after it stay.
+        let mut sizes = vec![900];
+        sizes.extend([20; 22]);
+        assert_eq!(whole(&sizes, &fits), 22);
+        // 700 + 21 × 30 > 1 300: the newest 20 are 600, which fits.
+        let wide = HistorySettings {
+            trim_after: 1_300,
+            ..fits
+        };
+        let mut sizes = vec![700];
+        sizes.extend([30; 21]);
+        assert_eq!(whole(&sizes, &wide), 20);
+        // Two stay, however large.
+        assert_eq!(whole(&[900; 4], &fits), 2);
+        // A value that is set is used as written.
+        assert_eq!(whole(&[900; 22], &settings(20, 1_000)), 20);
     }
 
     #[test]

@@ -610,14 +610,17 @@ happens at the limit: [`agent-loop.md`](agent-loop.md), "Limits".
 ```toml
 [history]
 trim_results = true    # replace old tool results with placeholders
-keep_results = 2       # results of the newest 2 answers stay whole
+keep_results = 20      # results of the newest 20 answers stay whole
 min_chars    = 500     # results this size or smaller are never trimmed
 trim_after   = 600000  # trim once untrimmed results have more characters
 ```
 
 Without `trim_after`, the default is lowered for a small window: at most 1.6
 characters per token of the model's `context_window`, so 320 000 for 200 000
-tokens and 52 428 for 32 768. A value in the file is used as written.
+tokens and 52 428 for 32 768. Without `keep_results`, the default keeps
+fewer than 20 answers when they are large: the newest two, and older ones
+while all fit into half of `trim_after`. A value in the file is used as
+written.
 
 What the keys do: [`agent-loop.md`](agent-loop.md), "Trimmed results".
 `keep_results` is 1–100, `min_chars` 0–30 000, `trim_after`

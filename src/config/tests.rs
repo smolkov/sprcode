@@ -1692,6 +1692,7 @@ fn history_settings() {
         HistorySettings {
             trim_results: false,
             keep_results: 3,
+            fit_results: false,
             min_chars: 0,
             trim_after: 100_000,
             fit_window: false,
@@ -1712,6 +1713,8 @@ fn history_settings() {
     // Another key does not switch it off.
     let other = ok(&with("[history]\nkeep_results = 3\n")).history;
     assert_eq!(other.for_window(32_768).trim_after, 52_428);
+    assert!(default.fit_results && !other.fit_results);
+    assert_eq!(default.keep_results, 20);
     let e = errs(
         &with("[history]\nkeep_results = 0\nmin_chars = 30001\ntrim_after = 10\n"),
         None,

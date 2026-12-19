@@ -92,6 +92,7 @@ async fn old_results_are_trimmed_in_requests_only() {
         .set_history_settings(crate::config::HistorySettings {
             trim_results: true,
             keep_results: 1,
+            fit_results: false,
             min_chars: 100,
             trim_after: 6_000,
             fit_window: false,

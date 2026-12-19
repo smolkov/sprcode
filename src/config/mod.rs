@@ -291,6 +291,9 @@ pub struct HistorySettings {
     pub trim_results: bool,
     /// Results of the newest this many answers with tool calls stay whole.
     pub keep_results: usize,
+    /// `keep_results` is the default: answers beyond the newest two stay
+    /// whole only while they fit into half of `trim_after`.
+    pub fit_results: bool,
     /// Results of at most this many characters are never trimmed.
     pub min_chars: usize,
     /// Trim only when the results not yet trimmed have more characters.
@@ -303,7 +306,8 @@ impl Default for HistorySettings {
     fn default() -> HistorySettings {
         HistorySettings {
             trim_results: true,
-            keep_results: 2,
+            keep_results: 20,
+            fit_results: true,
             min_chars: 500,
             trim_after: 600_000,
             fit_window: true,
@@ -332,6 +336,7 @@ impl HistorySettings {
             self.trim_results = on;
         }
         self.fit_window &= file.trim_after.is_none();
+        self.fit_results &= file.keep_results.is_none();
         for (key, value, slot, range) in [
             (
                 "history.keep_results",
