@@ -1,0 +1,17 @@
+{{#each licenses}}
+{{#if source_path}}
+--------------------------------------------------------------------------------
+{{{name}}} ({{{id}}}), used by:
+
+{{#each used_by}}
+- {{{crate.name}}} {{{crate.version}}}
+{{/each}}
+
+{{{text}}}
+
+{{else}}
+{{#each used_by}}
+@no-text {{{crate.name}}} {{{crate.version}}} {{{crate.manifest_path}}}
+{{/each}}
+{{/if}}
+{{/each}}

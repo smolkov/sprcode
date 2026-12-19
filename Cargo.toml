@@ -81,6 +81,7 @@ tokio = { version = "1.54.1", features = ["io-util"] }
 [package.metadata.deb]
 maintainer = "Aleksandr Smolkov <sascha.smolkov@gmail.com>"
 copyright = "2026, Aleksandr Smolkov"
+license-file = ["target/deb-assets/third-party-licenses.md", "0"]
 extended-description = """\
 sprcode is an AI coding agent for the terminal. You describe a task in plain \
 language; sprcode sends it to a large language model, runs the tool calls the \

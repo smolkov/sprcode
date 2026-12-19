@@ -4,9 +4,9 @@
 #
 #   ci/deb.sh TARGET [VERSION]
 #
-# Needs target/TARGET/release/sprcode (ci/build.sh) and cargo-deb. lintian is
-# required when SPRCODE_REQUIRE_LINTIAN=1 (the pipelines); otherwise skipped
-# when missing. Prints the package's path.
+# Needs target/TARGET/release/sprcode (ci/build.sh), cargo-deb and cargo-about
+# (ci/licenses.sh). lintian is required when SPRCODE_REQUIRE_LINTIAN=1 (the
+# pipelines); otherwise skipped when missing. Prints the package's path.
 
 . "$(dirname -- "$0")/common.sh"
 
@@ -24,6 +24,7 @@ assets=target/deb-assets
 rm -rf "$assets"
 mkdir -p "$assets" dist
 sh ci/completions.sh "$(sh ci/host-bin.sh "$target")" "$assets"
+sh ci/licenses.sh "$target" "$assets/third-party-licenses.md"
 debversion="$(deb_version "$version")-1"
 
 # The project's changelog, and the short Debian changelog Debian policy

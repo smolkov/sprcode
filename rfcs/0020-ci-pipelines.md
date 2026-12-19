@@ -1,7 +1,10 @@
 # Pipelines for test, build and release
 
 - RFC: 0020
-- Status: accepted (built; the pipelines run on the first push)
+- Status: accepted (built, and releasing on GitHub since 0.3.1; open:
+  GitLab, trusted publishing, a pre-release tag)
+- Changed by: RFC 0037 (audit), RFC 0049 (releases only from `main`,
+  `cargo publish --no-verify`), RFC 0053 (GitLab parity, macOS there)
 - Milestone: Release (`todo.md`, "Next milestones")
 - Spec: [`spec/readme.md`](../spec/readme.md), open question 4
   (platforms); [`AGENTS.md`](../AGENTS.md), "Before committing"; the
@@ -9,8 +12,8 @@
 
 ## Summary
 
-Every push and merge request is checked by a pipeline on GitHub and on
-GitLab: format, `clippy`, tests, and a static release build. A tag
+Every push to `main` and every pull or merge request is checked by a
+pipeline on GitHub and on GitLab: format, `clippy`, tests, and a static release build. A tag
 `vX.Y.Z` builds static binaries for Linux (x86_64 and aarch64, musl)
 and, on GitHub, macOS, packs them with the readme, the licence and the
 shell completions, writes checksums, and publishes a release with notes
@@ -159,11 +162,11 @@ manual
 
 | Job | When | Script |
 |-----|------|--------|
-| `check` | Every push, merge request, tag | `ci/check.sh` |
-| `test` | Every push, merge request, tag | `ci/test.sh` |
+| `check` | Every push to `main`, merge request, tag | `ci/check.sh` |
+| `test` | Every push to `main`, merge request, tag | `ci/test.sh` |
 | `build` | Push: `x86_64-unknown-linux-musl`; tag: all targets | `ci/build.sh` |
 | `audit` | Weekly, and when `Cargo.lock` changes (RFC 0037: every push, daily, and before every release, through `ci/audit.sh`) | `cargo deny check advisories bans licenses sources` |
-| `crate` | Every push, merge request, tag | `ci/crate.sh` |
+| `crate` | Every push to `main`, merge request, tag | `ci/crate.sh` |
 | `deb` | Tag `v*`; and manual on a branch | `ci/deb.sh` for both Linux targets |
 | `deb-test` | After `deb` | `ci/deb-test.sh` in `debian:stable-slim` and `ubuntu:24.04`, on amd64 (arm64 where an arm runner is) |
 | `release` | Tag `v*` only | `ci/version.sh`, `ci/package.sh`, `ci/notes.sh`, then the forge's release with the archives and `.deb` files |
@@ -171,7 +174,8 @@ manual
 | `live` | Manual, protected branches only | `cargo test --test live -- --ignored` |
 
 - A new push to a branch cancels the running pipeline of that branch,
-  not of `main` or tags.
+  not of `main` or tags. On `main` each commit has its own concurrency
+  group, as GitHub cancels a waiting run of a shared group.
 - Caches: on GitHub `Swatinem/rust-cache`; on GitLab a cache of
   `$CARGO_HOME/registry` and `target/`, keyed by `Cargo.lock` and the
   toolchain file.
@@ -239,7 +243,7 @@ Files:
 | `/usr/share/fish/vendor_completions.d/sprcode.fish` | `sprcode completion fish` |
 | `/usr/share/doc/sprcode/README.md` | `readme.md` |
 | `/usr/share/doc/sprcode/changelog.gz` | `CHANGELOG.md`, compressed |
-| `/usr/share/doc/sprcode/copyright` | Machine-readable copyright file, from `LICENSE` and the licences of the dependencies (`cargo deny list`). |
+| `/usr/share/doc/sprcode/copyright` | Machine-readable copyright file, with the licence texts of everything linked in (`ci/licenses.sh`). |
 
 - The completion files are the output of `sprcode completion SHELL`, saved
   at build time. That code holds no fixed list; it calls
@@ -334,6 +338,7 @@ The release process, for `readme.md`:
 
 ```sh
 curl -LO https://github.com/smolkov/sprcode/releases/download/v0.2.0/sprcode-0.2.0-x86_64-unknown-linux-musl.tar.gz
+curl -LO https://github.com/smolkov/sprcode/releases/download/v0.2.0/SHA256SUMS
 sha256sum -c --ignore-missing SHA256SUMS
 tar xf sprcode-0.2.0-x86_64-unknown-linux-musl.tar.gz
 install sprcode-0.2.0-x86_64-unknown-linux-musl/sprcode ~/.local/bin/
@@ -425,7 +430,7 @@ crates.io metadata, `include` and `[package.metadata.deb]`.
    - Tests: the script tests, `tests/cli.rs`.
 
 2. **GitHub checks**
-   - Status: in progress
+   - Status: done
    - Files: `.github/workflows/ci.yml`, `.github/dependabot.yml`,
      `deny.toml`
    - Result: every push and pull request is checked, tested on Linux
@@ -440,7 +445,7 @@ crates.io metadata, `include` and `[package.metadata.deb]`.
    - Tests: a green pipeline on the GitLab project.
 
 4. **Release**
-   - Status: in progress
+   - Status: in progress (GitHub works; GitLab and a pre-release are open)
    - Files: `.github/workflows/release.yml`, `.gitlab-ci.yml`,
      `CHANGELOG.md`, `LICENSE`, `readme.md`
    - Result: a tag publishes archives, checksums, provenance and notes
@@ -601,3 +606,15 @@ address, as they chose.
 - RFC 0037 changed the audit: `ci/audit.sh` with review dates for ignored
   advisories, run on every push, daily and as a gate of each release;
   release binaries are built with `cargo auditable`.
+- Review of 2026-12-19, approved by the user. Found missing and added: the
+  licence texts of the dependencies (releases up to 1.2.1 ship without
+  them), "Install" in `readme.md`, the crate docs of `src/lib.rs`.
+  `ci/licenses.sh` uses `cargo-about` (a pipeline tool; `cargo deny list`
+  gives names, not texts), pinned in `ci/common.sh`. Where it finds no
+  text for a licence it fills in a template without the copyright holder,
+  so the script adds that crate's licence files instead.
+  `licenses/runtime.md` covers the standard library and musl; it names the
+  Rust version it was reviewed for, so a toolchain change asks for a
+  review. Two more lintian overrides: the copyright file holds the full
+  Apache text, and names the GPL without using it. A waiting run on `main` was cancelled by the next push once;
+  each commit of `main` now has its own concurrency group.

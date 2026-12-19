@@ -71,3 +71,4 @@ sha256() {
 # `ci/version.sh tools` checks that the pipelines use the same.
 CARGO_DENY_VERSION=0.20.2
 CARGO_AUDITABLE_VERSION=0.7.7
+CARGO_ABOUT_VERSION=0.9.3
