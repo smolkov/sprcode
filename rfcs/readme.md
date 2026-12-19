@@ -129,3 +129,5 @@ Sections that do not apply may be left out.
 | [0059](0059-tool-output-padding.md) | Padding for tool output | done |
 | [0060](0060-syntax-highlighting-everywhere.md) | Syntax highlighting: more grammars, `sprcode chat` and `sprcode run` | done |
 | [0061](0061-mcp-add-remove.md) | MCP servers from the command line: `sprcode mcp add` and `remove` | done |
+| [0062](0062-history-compaction.md) | History compaction | draft |
+| [0064](0064-saved-permission-answers.md) | Saved permission answers | draft |

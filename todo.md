@@ -170,6 +170,7 @@ Milestones and their order: the "Next milestones" part below.
 - [x] Argument completion: `/model` offers models, `/attach` session names
       (RFC 0005).
 - [ ] Commands marked `later version`: `/clear`, `/permissions`, `/commit`.
+      `/permissions` and saved "always" answers: RFC 0064, draft.
       Each box they open keeps the rule that a box has a command.
 
 ## Session switching
@@ -440,6 +441,7 @@ suite runs in parallel, and passes alone.
   - [ ] Project instructions in the prompt of subagents (with RFC 0058)
   - [ ] `AGENTS.md` of subdirectories (RFC 0038, open question)
   - [ ] History size: shortening the history when it outgrows the window
+        (RFC 0062, draft)
 - [x] Fewer tokens (RFC 0028): cached input counted, stable prefix and
       Anthropic prompt cache, trimming in steps, clean command output,
       unchanged re-reads, `ci/bench.sh`
