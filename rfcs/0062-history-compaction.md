@@ -141,8 +141,7 @@ head. A record whose numbers do not fit the history is ignored with a
 notice. An older `sprcode` refuses the session, as with any unknown event.
 
 Undo (RFC 0045) cuts `history.jsonl` back; a compaction after that place
-goes with it, and the earlier messages are sent again. RFC 0045 counts
-messages and has to count records instead.
+goes with it, and the earlier messages are sent again.
 
 ### Protocol and clients
 
