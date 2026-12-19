@@ -11,6 +11,7 @@ use crate::permissions::{Resolved, move_proposals};
 
 use super::output::{ToolOutput, plural};
 use super::question::{Details, PathDetails};
+use super::record::{Change, Recording};
 use super::tree::{self, Checks, Kind, Tree};
 use super::{Call, Env, Failure, Op as AnyOp};
 
@@ -161,7 +162,15 @@ impl Op {
         tree::recheck(env, Tool::MoveFile, &self.from, Some(&self.to), &self.tree)
     }
 
-    pub fn run(self) -> ToolOutput {
+    pub(super) fn change(&self) -> Change<'_> {
+        Change::Move {
+            from: &self.from.abs,
+            to: &self.to.abs,
+            dirs: &self.dirs,
+        }
+    }
+
+    pub fn run(self, record: &Recording) -> ToolOutput {
         let (from, to) = (self.from.display(), self.to.display());
         match tree::walk(&self.from) {
             Ok(now) if now == self.tree => {}
@@ -173,6 +182,7 @@ impl Op {
         if now != self.replaced {
             return ToolOutput::error(format!("{to} changed while waiting for permission"));
         }
+        record.before(Tool::MoveFile, self.change());
         for dir in &self.dirs {
             if let Err(e) = fs::create_dir_all(dir) {
                 return ToolOutput::error(format!("{}: {e}", dir.display()));
@@ -184,6 +194,7 @@ impl Op {
             }
             return ToolOutput::error(format!("moving {from} to {to}: {e}"));
         }
+        record.done();
         let replaced = if self.replaced.is_some() {
             format!(", replacing the old {to}")
         } else {

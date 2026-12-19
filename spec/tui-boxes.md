@@ -175,6 +175,35 @@ Up Down select ─ Enter full output ─ s stop ─ Esc close
 - Without any: "No background commands. The model starts one with
   run_command."
 
+## Undo
+
+`/undo [N]` asks the server what going back one turn, or `N`, would do (see
+[`sessions.md`](sessions.md#undo)) and shows it in a box at the bottom. It is
+always shown, as there is no redo:
+
+```
+── Undo 1 turn: "Split the parser into modules" ──────────────────────────────
+  put back      src/parse.rs, src/lib.rs
+  delete        src/parse/mod.rs
+! changed later src/lib.rs — what changed since the turn is lost
+  stays         cargo fmt, git commit -m "Split parser"
+[Enter] undo  [Esc] back
+```
+
+- Rows without anything are left out. The others are `move back`, `not put
+  back` with the reason, and `stops` for background commands. Without any:
+  "No file changes; only the conversation goes back."
+- Hidden characters in paths, commands and the message are shown visibly.
+- `Enter` undoes, `Esc`, `q` and `Ctrl-C` close the box. `Up` and `Down`
+  scroll a plan that is longer than the box.
+- If something changed since the plan, nothing is undone and the box shows
+  the new plan, with a line that says so.
+- Afterwards the message of the first undone turn is in the input, with its
+  images. If something is in the input, that stays, and the message is in the
+  message history (`Up`), with a notice.
+- An error closes the box and is shown in the conversation. A question that
+  opens closes it, and so do a switch to another session and its end.
+
 ## Skills
 
 `/skills` opens a box with the skills found for the session's workspace and

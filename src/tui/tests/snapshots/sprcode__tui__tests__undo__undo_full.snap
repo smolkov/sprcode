@@ -1,0 +1,28 @@
+---
+source: src/tui/tests/undo.rs
+expression: text
+---
+> first                                                                         
+                                                                                
+● answer one                                                                    
+                                                                                
+> second                                                                        
+                                                                                
+▸ edit src/parse.rs                                                         ✓ ok
+                                                                                
+● answer two                                                                    
+                                                                                
+                                                                                
+                                                                                
+── Undo 2 turns: "Split the parser into modules" ───────────────────────────────
+  put back      src/parse.rs, src/lib.rs                                        
+  delete        src/parse/mod.rs                                                
+  move back     b.rs → a.rs                                                     
+! changed later src/lib.rs — what changed since the turn is lost                
+  not put back  data.bin (412.0 MB)                                             
+  stays         cargo fmt, git commit -m "x⟨U+202E⟩y"                           
+  stops         npm run dev                                                     
+[Enter] undo  [Esc] back                                                        
+────────────────────────────────────────────────────────────────────────────────
+  idle · /help · Ctrl-D detach                                                  
+  ~/ws/project · build · anthropic/sonnet · session 1/1 · 0/200k 0%

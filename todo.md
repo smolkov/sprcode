@@ -480,12 +480,12 @@ suite runs in parallel, and passes alone.
         get a warning.
 - [ ] Automatic updates: daily check in the server, `[update] auto`
       (`check` by default), `sprcode update` (RFC 0039, draft)
-- [ ] The model turns on skills: `use_skill`, `[skills] model` (RFC 0042,
-      draft)
+- [ ] The model turns on skills, and off again (also by itself at the end
+      of the turn): `use_skill`, `[skills] model` (RFC 0042, accepted)
 - [x] Grouped tool calls in the TUI: `Ran 5 commands`, `tui.group_tools`
       (RFC 0043)
-- [ ] Undo: snapshots of the conversation and of files changed by
-      `edit_file` and `write_file`, `/undo [N]` (RFC 0045, draft)
+- [x] Undo: snapshots of the conversation and of files changed by the
+      file tools, `/undo [N]` (RFC 0045)
 - [x] Missing tools (RFC 0046)
   - [x] `edits` for `edit_file` (step 1)
   - [x] `todo` (step 2)

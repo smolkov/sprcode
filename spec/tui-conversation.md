@@ -15,6 +15,9 @@ What the conversation shows, and how its text is copied and opened. Part of the 
 | Error          | Red line with the error message; the session continues. |
 | Notice         | Dim line for events such as "turn cancelled" or "limit reached". |
 
+Undone turns disappear, also on a later attach; the notice `undone: the last
+2 turns` takes their place (see [Undo](tui-boxes.md#undo)).
+
 The tools are shown by short names: `read` (`read_file`), `ls`
 (`list_files`), `search` (`search_files`), `edit` (`edit_file`), `write`
 (`write_file`), `run` (`run_command`), `move` (`move_file`), `delete`

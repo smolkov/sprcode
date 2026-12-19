@@ -15,6 +15,7 @@ mod report;
 mod requests;
 mod secrets;
 mod todo;
+mod undo;
 
 use std::collections::VecDeque;
 use std::fs;
@@ -211,6 +212,7 @@ impl Fixture {
                 workspace: Arc::new(workspace),
                 lsp,
                 jobs: Arc::default(),
+                record: Default::default(),
                 images: None,
             },
             system,

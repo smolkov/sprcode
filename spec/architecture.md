@@ -176,6 +176,7 @@ sprcode/
 │   │   │   move_file.rs, delete_file.rs
 │   │   ├── tree.rs             walking and checking what move_file and delete_file touch
 │   │   ├── jobs.rs             background commands of a session, command_output
+│   │   ├── record.rs           tells the session what a file tool is about to change
 │   │   ├── fetch_url.rs        the `fetch_url` tool: address checks, resolver, redirects
 │   │   ├── html.rs             HTML as text for fetch_url, linear, on html5ever's tokenizer
 │   │   ├── todo.rs             the `todo` tool: spec, check
@@ -221,6 +222,9 @@ sprcode/
 │   │   ├── questions.rs        the open question, waiting answers, first one wins
 │   │   ├── git.rs              the workspace's git state: triggers, gap, time limit (RFC 0050)
 │   │   ├── store.rs            saved sessions: files, loading, repair, bundles
+│   │   ├── snapshot.rs         what undo needs: snapshots of turns, their contents
+│   │   ├── undo.rs             the plan to go back, putting files back (RFC 0045)
+│   │   ├── undoing.rs          undo in the session task
 │   │   └── outbox.rs           messages to one client, slow-client limit
 │   ├── protocol/               messages, framing, handshake; tests.rs
 │   ├── server/                 Server (sessions.md, "Server")

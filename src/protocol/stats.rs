@@ -181,6 +181,9 @@ impl Stats {
                     ..RunningTurn::default()
                 });
             }
+            SessionEvent::Undone { context_tokens, .. } => {
+                self.context_tokens = *context_tokens;
+            }
             SessionEvent::Usage { context_tokens, .. } => {
                 self.tokens.count(event);
                 self.context_tokens = *context_tokens;

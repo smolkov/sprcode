@@ -85,6 +85,11 @@ image is not sent. A model that does not read images gets the text only.
   reference image (`sends`) and the mask, and the whole prompt.
 - `--yes` answers it, as any `ask`.
 
+### Undo
+
+A file it replaces is saved before, and a file it creates is remembered, as
+for `write_file` (see [`sessions.md`](sessions.md#undo)). The cost stays.
+
 ### Display
 
 - The entry is `image PATH with MODEL`; done, the result part shows `PNG

@@ -9,6 +9,7 @@ use crate::permissions::{Resolved, path_proposals};
 
 use super::output::{ToolOutput, plural};
 use super::question::{Details, PathDetails};
+use super::record::{Change, Recording};
 use super::tree::{self, Checks, Kind, Tree};
 use super::{Call, Env, Failure, Op as AnyOp};
 
@@ -72,12 +73,19 @@ impl Op {
         tree::recheck(env, Tool::DeleteFile, &self.path, None, &self.tree)
     }
 
-    pub fn run(self) -> ToolOutput {
+    pub(super) fn change(&self) -> Change<'_> {
+        Change::Delete {
+            path: &self.path.abs,
+        }
+    }
+
+    pub fn run(self, record: &Recording) -> ToolOutput {
         let shown = self.path.display();
         match tree::walk(&self.path) {
             Ok(now) if now == self.tree => {}
             _ => return ToolOutput::error(format!("{shown} changed while waiting for permission")),
         }
+        record.before(Tool::DeleteFile, self.change());
         // `remove_dir_all` does not follow links inside the directory.
         let removed = match self.tree.kind {
             Kind::Dir => fs::remove_dir_all(&self.path.abs),
@@ -86,6 +94,7 @@ impl Op {
         if let Err(e) = removed {
             return ToolOutput::error(format!("deleting {shown}: {e}"));
         }
+        record.done();
         match self.tree.kind {
             Kind::Dir => ToolOutput::ok(format!(
                 "deleted directory {shown} ({})",

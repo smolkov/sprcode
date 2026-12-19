@@ -7,7 +7,7 @@ use std::sync::Arc;
 use crate::clock::{now_ms, now_secs, today};
 use crate::config::{self, Config, LoadOptions};
 use crate::events::{SessionEvent, State};
-use crate::permissions::{SessionRules, Workspace};
+use crate::permissions::{SessionRules, Workspace, resolve_path};
 use crate::protocol::{
     AgentsInfo, BackgroundInfo, DirInfo, ErrorCode, ErrorReply, LimitsInfo, ModelInfo, ModelStatus,
     Notice, Outcome, Payload, Range, Request, SessionInfo, SessionStatus, SkillsInfo, Stats,
@@ -15,11 +15,14 @@ use crate::protocol::{
 };
 use crate::scratch::Scratch;
 use crate::session::global::{self, Part, Summary};
+use crate::session::snapshot::Snapshots;
 use crate::session::store::{self, Meta, Store};
+use crate::session::undo::{self, Pending};
 use crate::session::{self, GitSettings, GitSource, SessionHandle, Spec};
 use crate::skills::{self, Active, Found as FoundSkills};
 use crate::tools::Env;
 use crate::tools::lsp::LspEnv;
+use crate::tools::record::Recording;
 use crate::turn::{Runner, Setup, UserInput, system_prompt};
 
 use super::{Conn, Counted, Entry, Shared, Slot, broadcast, busy, check_name, error_lines, lock};
@@ -79,6 +82,9 @@ struct Built {
     path: PathBuf,
     /// `provider/model`.
     model: String,
+    /// What the agent records for undo (RFC 0045); `None` when the session
+    /// is not saved.
+    snapshots: Option<Arc<Snapshots>>,
 }
 
 impl Shared {
@@ -341,15 +347,11 @@ impl Shared {
         };
         let provider = (self.providers)(provider_config)
             .map_err(|e| ErrorReply::failed(format!("provider {}: {e}", provider_config.name)))?;
-        let mut ws = Workspace::new(
-            workspace,
-            &config.permissions.extra_dirs,
-            self.load.env.home.clone(),
-        )
-        .map_err(|e| ErrorReply::failed(format!("{}: {e}", workspace.display())))?;
-        if config.scratch {
-            ws = ws.with_scratch(self.scratch(id, store));
-        }
+        let (permissions, mut ws) = self.place(&config, id, store, workspace)?;
+        let snapshots = store.map(|store| {
+            let scratch = ws.scratch().map(|s| resolve_path(&s.path()));
+            Arc::new(Snapshots::new(store.dir(), scratch))
+        });
         // No provider keys for commands; maybe the sandbox (RFC 0035).
         ws = ws.with_children(crate::child::Children::from_config(
             &config,
@@ -383,7 +385,11 @@ impl Shared {
                     &config,
                     &self.load.env,
                 ),
-                permissions: Arc::new(config.permissions.clone()),
+                record: match &snapshots {
+                    Some(snapshots) => Recording::new(snapshots.clone()),
+                    None => Recording::default(),
+                },
+                permissions: Arc::new(permissions),
                 session: Arc::new(SessionRules::default()),
                 workspace: Arc::new(ws),
                 lsp: Some(Arc::new(LspEnv::new(
@@ -402,7 +408,78 @@ impl Shared {
             place,
             path,
             model: model_ref.to_string(),
+            snapshots,
         })
+    }
+
+    /// The permissions and the workspace of a session: what its tools are
+    /// checked with, and what undo is.
+    fn place(
+        &self,
+        config: &Config,
+        id: u64,
+        store: Option<&Store>,
+        workspace: &Path,
+    ) -> std::result::Result<(config::Permissions, Workspace), ErrorReply> {
+        let mut permissions = config.permissions.clone();
+        if let Some(state) = self.sessions_dir.parent() {
+            permissions.deny_state(state);
+        }
+        let mut ws = Workspace::new(
+            workspace,
+            &config.permissions.extra_dirs,
+            self.load.env.home.clone(),
+        )
+        .map_err(|e| ErrorReply::failed(format!("{}: {e}", workspace.display())))?;
+        if config.scratch {
+            ws = ws.with_scratch(self.scratch(id, store));
+        }
+        Ok((permissions, ws))
+    }
+
+    /// Goes on with an undo that a stopped server left (RFC 0045): the
+    /// files and the history, before the session is loaded. `log` is the
+    /// saved log. Returns it for the events that are still missing.
+    fn unfinished_undo(
+        &self,
+        id: u64,
+        store: &Store,
+        workspace: &Path,
+    ) -> std::result::Result<Option<(Pending, Arc<Snapshots>)>, ErrorReply> {
+        let mut pending = match Pending::read(store.dir()) {
+            Ok(Some(pending)) => pending,
+            Ok(None) => return Ok(None),
+            Err(e) => {
+                tracing::error!("an unfinished undo cannot be read and is left out: {e}");
+                undo::discard(store.dir()).map_err(ErrorReply::failed)?;
+                return Ok(None);
+            }
+        };
+        let config = self.config(workspace)?;
+        let (permissions, ws) = self.place(&config, id, Some(store), workspace)?;
+        let snapshots = Arc::new(Snapshots::new(store.dir(), None));
+        let logged = store.stamped().map_err(ErrorReply::failed)?.iter().any(
+            |s| matches!(&s.event, SessionEvent::Undone { first, .. } if *first == pending.first),
+        );
+        // With the event in the log, the files and the history are done,
+        // and new turns may have come.
+        if logged {
+            if let Err(e) = pending.finish(store.dir(), &snapshots) {
+                tracing::warn!("removing an undo that is done: {e}");
+            }
+            return Ok(None);
+        }
+        let session = SessionRules::default();
+        let checker = crate::permissions::Checker {
+            permissions: &permissions,
+            session: &session,
+            workspace: &ws,
+        };
+        pending.put_back(store.dir(), &snapshots, &checker);
+        store
+            .cut_history(pending.records)
+            .map_err(ErrorReply::failed)?;
+        Ok(Some((pending, snapshots)))
     }
 
     /// The scratch directory of session `id`, named after its saved
@@ -522,6 +599,7 @@ impl Shared {
                 meta.workspace.display()
             )));
         }
+        let unfinished = self.unfinished_undo(id, &store, &meta.workspace)?;
         let loaded = store.load().map_err(failed)?;
         let built = match self.build(
             id,
@@ -548,6 +626,7 @@ impl Shared {
         let mut seqs = loaded.seqs;
         let mut next_seq = loaded.next_seq;
         let mut stats = loaded.stats;
+        let tasks = crate::events::last_tasks(&events);
         let mut log = |event: SessionEvent, stats: &mut Stats| {
             if let Err(e) = store.append_event(&event, next_seq) {
                 tracing::warn!("saving an event of the resume: {e}");
@@ -559,6 +638,19 @@ impl Shared {
         };
         for text in problems {
             log(SessionEvent::Notice { text }, &mut stats);
+        }
+        if let Some((pending, snapshots)) = unfinished {
+            log(pending.event(), &mut stats);
+            if tasks != pending.tasks {
+                let items = pending.tasks.clone();
+                log(SessionEvent::TodoChanged { items }, &mut stats);
+            }
+            if let Some(text) = pending.failures() {
+                log(SessionEvent::Notice { text }, &mut stats);
+            }
+            if let Err(e) = pending.finish(store.dir(), &snapshots) {
+                tracing::warn!("removing an undo that is done: {e}");
+            }
         }
         let mut meta = loaded.meta;
         if built.model != meta.model {
@@ -578,6 +670,7 @@ impl Shared {
             id,
             meta,
             store: Some(store),
+            snapshots: built.snapshots,
             agent,
             log: events,
             seqs,
@@ -993,6 +1086,32 @@ impl Conn {
                 },
                 Err(e) => Err(e),
             },
+            Request::UndoPlan { session, turns } => match shared.running(&session, None).await {
+                Ok(handle) => handle
+                    .undo_plan(turns)
+                    .await
+                    .map(|plan| Payload::UndoPlan(Box::new(plan)))
+                    .map_err(session::error),
+                Err(e) => Err(e),
+            },
+            Request::UndoApply { session, plan } => match shared.find(&session) {
+                Ok((_, Found::Running(handle))) => handle
+                    .undo_apply(plan)
+                    .await
+                    .map(|applied| match applied {
+                        session::Applied::Stale(plan) => Payload::UndoPlan(plan),
+                        session::Applied::Undone(undone) => Payload::Undone {
+                            text: undone.text,
+                            images: undone.images,
+                            failed: undone.failed,
+                        },
+                    })
+                    .map_err(session::error),
+                Ok((_, Found::Saved)) => Err(ErrorReply::failed(
+                    "there is no such plan; ask for it again",
+                )),
+                Err(e) => Err(e),
+            },
             Request::GenerateImage {
                 session,
                 path,
@@ -1221,6 +1340,8 @@ impl Conn {
             let handle = shared.spawn(Spec {
                 id,
                 meta,
+                // Without its files, the session has nothing to undo.
+                snapshots: built.snapshots.filter(|_| store.is_some()),
                 store: store.clone(),
                 agent: built.agent,
                 next_seq: u64::try_from(log.len())

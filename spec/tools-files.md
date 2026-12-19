@@ -129,6 +129,10 @@ Permission: `path`, then each file with the `read_file` rules (see
 
 ## edit_file
 
+What `edit_file`, `write_file`, `move_file` and `delete_file` change is
+saved before, so that the turn can be undone (see
+[`sessions.md`](sessions.md#undo)).
+
 Replaces exact text in an existing file.
 
 ```json
@@ -171,7 +175,8 @@ Replaces exact text in an existing file.
 - The permission question shows the change as a unified diff. The file is
   checked again just before writing; if it changed since the question was
   opened, the call fails with "file changed while waiting for permission".
-- The file is written to a temporary file in the same directory and then
+- The file is written to a temporary file (`0600` until it gets the mode of
+  the file it replaces) in the same directory and then
   renamed over the original, so it is never left half written. Its
   permissions are kept.
 

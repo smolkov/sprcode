@@ -141,7 +141,7 @@ widens the rule, `Enter` confirms), `n` no, `e` no with a message to the model,
 Commands: `/help`, `/model [PROVIDER/MODEL]` (without one, choose it as with
 `Ctrl-O`; with `--default` also make it the default of new sessions), `/sessions`, `/new [NAME]` (a session in the same workspace; the model
 picker starts on `default_model`, so `Enter` takes it), `/attach [NAME]`,
-`/rename NAME`, `/status [NAME]`, `/stats [7d|30d|all]`, `/background` (the background commands and what they print), `/lsp` (the language servers; `r` restart, `k` stop), `/mcp` (the MCP servers; `r` restart, `k` stop), `/skills [NAME]` (choose the session's skills; with a name, turn one on or off), `/agent [NAME]` (choose the session's agent; with a name, set it), `/agents running` (every running session with its agent and what it does now; `Enter` attaches, `a` changes its agent), `/settings`, `/theme [NAME]`, `/kill`, `/copy [N|code]`
+`/rename NAME`, `/status [NAME]`, `/stats [7d|30d|all]`, `/undo [N]` (go back a turn, see below), `/background` (the background commands and what they print), `/lsp` (the language servers; `r` restart, `k` stop), `/mcp` (the MCP servers; `r` restart, `k` stop), `/skills [NAME]` (choose the session's skills; with a name, turn one on or off), `/agent [NAME]` (choose the session's agent; with a name, set it), `/agents running` (every running session with its agent and what it does now; `Enter` attaches, `a` changes its agent), `/settings`, `/theme [NAME]`, `/kill`, `/copy [N|code]`
 (the last answer, the one N back, or its last code block), `/diff` (the changes of the last turn), `/instructions` (the project instructions the model got), `/image-gen PATH PROMPT` (an image from the image model, see [Images](#images)), `/detach`, `/quit`. `/` in the empty input lists them:
 type to search, `Up` / `Down` select, `Enter` runs, `Tab` completes, `Esc` closes
 the list and keeps the text. After `/attach `, `/model `, `/skills ` and `/agent ` a list
@@ -273,6 +273,16 @@ the server, not with the turn. While one runs, the status row shows
 `▶ 1 background`: click it, or type `/background`, to see the commands and
 what they print; there `Enter` shows all the output and `s` stops one. The status box (`/status`) lists them too, and a digit
 stops one.
+
+`/undo` goes back one turn, `/undo 3` three: the conversation and the files
+that the model changed with its file tools. It first shows what it would put
+back, delete and move, and warns about files that were changed since;
+`Enter` does it, and your message is back in the input to change and send
+again. What commands did (`run_command`) stays. The last 20 turns can be
+undone, for 30 days, with files of at most 8 MiB. There is no redo, and undo
+replaces neither Git commits nor backups. For it, `sprcode` keeps copies of
+changed files as they were, secrets included, in its state directory,
+readable only by you; they go with the session.
 
 On work with several steps the model keeps a task list with the `todo`
 tool. The TUI shows it above the activity line while the turn runs and as

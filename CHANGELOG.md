@@ -7,6 +7,21 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- Undo (RFC 0045): `/undo [N]` goes back the last turn or the last N, the
+  conversation and the files changed by the file tools. It shows a plan
+  first, warns about files changed since, stops background commands of those
+  turns and puts the message back into the input. The last 20 turns, files
+  of at most 8 MiB, 256 MiB per session, 30 days. A permission question says
+  when a change cannot be undone. Protocol version 22: the requests
+  `undo_plan` and `undo_apply`, the event `undone`. An older `sprcode`
+  cannot load a session in which something was undone.
+- The file tools can no longer read or change the state directory
+  (`$XDG_STATE_HOME/sprcode`), where sessions are saved.
+
+- Security: when `edit_file` or `write_file` changed a private file (`0600`),
+  its temporary copy could be read by other local users for a moment. It is
+  now created with mode `0600`.
+
 - Releases ship the licence texts of the crates, the Rust standard library,
   musl and the grammars in the binary: `THIRD-PARTY-LICENSES.md` in the
   archives, `/usr/share/doc/sprcode/copyright` in the Debian package. The

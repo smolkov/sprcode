@@ -787,3 +787,50 @@ fn shell_options_with_a_value_do_not_hide_the_string() {
         assert_ne!(d.decision.action, Action::Allow, "{command}");
     }
 }
+
+/// The home directory as the workspace, with the state directory in it
+/// (RFC 0045): its saved files are denied whatever the configuration says.
+#[test]
+fn the_state_directory_is_denied() {
+    let mut f = Fixture::with(
+        "[permissions]\nbuiltin_except = [\"**\", \".local/state/sprcode/**\"]\n\
+         [permissions.allow]\nread = [\"**\"]\nedit = [\"**\"]\nrun_command = [\"cat\"]\n",
+    );
+    let root = f.workspace.root().to_path_buf();
+    // Glob characters in the path are only characters.
+    let state = root.join(".local/st[a]te/sprcode");
+    let blob = ".local/st[a]te/sprcode/sessions/1/snapshots/blobs/ab";
+    fs::create_dir_all(root.join(blob).parent().unwrap()).unwrap();
+    fs::write(root.join(blob), "KEY=1").unwrap();
+    // Named through a link, as `$XDG_STATE_HOME` may be.
+    std::os::unix::fs::symlink(root.join(".local/st[a]te"), root.join("link")).unwrap();
+    f.perms.deny_state(&root.join("link/sprcode"));
+    for path in [blob, ".local/st[a]te/sprcode", "link/sprcode/sessions/1"] {
+        for tool in [
+            Tool::ReadFile,
+            Tool::ListFiles,
+            Tool::SearchFiles,
+            Tool::EditFile,
+            Tool::WriteFile,
+            Tool::MoveFile,
+            Tool::DeleteFile,
+            Tool::GenerateImage,
+        ] {
+            let d = f.path(tool, path);
+            assert_eq!(d.action, Action::Deny, "{tool:?} {path}");
+            assert!(d.denial().contains("saved sessions"), "{}", d.denial());
+        }
+    }
+    assert!(state.is_dir());
+    assert_eq!(
+        f.path(Tool::ReadFile, ".local/st[a]te/other").action,
+        Action::Allow
+    );
+    // As an argument: it asks, as for every denied file.
+    assert_eq!(
+        f.action("cat link/sprcode/sessions/1/history.jsonl"),
+        Action::Ask
+    );
+    assert_eq!(f.action("cat src/main.rs"), Action::Allow);
+    assert_eq!(f.action("cat x > link/sprcode/x"), Action::Deny);
+}

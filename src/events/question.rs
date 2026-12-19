@@ -120,6 +120,10 @@ pub struct Permission {
     /// The model's text in the same answer before the call.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// Why undo could not put back what the call changes: `412.0 MB` (RFC
+    /// 0045).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_undone: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -26,6 +26,7 @@ mod status;
 mod status_box;
 mod tasks;
 mod themes;
+mod undo;
 
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
@@ -85,6 +86,7 @@ pub struct Areas {
 pub enum Panel {
     Status,
     Background,
+    Undo,
     Lsp,
     Themes,
     Picker,
@@ -100,6 +102,8 @@ pub fn panel(app: &App) -> Option<Panel> {
         Some(Panel::Status)
     } else if app.background_box.is_some() {
         Some(Panel::Background)
+    } else if app.undo_box.is_some() {
+        Some(Panel::Undo)
     } else if app.lsp_box.is_some() {
         Some(Panel::Lsp)
     } else if app.theme_list.is_some() {
@@ -124,6 +128,7 @@ fn panel_rows(app: &App, panel: Panel, width: usize) -> usize {
     match panel {
         Panel::Status => status_box::wanted(app, width),
         Panel::Background => background::wanted(app),
+        Panel::Undo => undo::wanted(app, width),
         Panel::Lsp => lsp::wanted(app, width),
         Panel::Themes => themes::wanted(app, width),
         Panel::Picker => picker::wanted(app, width),
@@ -368,6 +373,7 @@ pub fn draw(app: &App, frame: &mut Frame<'_>) {
                 && app.status_box.is_none()
                 && app.lsp_box.is_none()
                 && app.background_box.is_none()
+                && app.undo_box.is_none()
                 && app.details.is_none()
                 && app.theme_list.is_none() =>
         {
@@ -385,6 +391,7 @@ pub fn draw(app: &App, frame: &mut Frame<'_>) {
         match panel(app) {
             Some(Panel::Status) => status_box::draw(app, frame, area),
             Some(Panel::Background) => background::draw(app, frame, area),
+            Some(Panel::Undo) => undo::draw(app, frame, area),
             Some(Panel::Lsp) => lsp::draw(app, frame, area),
             Some(Panel::Themes) => themes::draw(app, frame, area),
             Some(Panel::Picker) => picker::draw(app, frame, area),

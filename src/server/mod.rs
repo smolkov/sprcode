@@ -212,6 +212,7 @@ pub async fn serve(options: Options) -> Result<()> {
     });
     load_saved(&shared);
     sweep_scratch(&shared);
+    tokio::spawn(expire_snapshots(shared.clone()));
     tokio::spawn(idle_watch(shared.clone(), options.idle));
     tokio::spawn(reload_watch(shared.clone(), options.reload_every));
     shared.lsp.apply_config(&initial.lsp).await;
@@ -258,6 +259,27 @@ pub async fn serve(options: Options) -> Result<()> {
     let _ = std::fs::remove_file(&socket);
     tracing::info!("server stopped");
     Ok(())
+}
+
+/// Removes the snapshots of sessions without a turn for 30 days (RFC
+/// 0045), now and once a day.
+async fn expire_snapshots(shared: Arc<Shared>) {
+    loop {
+        let dir = shared.sessions_dir.clone();
+        let work = tokio::task::spawn_blocking(move || {
+            let now = crate::clock::now_ms();
+            for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                crate::session::snapshot::expire(&entry.path(), now);
+            }
+        });
+        if let Err(e) = work.await {
+            tracing::error!("removing old snapshots: {e}");
+        }
+        tokio::select! {
+            () = shared.stop.cancelled() => return,
+            () = tokio::time::sleep(Duration::from_secs(24 * 60 * 60)) => {}
+        }
+    }
 }
 
 /// Removes the scratch directories of sessions that no longer exist: not

@@ -201,6 +201,15 @@ impl Runner {
         problems
     }
 
+    /// Goes back to an earlier history (RFC 0045): the messages, full
+    /// outputs and session rules are those of `records`, the number of
+    /// turns stays. Returns what [`Runner::restore`] does.
+    pub fn rewind(&mut self, records: Vec<Record>, home: Option<&std::path::Path>) -> Vec<String> {
+        self.history = History::default();
+        self.env.session = Arc::new(crate::permissions::SessionRules::default());
+        self.restore(records, self.turns, home)
+    }
+
     /// Gives every tool call without a result the result
     /// [`INTERRUPTED`]; returns whether there were any.
     pub fn repair(&mut self) -> bool {
@@ -464,6 +473,10 @@ impl Runner {
             },
             EndReason::Limit => events.notice("limit reached"),
             EndReason::Done | EndReason::Failed => {}
+        }
+        self.env.record.turn_ended().await;
+        if let Some(problem) = self.env.record.take_problem() {
+            events.notice(problem);
         }
         let end = TurnEnd {
             reason,

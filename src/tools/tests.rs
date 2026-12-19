@@ -54,6 +54,7 @@ impl Fixture {
             workspace: Arc::new(Workspace::new(&root, &[], None).unwrap()),
             lsp: None,
             jobs: Arc::default(),
+            record: Default::default(),
             images: None,
         };
         Fixture { tmp, env }

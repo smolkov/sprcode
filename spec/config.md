@@ -411,8 +411,8 @@ sandbox (open question 5 in [`readme.md`](readme.md)).
 
 ### Built-in rules
 
-`sprcode` ships `deny` rules for secret files and for `.git`, and `ask`
-rules for command options that run another command (RFC 0010, RFC 0035).
+`sprcode` ships `deny` rules for secret files, for `.git` and for its own
+state directory, and `ask` rules for command options that run another command (RFC 0010, RFC 0035).
 
 Three `deny` rules for the `read` group are for files whose content is
 almost always a secret:
@@ -466,6 +466,14 @@ commands change `.git` as they mean to, behind their own rules. The model
 gets: `files in .git change how git runs; use git commands instead, or ask
 the user.` `builtin_except` lifts it for a path, e.g.
 `".git/info/exclude"`.
+
+A `deny` rule for the `read` and `edit` groups and `generate_image` covers
+the state directory (`$XDG_STATE_HOME/sprcode`, RFC 0045): saved sessions,
+the log, and the copies of files that undo keeps, whose names do not say
+what is in them. It matters when the state directory lies in the workspace,
+as when that is the home directory. `builtin_except` does not lift it. The
+model gets: `sprcode keeps its saved sessions there; they are not for the
+model.`
 
 `ask` rules for `run_command` cover options whose purpose is to run another
 command, so that `allow run_command(find)` (which "always" proposes for

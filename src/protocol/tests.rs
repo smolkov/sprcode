@@ -50,6 +50,7 @@ fn permission(details: Details) -> Question {
             reason_text: "rule ask edit(src/**) (config.toml:3)".into(),
             proposals: vec![vec!["edit_file(src/a.rs)".into()]],
             text: Some("Fixing it.".into()),
+            not_undone: None,
         })),
     }
 }

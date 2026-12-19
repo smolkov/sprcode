@@ -22,6 +22,7 @@ use crate::provider::images::{
 
 use super::output::{ImagesMade, ToolOutput};
 use super::question::{Details, PathDetails, Text};
+use super::record::{Change, Recording};
 use super::text::write_atomic;
 use super::{Call, Env, Failure, Op as AnyOp};
 
@@ -377,7 +378,21 @@ fn read_input(env: &Env, text: &str) -> Result<(Resolved, Input, Decision), Fail
     Ok((path, Input { kind, bytes }, decision))
 }
 
+impl Target {
+    fn change(&self) -> Change<'_> {
+        Change::Write {
+            path: &self.path.abs,
+            dirs: &self.dirs,
+        }
+    }
+}
+
 impl Op {
+    /// Why one of the files it replaces could not be put back.
+    pub(super) fn refuses(&self, record: &Recording) -> Option<String> {
+        self.targets.iter().find_map(|t| record.refuses(t.change()))
+    }
+
     pub fn recheck(&self, env: &Env) -> Action {
         let checker = env.checker();
         self.targets
@@ -419,14 +434,17 @@ impl Op {
             input_tokens: answer.input_tokens,
             output_tokens: answer.output_tokens,
         };
-        let mut output = self.write(&images.model, answer.images);
+        let record = env.record.clone();
+        let model = images.model.clone();
+        // Saving what undo needs reads and syncs files.
+        let mut output = super::blocking(move || self.write(&model, answer.images, &record)).await;
         output.made = Some(made);
         output
     }
 
     /// Writes the images to the targets, in order; nothing is written if an
     /// image is not of the type asked for.
-    fn write(&self, model: &str, images: Vec<Generated>) -> ToolOutput {
+    fn write(&self, model: &str, images: Vec<Generated>, record: &Recording) -> ToolOutput {
         if let Some(wrong) = images.iter().find(|g| g.kind != self.request.format) {
             return ToolOutput::error(format!(
                 "{model} made a {} image, not {}; nothing was written",
@@ -439,6 +457,7 @@ impl Op {
         let made = images.len();
         for (target, generated) in self.targets.iter().zip(images) {
             let shown = target.path.display();
+            record.before(Tool::GenerateImage, target.change());
             for dir in &target.dirs {
                 if let Err(e) = fs::create_dir_all(dir) {
                     return ToolOutput::error(format!("{}: {e}", dir.display()));
@@ -447,6 +466,7 @@ impl Op {
             if let Err(e) = write_atomic(&target.path.abs, &generated.bytes, None) {
                 return ToolOutput::error(format!("{shown}: {e}"));
             }
+            record.wrote(&target.path.abs, &generated.bytes);
             let verb = if target.existed {
                 "replaced"
             } else {

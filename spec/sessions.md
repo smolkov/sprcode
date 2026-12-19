@@ -361,6 +361,7 @@ also queued messages; the values stay in the server's memory only.
   | `session.json` | Format version, `sprcode` version, the session's `id`, name, workspace, `provider/model`, created and updated time, number of turns, queued messages, tokens used (`usage`), `seq_reserved`, the event numbers given out or reserved, and `labels` (RFC 0055, see [`protocol.md`](protocol.md), "Bridges"), `client_ids`, the last 64 `client_id`s of `send` (not exported; see [`protocol.md`](protocol.md), "Bridges"). | Replaced atomically (temporary file, then rename) on every change. |
   | `history.jsonl` | What the model sees: each message (text, tool calls, tool results), full tool outputs that were cut for the model, and allow rules added by `always` answers (as text). | Appended as the agent adds them. |
   | `images/` | The images of the messages (RFC 0034), one file `<sha256>.<ext>` per image, mode `0600`; `history.jsonl`, `events.jsonl` and the queue name them by hash. A file that went missing makes the image a note for the model. | Written before the line that names it, once per hash. |
+  | `snapshots/`, `undo.json` | What undo needs, and an undo being applied (see [Undo](#undo)). | Before each file change of a turn. |
   | `events.jsonl` | What clients see: the event log. Streamed text is kept as whole blocks (`text_done`), a command's live output only as the call's final result; `ended` is not kept. Each line has `at`, the time it was logged in milliseconds since 1970, and `seq`, its number (see "Ids and event numbers"). An event this `sprcode` does not know fails the load: it may hold rules. | Appended as events happen. |
 
   Token totals are written after each model request. On resume they are summed
@@ -450,7 +451,8 @@ also queued messages; the values stay in the server's memory only.
   change. A session that could not be created on disk lives in memory only
   and says so.
 - **Export and import:** `sprcode export NAME FILE` writes a running or saved
-  session to one JSON file (mode `0600`), with its images in base64;
+  session to one JSON file (mode `0600`), with its images in base64 and
+  without its snapshots, so an imported session cannot undo its turns;
   `sprcode import FILE` adds it as a saved session, under its name made
   unique or a given one. Image names in the file must be `<sha256>.<ext>`
   and match their bytes. Session rules ("always" answers) in the file are
@@ -463,6 +465,111 @@ also queued messages; the values stay in the server's memory only.
   events) is kept, but without its `allow` rules and `allow` tool
   defaults, and it can only make permissions stricter (RFC 0036). Use them to
   archive a session or move it to another machine.
+
+## Undo
+
+The last turns can be undone (RFC 0045): the conversation and the files the
+file tools changed go back together. `/undo [N]` in the TUI
+([`tui-boxes.md`](tui-boxes.md), "Undo") and the requests `undo_plan` and
+`undo_apply` ([`protocol.md`](protocol.md)) do it. It is for revising recent
+work and replaces neither Git commits nor backups. There is no redo.
+
+### Snapshots
+
+Each turn of a saved session has a snapshot, begun before its message is
+added to the history: the number of the turn, the number of records in
+`history.jsonl`, the message (secrets hidden), the task list and the context
+size before it, and then each change of `edit_file`, `write_file`,
+`generate_image`, `move_file` and `delete_file`, in order. Changes in the
+scratch directory are not recorded.
+
+| Change | Saved before it happens |
+|--------|-------------------------|
+| A file written | The old bytes and mode, or that there was no file; the directories it creates |
+| A move | Both paths, the directories it creates, and the file or link it replaces; not the moved content |
+| A delete | Every entry: files with bytes and mode, links with their target, directories with their mode |
+
+- It is on disk, synced, before the tool changes anything. A second write of
+  the same file adds no copy, unless a move or delete came between.
+- The hash of what was written is recorded, and when the turn ends, however
+  it ends, the hash of each written file again. This tells what the turn's
+  own commands did (`cargo fmt`) from later changes. Only regular files of at
+  most 8 MiB are hashed, links not followed; anything else counts as changed.
+- If saving fails, the tool still runs, the change counts as not saved, and
+  the clients get one notice per session.
+- `snapshots/` (mode `0700`) has one `<turn>.json` per snapshot, replaced
+  atomically, and the contents as `blobs/<sha256>` (mode `0600`), shared by
+  hash and checked against it when read.
+
+| Limit | Value | Beyond it |
+|-------|-------|-----------|
+| Turns | The last 20 | The oldest snapshot goes |
+| One file | 8 MiB | Not saved; in a deleted directory only that file |
+| One session | 256 MiB | The oldest snapshots go; a change that does not fit alone is not saved |
+| Age | 30 days since the newest snapshot | All snapshots of the session go; the conversation stays |
+
+Contents that no snapshot names are removed when a turn ends; the age is
+checked when the server starts and once a day. When a change will not be
+saved, the permission question says so (see [`tools.md`](tools.md),
+"Questions").
+
+### The plan
+
+`undo_plan` answers what going back would do and changes nothing. It works
+only without a running turn (`a turn is running; cancel it first`), and for
+the last turns that have a snapshot (`only the last 3 turns can be undone`).
+A session that is not saved cannot undo. The plan lists:
+
+- files to put back, to delete (created in those turns) and to move back;
+- **changed later:** files that are neither as the tool left them nor as the
+  turn left them, and places where something is now although the turn left
+  nothing there; undoing loses that;
+- what cannot be put back, and why;
+- the commands that ran: what they did stays;
+- the background commands started in those turns that still run: they are
+  stopped.
+
+### Applying
+
+`undo_apply` names the plan. If the session got a message or a listed path
+changed since, nothing is done and the answer is a new plan (`stale`). While
+it applies, the session is `working`; messages wait and start afterwards.
+
+1. `undo.json` is written with the whole plan.
+2. The background commands of the plan are stopped.
+3. The files are put back, newest change first, replaced atomically;
+   directories the changes had created are removed when empty.
+4. `history.jsonl` is cut to the snapshot's records, as a new file renamed
+   over the old one.
+5. `undone` is added to the log, and `todo_changed` when the list differs.
+6. The snapshots of those turns go, then `undo.json`.
+
+Each step can run again with the same result. A resume that finds
+`undo.json` finishes it and makes every check again; with the `undone`
+already in the log, it only removes it. If a step fails while the server
+runs, `undo.json` is removed, so that it cannot cut later turns.
+
+Each path is checked just before it is changed. It stays as it is, and the
+others are still put back, when it is outside the workspace and the writable
+extra directories; when a `deny` rule of now (configuration and built-in)
+forbids the file tool that made the change; when its directory was replaced
+by a link, or a link or a directory is in its place; when it is neither what
+the plan showed nor already put back; or when the saved content was changed
+or the file cannot be written. `ask` rules, rules for reading and the rules
+of the session's agent do not count: the user asked, not the model. A notice
+names what was not put back. A directory moved back takes what is in it now
+along; rules are checked for its path, not for each entry.
+
+### What stays
+
+| | After undo |
+|---|---|
+| "Always" rules given in those turns | Gone |
+| Task list, context size | As before the first undone turn |
+| Model, agent, skills, name | Stay |
+| Tokens and statistics | Stay: they were spent |
+| The log | Keeps the undone turns, followed by `undone`; clients hide them. Undo hides, it does not erase |
+| Turn numbers | Go on rising; a number is not used again |
 
 ## Open questions
 

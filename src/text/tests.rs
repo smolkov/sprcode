@@ -95,6 +95,7 @@ fn permission(details: Details, proposals: Vec<Vec<String>>) -> Question {
             reason_text: "default for write_file".into(),
             proposals,
             text: Some("I will write it.\nThen test.".into()),
+            not_undone: None,
         })),
     }
 }
