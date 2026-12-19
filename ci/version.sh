@@ -5,9 +5,9 @@
 #                             prints the version
 #   ci/version.sh toolchain   .gitlab-ci.yml uses the image of the
 #                             toolchain in rust-toolchain.toml
-#   ci/version.sh tools       the pipelines install cargo-deny and
-#                             cargo-auditable at the versions of
-#                             ci/common.sh
+#   ci/version.sh tools       the pipelines install cargo-deny,
+#                             cargo-auditable and cargo-about at the
+#                             versions of ci/common.sh
 #   ci/version.sh deb VERSION prints the Debian version of VERSION
 #   ci/version.sh prerelease VERSION
 #                             exits 0 when VERSION is a pre-release
@@ -49,6 +49,7 @@ case "$1" in
     tools)
         same_tool cargo-deny "$CARGO_DENY_VERSION" CARGO_DENY_VERSION
         same_tool cargo-auditable "$CARGO_AUDITABLE_VERSION" CARGO_AUDITABLE_VERSION
+        same_tool cargo-about "$CARGO_ABOUT_VERSION" CARGO_ABOUT_VERSION
         ;;
     deb)
         [ $# -eq 2 ] || fail "usage: ci/version.sh deb VERSION"

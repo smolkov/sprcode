@@ -167,6 +167,25 @@ sed 's/cargo-deny@[0-9.]*/cargo-deny@0.0.1/' .github/workflows/ci.yml >"$tmp/wor
 refuse "a workflow with another cargo-deny" "uses cargo-deny@0.0.1" \
     env SPRCODE_WORKFLOWS="$tmp/workflows" sh ci/version.sh tools
 
+cp .github/workflows/release.yml "$tmp/workflows/"
+sed 's/cargo-about@[0-9.]*/cargo-about@0.0.1/' .github/workflows/ci.yml >"$tmp/workflows/ci.yml"
+refuse "a workflow with another cargo-about" "uses cargo-about@0.0.1" \
+    env SPRCODE_WORKFLOWS="$tmp/workflows" sh ci/version.sh tools
+
+# The licence texts of a release (RFC 0020). PATH has no cargo-about.
+licenses() {
+    env PATH="$tmp/bin" SPRCODE_LICENSES_DIR="$1" "$(command -v sh)" \
+        ci/licenses.sh x86_64-unknown-linux-musl "$tmp/out.md"
+}
+for tool in grep sed head; do ln -sf "$(command -v "$tool")" "$tmp/bin/$tool"; done
+refuse "licences without cargo-about" "cargo install --locked --features cli cargo-about@" licenses licenses
+mkdir -p "$tmp/licenses"
+cp licenses/runtime.md "$tmp/licenses/"
+refuse "licences without the grammars" "grammars.md is missing" licenses "$tmp/licenses"
+printf 'x\n' >"$tmp/licenses/grammars.md"
+printf 'Reviewed for Rust 0.1.0.\n' >"$tmp/licenses/runtime.md"
+refuse "runtime licences of another Rust" "not reviewed for Rust" licenses "$tmp/licenses"
+
 # The pipeline files keep their hardening (RFC 0049).
 expect "the repository's pipeline files" "" sh ci/workflows.sh
 pipeline() {
@@ -208,7 +227,7 @@ refuse "a GitLab job with artifacts and a cache" "job build:aarch64 has artifact
 pipeline
 awk '/^msrv:/ { skip = 1; next } skip && /^[^ \t#]/ { skip = 0 } !skip' \
     .gitlab-ci.yml >"$tmp/gitlab.yml"
-refuse "a GitHub job without a GitLab job" "ci.yml:95: GitHub job msrv has no job in" \
+refuse "a GitHub job without a GitLab job" "ci.yml:98: GitHub job msrv has no job in" \
     sh ci/workflows.sh "$tmp/wf" "$tmp/gitlab.yml"
 pipeline
 sed 's/^build:x86_64:/compile:x86_64:/; s/^build:aarch64:/compile:aarch64:/; s/^build:macos:/compile:macos:/' \

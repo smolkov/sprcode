@@ -1,4 +1,8 @@
 //! `sprcode`: AI coding agent for the terminal. Behaviour: `spec/`.
+//!
+//! This library is the inside of the `sprcode` program, not an API to build
+//! on: any item may change or go in any release. Semantic versioning covers
+//! the command line, the configuration and the protocol of the server.
 
 pub mod agents;
 pub mod child;

@@ -3,7 +3,8 @@
 #
 #   ci/package.sh TARGET [VERSION]
 #
-# Needs target/TARGET/release/sprcode (ci/build.sh). VERSION defaults to the
+# Needs target/TARGET/release/sprcode (ci/build.sh) and cargo-about
+# (ci/licenses.sh). VERSION defaults to the
 # version in Cargo.toml. Prints the archive's path.
 
 . "$(dirname -- "$0")/common.sh"
@@ -21,6 +22,7 @@ mkdir -p "$stage/completions" dist
 
 cp "$bin" "$stage/sprcode"
 cp readme.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "$stage/"
+sh ci/licenses.sh "$target" "$stage/THIRD-PARTY-LICENSES.md"
 sh ci/completions.sh "$(sh ci/host-bin.sh "$target")" "$stage/completions"
 
 archive="dist/$name.tar.gz"

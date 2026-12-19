@@ -25,6 +25,7 @@ variables:
   CARGO_DEB_VERSION: "3.8.0"
   CARGO_DENY_VERSION: "0.20.2"
   CARGO_AUDITABLE_VERSION: "0.7.7"
+  CARGO_ABOUT_VERSION: "0.9.3"
   CARGO_HOME: "$CI_PROJECT_DIR/.cargo-home"
   CARGO_TERM_COLOR: always
   PACKAGES: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/sprcode"
@@ -195,6 +196,7 @@ build:x86_64:
     - *musl_tools
     - *auditable_on_tags
     - sh ci/build.sh x86_64-unknown-linux-musl
+    - cargo install --locked --features cli "cargo-about@$CARGO_ABOUT_VERSION"
     - sh ci/package.sh x86_64-unknown-linux-musl "${VERSION:-}"
   artifacts:
     name: build-x86_64
@@ -219,6 +221,7 @@ build:aarch64:
     - cargo install --locked "cargo-zigbuild@$CARGO_ZIGBUILD_VERSION"
     - *auditable_on_tags
     - sh ci/build.sh aarch64-unknown-linux-musl
+    - cargo install --locked --features cli "cargo-about@$CARGO_ABOUT_VERSION"
     - sh ci/package.sh aarch64-unknown-linux-musl "$VERSION"
   artifacts:
     name: build-aarch64
@@ -240,6 +243,7 @@ build:macos:
     - cargo install --locked "cargo-auditable@$CARGO_AUDITABLE_VERSION"
     - export SPRCODE_REQUIRE_AUDITABLE=1
     - sh ci/build.sh aarch64-apple-darwin
+    - cargo install --locked --features cli "cargo-about@$CARGO_ABOUT_VERSION"
     - sh ci/package.sh aarch64-apple-darwin "$VERSION"
     - sh ci/build.sh x86_64-apple-darwin
     - sh ci/package.sh x86_64-apple-darwin "$VERSION"
@@ -260,6 +264,7 @@ deb:
     - apt-get update -qq
     - apt-get install -y -qq --no-install-recommends lintian file
     - cargo install --locked "cargo-deb@$CARGO_DEB_VERSION"
+    - cargo install --locked --features cli "cargo-about@$CARGO_ABOUT_VERSION"
     - export SPRCODE_REQUIRE_LINTIAN=1
     - export SPRCODE_HOST_BIN=target/x86_64-unknown-linux-musl/release/sprcode
     - sh ci/deb.sh x86_64-unknown-linux-musl "$VERSION"

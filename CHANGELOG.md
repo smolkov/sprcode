@@ -7,6 +7,11 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- Releases ship the licence texts of the crates, the Rust standard library,
+  musl and the grammars in the binary: `THIRD-PARTY-LICENSES.md` in the
+  archives, `/usr/share/doc/sprcode/copyright` in the Debian package. The
+  readme says how to install a release.
+
 - Project instructions (RFC 0038): each turn reads the workspace's
   `AGENTS.md` (or `AGENT.md`, `agent.md`, else `CLAUDE.md`) and the user's
   `~/.config/sprcode/AGENTS.md` and puts them into the system prompt,

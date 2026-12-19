@@ -170,6 +170,7 @@ Milestones and their order: the "Next milestones" part below.
 - [x] Argument completion: `/model` offers models, `/attach` session names
       (RFC 0005).
 - [ ] Commands marked `later version`: `/clear`, `/permissions`, `/commit`.
+      `/permissions` and saved "always" answers: RFC 0064, draft.
       Each box they open keeps the rule that a box has a command.
 
 ## Session switching
@@ -222,7 +223,7 @@ Milestones and their order: the "Next milestones" part below.
 - [x] TOML, TypeScript and other grammars (`two-face`; RFC 0060).
 - [x] `sprcode chat` and `sprcode run`: highlighted diffs and code blocks
       (RFC 0060).
-- [ ] Packages ship `licenses/grammars.md` (the grammar licences, RFC
+- [x] Packages ship `licenses/grammars.md` (the grammar licences, RFC
       0060): `ci/package.sh`, the Debian package.
 - [ ] Look at the colours in a real terminal, each bundled theme.
 
@@ -440,6 +441,7 @@ suite runs in parallel, and passes alone.
   - [ ] Project instructions in the prompt of subagents (with RFC 0058)
   - [ ] `AGENTS.md` of subdirectories (RFC 0038, open question)
   - [ ] History size: shortening the history when it outgrows the window
+        (RFC 0062, draft)
 - [x] Fewer tokens (RFC 0028): cached input counted, stable prefix and
       Anthropic prompt cache, trimming in steps, clean command output,
       unchanged re-reads, `ci/bench.sh`
@@ -453,18 +455,24 @@ suite runs in parallel, and passes alone.
       (RFC 0019; see its section)
 - [ ] Release (RFC 0020): scripts, pipelines, Debian packages and crate
       metadata are built; left to do on the forges:
-  - [ ] First push: `ci.yml` and `.gitlab-ci.yml` green.
-  - [ ] Pre-release tag `v0.1.0-rc.1`: release on both forges, aarch64 and
+  - [x] First push: `ci.yml` green, releases on GitHub.
+  - [ ] `.gitlab-ci.yml` green on the GitLab server (with RFC 0053).
+  - [x] Licence texts of everything linked in, in the archives and the
+        Debian package (`ci/licenses.sh`).
+  - [ ] Pre-release tag `-rc.1` of the next version: release on both forges, aarch64 and
         macOS files tried on real machines; then delete it.
-  - [x] First crates.io publish by hand, then trusted publishing and the
-        `crates-io` environment.
+  - [x] First crates.io publish by hand; the `crates-io` environment.
+  - [ ] Trusted publishing: add the publisher on crates.io, set
+        `CRATES_IO` to `true`; the next release publishes from the pipeline
+        (1.2.0 and 1.2.1 were published by hand).
 
 - [x] Rename to sprcode: crate, binary, paths, variables, releases;
       one-time move of user data, old names read for one release
       (RFC 0051; before RFC 0039)
-  - [ ] Rename the GitHub repository to `smolkov/sprcode` and the GitLab
-        project; `git remote set-url origin`.
-  - [ ] Check that `sprcode` is free on crates.io before the first publish.
+  - [x] Rename the GitHub repository to `smolkov/sprcode`;
+        `git remote set-url origin`.
+  - [ ] Check that the GitLab project is renamed.
+  - [x] Check that `sprcode` is free on crates.io before the first publish.
   - [ ] `ci/deb-test.sh` in a container: installing over `codeagent`.
   - [x] The release after 1.2: remove the fallbacks to `codeagent`; the
         old directories stay hidden from children, the Debian package

@@ -11,6 +11,43 @@ language server) behind permission rules, and shows every change and command.
 > `sprcode models`, `sprcode skills`, `sprcode agents`, `sprcode commit` and `sprcode completion` work. The TUI `/commit`
 > dialog and context management come next. See [`todo.md`](todo.md).
 
+## Install
+
+Each [release](https://github.com/smolkov/sprcode/releases) has static
+binaries for Linux and binaries for macOS, both for x86_64 and aarch64. For
+example, on Linux x86_64:
+
+```sh
+version=1.2.1
+name=sprcode-$version-x86_64-unknown-linux-musl   # macOS: aarch64-apple-darwin
+url=https://github.com/smolkov/sprcode/releases/download/v$version
+curl -fLO "$url/$name.tar.gz" -O "$url/SHA256SUMS"
+sha256sum -c --ignore-missing SHA256SUMS          # macOS: shasum -a 256 -c --ignore-missing
+tar xf "$name.tar.gz"
+install -d ~/.local/bin && install "$name/sprcode" ~/.local/bin/
+```
+
+On Debian and Ubuntu, download the `.deb` of the release (`amd64` or
+`arm64`); it brings the shell completions:
+
+```sh
+curl -fLO https://github.com/smolkov/sprcode/releases/download/v1.2.1/sprcode_1.2.1-1_amd64.deb
+sudo apt install ./sprcode_1.2.1-1_amd64.deb
+```
+
+From crates.io, built from source (needs Rust and a C compiler):
+
+```sh
+cargo install sprcode --locked
+```
+
+The checksums show that a download is complete; that the pipeline of this
+repository built it shows its provenance, with a current `gh`:
+
+```sh
+gh attestation verify sprcode_1.2.1-1_amd64.deb --repo smolkov/sprcode
+```
+
 ## Build
 
 The toolchain is pinned in `rust-toolchain.toml`; `rustup` installs it on
@@ -33,6 +70,7 @@ locally too:
 | `ci/test.sh` | `cargo test`, and the tests of the scripts. |
 | `ci/crate.sh [--allow-dirty]` | Packs the crate as crates.io gets it; builds and tests it. |
 | `ci/build.sh TARGET` | Release build; Linux targets are musl and checked static. Needs `musl-tools`, or `cargo-zigbuild` for another architecture. |
+| `ci/licenses.sh TARGET FILE` | The licence texts of everything linked into the binary, with `cargo-about`; `package.sh` and `deb.sh` ship them. |
 | `ci/package.sh TARGET` | `dist/sprcode-VERSION-TARGET.tar.gz`. |
 | `ci/deb.sh TARGET` | `dist/sprcode_VERSION-1_ARCH.deb` with `cargo-deb`; `lintian` if installed. |
 | `ci/deb-test.sh DEB` | Installs, checks and removes the package; only in a throw-away container. |

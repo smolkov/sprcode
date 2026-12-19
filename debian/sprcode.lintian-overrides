@@ -17,3 +17,12 @@ statically-linked-binary [usr/bin/sprcode]
 
 # The package is not uploaded to Debian, so its changelog closes no bugs.
 initial-upload-closes-no-bugs [usr/share/doc/sprcode/changelog.Debian.gz:1]
+
+# The copyright file holds the licence texts of the crates linked in, as the
+# crates ship them (ci/licenses.sh); the same file is in the archives, for
+# systems without /usr/share/common-licenses.
+copyright-file-contains-full-apache-2-license
+
+# Nothing linked in is under the GPL. The name appears where AWS-LC chooses
+# the BSD licence over it for a dual-licensed part, and in the LLVM exception.
+copyright-not-using-common-license-for-gpl

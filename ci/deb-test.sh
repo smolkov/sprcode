@@ -56,6 +56,12 @@ for f in $docs; do
     printf '%s\n' "$listing" | grep -qxF "$f" || fail "${f#.} is not in the package"
 done
 
+# The licence texts of what is linked in: one crate, the runtime, the grammars.
+copyright=$(dpkg-deb --fsys-tarfile "$deb" | tar -xO ./usr/share/doc/sprcode/copyright)
+for text in '- tokio ' 'Rich Felker' 'Licences of the grammars'; do
+    printf '%s\n' "$copyright" | grep -qF -- "$text" || fail "the copyright file lacks '$text'"
+done
+
 version=$(dpkg-deb -f "$deb" Version)
 shown=$(sprcode --version)
 upstream=$(echo "${version%-*}" | sed 's/~/-/')
