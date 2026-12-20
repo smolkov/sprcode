@@ -211,6 +211,15 @@ only as a regular file inside the workspace; search and read
 check where links point; the binary check reads at most 8 KiB; bundle image
 names.
 
+Checked when `for` loops and here documents with a quoted marker stopped
+asking always (2026-12-20): 9,000 random command lines, 5,717 of which the
+checker split, ran in `dash` and `bash` with harmless commands, and every
+command that ran was one it had seen. Words of a loop's list are checked
+against the `deny` rules for reading, a loop before `| sh` counts as a
+pipeline, and the text of a here document asks when a shell may run it. What
+a script given to `python3 -` does is not checked, as for `python3 x.py`:
+allow interpreters only where that is acceptable.
+
 Checked and sound in the build of RFC 0045 (undo): names of saved contents
 must be a hash, so they lead nowhere else; files are replaced by a rename
 that follows no link; the plan is cleaned before the TUI shows it; commands

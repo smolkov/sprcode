@@ -9,6 +9,9 @@ pub struct Script {
     pub parts: Vec<Part>,
     /// Pipelines of two or more parts, as indexes into `parts`, in order.
     pub pipelines: Vec<Vec<usize>>,
+    /// The words the `for` loops go through: not commands, but the loops
+    /// hand them to commands.
+    pub values: Vec<Word>,
 }
 
 /// One simple command.
@@ -21,6 +24,8 @@ pub struct Part {
     /// How many of `words` are leading `NAME=value` assignments.
     pub assignments: usize,
     pub redirects: Vec<Redirect>,
+    /// A here document is its input.
+    pub here: bool,
 }
 
 impl Part {
@@ -55,6 +60,8 @@ pub fn parse(src: &str) -> Result<Script, String> {
         pos: 0,
         depth: 0,
         ends: Vec::new(),
+        here: Vec::new(),
+        joined: 0,
     };
     let mut script = Script::default();
     lexer.list(&mut script, None)?;
@@ -154,6 +161,12 @@ const UNSUPPORTED: [&str; 7] = [
     "for", "case", "select", "function", "coproc", "eval", "trap",
 ];
 const MAX_DEPTH: usize = 20;
+/// The most pairs of a command in a `for` loop and one the loop is piped
+/// into, so that a long line cannot keep the server busy.
+const MAX_JOINED: usize = 10_000;
+/// Asks for every here document whose text the shell would expand, or
+/// whose end the checker could see elsewhere than the shell.
+const HERE: &str = "only here documents with a quoted marker (<<'EOF') are supported";
 
 struct Lexer<'a> {
     src: &'a str,
@@ -162,6 +175,32 @@ struct Lexer<'a> {
     depth: usize,
     /// Closing characters of the open substitutions, innermost last.
     ends: Vec<char>,
+    /// The here documents whose text starts after this line.
+    here: Vec<Here>,
+    /// See [`MAX_JOINED`].
+    joined: usize,
+}
+
+/// A here document: `<<'EOF'`.
+struct Here {
+    marker: String,
+    /// `<<-`: tabs before the marker are dropped.
+    tabs: bool,
+    /// Where the line with the `<<` ends.
+    line_end: usize,
+}
+
+/// The loops and the pipeline a list is in.
+#[derive(Default)]
+struct Flow {
+    pipeline: Vec<usize>,
+    /// The open loops, innermost last: for `for`, the number of parts
+    /// before its body; `None` for `while` and `until`.
+    loops: Vec<Option<usize>>,
+    /// The header of a `for` was read: `do` comes next.
+    needs_do: bool,
+    /// The parts of a `for` loop whose output goes into `pipeline`.
+    sources: std::ops::Range<usize>,
 }
 
 /// A part being built.
@@ -170,7 +209,10 @@ struct Building {
     start: Option<usize>,
     end: usize,
     words: Vec<Word>,
+    /// Where each of `words` is in the source.
+    spans: Vec<(usize, usize)>,
     redirects: Vec<Redirect>,
+    here: bool,
     /// The part started with `(`: a subshell is not allowed after words.
     has_words: bool,
 }
@@ -206,7 +248,7 @@ impl Lexer<'_> {
             self.ends.push(end);
         }
         let mut part = Building::default();
-        let mut pipeline: Vec<usize> = Vec::new();
+        let mut flow = Flow::default();
         loop {
             let Some(c) = self.peek() else {
                 if end.is_some() {
@@ -235,7 +277,10 @@ impl Lexer<'_> {
                     if c == ';' && self.peek() == Some(';') {
                         return Err("`;;` (case) is not supported".into());
                     }
-                    self.finish(script, &mut part, &mut pipeline, false)?;
+                    self.finish(script, &mut part, &mut flow, false)?;
+                    if c == '\n' {
+                        self.here_texts()?;
+                    }
                 }
                 '&' if self.peek_at(1) == Some('>') => self.redirect(&mut part, None)?,
                 '&' => {
@@ -243,7 +288,7 @@ impl Lexer<'_> {
                     if self.peek() == Some('&') {
                         self.bump();
                     }
-                    self.finish(script, &mut part, &mut pipeline, false)?;
+                    self.finish(script, &mut part, &mut flow, false)?;
                 }
                 '|' => {
                     self.bump();
@@ -261,7 +306,7 @@ impl Lexer<'_> {
                     if part.words.is_empty() && part.redirects.is_empty() {
                         return Err("missing command before `|`".into());
                     }
-                    self.finish(script, &mut part, &mut pipeline, pipe)?;
+                    self.finish(script, &mut part, &mut flow, pipe)?;
                 }
                 '(' => {
                     if part.has_words {
@@ -284,13 +329,19 @@ impl Lexer<'_> {
                     part.start.get_or_insert(start);
                     part.end = self.offset();
                     part.words.push(word);
+                    part.spans.push((start, part.end));
                     part.has_words = true;
                 }
             }
         }
-        self.finish(script, &mut part, &mut pipeline, false)?;
+        self.finish(script, &mut part, &mut flow, false)?;
+        if flow.needs_do || flow.loops.iter().any(Option::is_some) {
+            return Err("a `for` loop without `do` or `done`".into());
+        }
         if end.is_some() {
             self.ends.pop();
+        } else if !self.here.is_empty() {
+            return Err("a here document without its text".into());
         }
         self.depth -= 1;
         Ok(())
@@ -327,7 +378,11 @@ impl Lexer<'_> {
                     part.end = self.offset();
                     return Ok(());
                 }
-                return Err("here documents are not supported".into());
+                let here = self.here_marker()?;
+                self.here.push(here);
+                part.here = true;
+                part.end = self.offset();
+                return Ok(());
             }
             (Some('<'), Some('>')) => {
                 self.bump();
@@ -358,6 +413,80 @@ impl Lexer<'_> {
         let target = self.word(&mut inner)?;
         part.end = self.offset();
         part.redirects.push(Redirect { write, target });
+        Ok(())
+    }
+
+    /// The marker of a here document, after `<<`. It has to be quoted, so
+    /// that the shell hands on the text as it is, and plain otherwise.
+    fn here_marker(&mut self) -> Result<Here, String> {
+        // In `$( )` and backticks, shells find the end in different ways.
+        if !self.ends.is_empty() {
+            return Err("here documents in a substitution or subshell are not supported".into());
+        }
+        let tabs = self.peek() == Some('-');
+        if tabs {
+            self.bump();
+        }
+        self.skip_blanks();
+        let quote = self.bump();
+        let mut marker = String::new();
+        while let Some(c) = self
+            .peek()
+            .filter(|c| c.is_ascii_alphanumeric() || "_-.".contains(*c))
+        {
+            marker.push(c);
+            self.bump();
+        }
+        let closed = match quote {
+            Some('\'' | '"') => self.bump() == quote,
+            Some('\\') => true,
+            _ => false,
+        };
+        if marker.is_empty() || !closed || self.peek().is_none_or(|c| !" \t\n;&|<>".contains(c)) {
+            return Err(HERE.into());
+        }
+        let line_end = self
+            .chars
+            .iter()
+            .skip(self.pos)
+            .position(|&(_, c)| c == '\n')
+            .map_or(self.chars.len(), |n| self.pos + n);
+        Ok(Here {
+            marker,
+            tabs,
+            line_end,
+        })
+    }
+
+    /// Skips the texts of the here documents, after the end of their line.
+    fn here_texts(&mut self) -> Result<(), String> {
+        let here = std::mem::take(&mut self.here);
+        // A word or a substitution went over the end of the line.
+        if here
+            .iter()
+            .any(|h| h.line_end + 1 != self.pos || !self.ends.is_empty())
+        {
+            return Err(HERE.into());
+        }
+        for here in here {
+            loop {
+                if self.peek().is_none() {
+                    return Err("a here document without its end".into());
+                }
+                let mut line = String::new();
+                while let Some(c) = self.bump().filter(|c| *c != '\n') {
+                    line.push(c);
+                }
+                let line = if here.tabs {
+                    line.trim_start_matches('\t')
+                } else {
+                    line.as_str()
+                };
+                if line == here.marker {
+                    break;
+                }
+            }
+        }
         Ok(())
     }
 
@@ -604,24 +733,106 @@ impl Lexer<'_> {
 
     /// Ends the current part; `pipe` says it is followed by `|`.
     fn finish(
-        &self,
+        &mut self,
         script: &mut Script,
         part: &mut Building,
-        pipeline: &mut Vec<usize>,
+        flow: &mut Flow,
         pipe: bool,
     ) -> Result<(), String> {
-        let built = std::mem::take(part);
-        if let Some(done) = make_part(self.src, built)? {
-            pipeline.push(script.parts.len());
+        let mut built = std::mem::take(part);
+        if self.follow_loops(script, &mut built, flow, pipe)?
+            && let Some(done) = make_part(self.src, built)?
+        {
+            flow.pipeline.push(script.parts.len());
             script.parts.push(done);
         }
         if !pipe {
-            if pipeline.len() > 1 {
-                script.pipelines.push(std::mem::take(pipeline));
+            let pipeline = std::mem::take(&mut flow.pipeline);
+            let sources = std::mem::take(&mut flow.sources);
+            if !pipeline.is_empty() {
+                self.joined += sources.len().saturating_mul(pipeline.len());
+                if self.joined > MAX_JOINED {
+                    return Err("too many commands in a loop before `|`".into());
+                }
+                for source in sources {
+                    let mut joined = vec![source];
+                    joined.extend(&pipeline);
+                    script.pipelines.push(joined);
+                }
             }
-            pipeline.clear();
+            if pipeline.len() > 1 {
+                script.pipelines.push(pipeline);
+            }
         }
         Ok(())
+    }
+
+    /// Follows the keywords of loops at the start of a part. `false` for
+    /// the header of a `for` loop: it runs nothing itself.
+    fn follow_loops(
+        &self,
+        script: &mut Script,
+        built: &mut Building,
+        flow: &mut Flow,
+        pipe: bool,
+    ) -> Result<bool, String> {
+        // As written: a quoted `"for"` is a command, not a keyword.
+        let raw: Vec<&str> = built
+            .spans
+            .iter()
+            .map(|&(start, end)| self.src.get(start..end).unwrap_or(""))
+            .collect();
+        if flow.needs_do && !(raw.is_empty() && built.redirects.is_empty()) {
+            if raw.first() != Some(&"do") {
+                return Err("a `for` loop without `do`".into());
+            }
+            flow.needs_do = false;
+        }
+        for (at, word) in raw.iter().enumerate() {
+            match *word {
+                "while" | "until" => flow.loops.push(None),
+                "done" => {
+                    let Some(Some(body)) = flow.loops.pop() else {
+                        continue;
+                    };
+                    if pipe {
+                        flow.sources = body..script.parts.len();
+                    }
+                    // What follows is for the loop: `done > out.txt`.
+                    if raw.len() == at + 1 {
+                        built.words.clear();
+                    }
+                }
+                "for" => {
+                    let (Some(name), Some(&"in")) = (raw.get(at + 1), raw.get(at + 2)) else {
+                        return Err("`for` without `in` is not supported".into());
+                    };
+                    if !Self::is_name(name) {
+                        return Err("`for` without a variable is not supported".into());
+                    }
+                    // `for PATH in ./x` changes what later commands do.
+                    if name.len() > 1 && !name.contains(|c: char| c.is_ascii_lowercase()) {
+                        return Err(format!(
+                            "`for {name}` may change a variable of the environment"
+                        ));
+                    }
+                    if pipe
+                        || !flow.pipeline.is_empty()
+                        || !built.redirects.is_empty()
+                        || built.here
+                    {
+                        return Err("a pipe or file into a `for` loop is not supported".into());
+                    }
+                    script.values.extend(built.words.drain(at + 3..));
+                    flow.loops.push(Some(script.parts.len()));
+                    flow.needs_do = true;
+                    return Ok(false);
+                }
+                word if SKIPPED.contains(&word) || CLOSING.contains(&word) => {}
+                _ => break,
+            }
+        }
+        Ok(true)
     }
 }
 
@@ -633,7 +844,10 @@ fn make_part(src: &str, built: Building) -> Result<Option<Part>, String> {
         .take_while(|w| SKIPPED.contains(&w.text.as_str()))
         .count();
     words.drain(..skip);
-    if words.iter().all(|w| CLOSING.contains(&w.text.as_str())) && built.redirects.is_empty() {
+    if words.iter().all(|w| CLOSING.contains(&w.text.as_str()))
+        && built.redirects.is_empty()
+        && !built.here
+    {
         return Ok(None);
     }
     let assignments = words.iter().take_while(|w| is_assignment(&w.text)).count();
@@ -642,7 +856,7 @@ fn make_part(src: &str, built: Building) -> Result<Option<Part>, String> {
     {
         return Err(format!("`{}` is not supported", first.text));
     }
-    if assignments == words.len() && built.redirects.is_empty() {
+    if assignments == words.len() && built.redirects.is_empty() && !built.here {
         // Only assignments: nothing runs (substitutions were added already).
         return Ok(None);
     }
@@ -655,6 +869,7 @@ fn make_part(src: &str, built: Building) -> Result<Option<Part>, String> {
         words,
         assignments,
         redirects: built.redirects,
+        here: built.here,
     }))
 }
 
@@ -672,6 +887,7 @@ fn is_assignment(word: &str) -> bool {
 fn append(script: &mut Script, inner: Script) {
     let base = script.parts.len();
     script.parts.extend(inner.parts);
+    script.values.extend(inner.values);
     script.pipelines.extend(
         inner
             .pipelines
@@ -825,8 +1041,7 @@ mod tests {
     #[test]
     fn unsupported() {
         for src in [
-            "cat <<EOF\nx\nEOF",
-            "for f in *; do rm $f; done",
+            "case x in a) ls;; esac; for f in a; do ls; done",
             "case x in a) ls;; esac",
             "f() { rm x; }",
             "eval \"$X\"",
@@ -836,6 +1051,113 @@ mod tests {
             "ls )",
             "| ls",
             "ls >",
+        ] {
+            assert!(parse(src).is_err(), "{src}");
+        }
+    }
+
+    #[test]
+    fn for_loops() {
+        assert_eq!(
+            parts("for f in *.json $(ls x); do cat \"$f\"; done; pwd"),
+            v(&[&["ls", "x"], &["cat", "$"], &["pwd"]])
+        );
+        assert_eq!(
+            parts("for a in 1 2\ndo\n  for b in 3; do x $a; done\n  if y; then z; fi\ndone"),
+            v(&[&["x", "$"], &["y"], &["z"]])
+        );
+        assert_eq!(
+            parts("if a; then for f in x; do while b; do c; done; done; fi"),
+            v(&[&["a"], &["b"], &["c"]])
+        );
+        let script = parse("for f in a 'b c' $X; do ls; done > out.txt").unwrap();
+        let values: Vec<_> = script.values.iter().map(|w| w.text.as_str()).collect();
+        assert_eq!(values, ["a", "b c", ""]);
+        assert_eq!(script.parts.len(), 2);
+        assert!(script.parts[1].words.is_empty());
+        assert_eq!(script.parts[1].redirects[0].target.text, "out.txt");
+        // Each command of the loop writes into the pipe.
+        let script = parse("for f in a; do x; y; done | sort | sh; z | w").unwrap();
+        assert_eq!(
+            script.pipelines,
+            [vec![0, 2, 3], vec![1, 2, 3], vec![2, 3], vec![4, 5]]
+        );
+        for src in [
+            "for f; do ls; done",
+            "for f do ls; done",
+            "for f in a",
+            "for f in a; do ls",
+            "for f in a; ls; done",
+            "for f in a; { ls; }",
+            "for f in a do rm x; done",
+            "for $f in a; do ls; done",
+            "for f in a; do while x; do y; done",
+            "for ((i=0; i<3; i++)); do ls; done",
+            "(for f in a; do ls); done",
+            "X=1 for f in a; do ls; done",
+            "'for' f in a; do ls; done",
+            "for f in a > x; do ls; done",
+            "ls | for f in a; do sh; done",
+            "for PATH in ./x; do ls; done",
+            "for GIT_PAGER in ./x; do git log; done",
+        ] {
+            assert!(parse(src).is_err(), "{src}");
+        }
+    }
+
+    #[test]
+    fn a_long_loop_into_a_long_pipe_asks() {
+        let line = format!(
+            "for f in a; do {} done | {} x",
+            "a;".repeat(5_000),
+            "b|".repeat(5_000)
+        );
+        assert!(parse(&line).is_err());
+    }
+
+    #[test]
+    fn here_documents() {
+        for (src, expected) in [
+            (
+                "python3 - <<'EOF'\nrm x; $(y)\n EOF\nEOF\nls",
+                &[&["python3", "-"][..], &["ls"]][..],
+            ),
+            ("cat <<\"A-1\" | wc -l\nx\nA-1", &[&["cat"], &["wc", "-l"]]),
+            ("cat << \\E\nit's\nE\n", &[&["cat"]]),
+            ("cat <<-'E'\n\tx\n\t\tE\nls", &[&["cat"], &["ls"]]),
+            (
+                "cat <<'A' 3<<'B'; ls\nB\nA\nA\nB\npwd",
+                &[&["cat"], &["ls"], &["pwd"]],
+            ),
+            (
+                "for f in a; do x <<'E'\ndone\nE\ndone; y",
+                &[&["x"], &["y"]],
+            ),
+            // The text ends at the first marker: what follows runs.
+            ("cat <<'E'\nE\nrm x\nE", &[&["cat"], &["rm", "x"], &["E"]]),
+            ("cat <<'E' # it's\nx\nE\nrm x", &[&["cat"], &["rm", "x"]]),
+        ] {
+            assert_eq!(parts(src), v(expected), "{src}");
+        }
+        for src in [
+            "cat <<EOF\nx\nEOF",
+            "cat <<EO'F'\nx\nEOF",
+            "cat <<'E'F\nx\nEF",
+            "cat <<''\nx\n\n",
+            "cat <<'A B'\nx\nA B",
+            "cat <<$X\nx\n$X",
+            "cat <<'E'",
+            "cat <<'E'\nx",
+            "cat <<'E'\nx\nE\r\n",
+            "cat <<'E'\nx\n\tE",
+            // The line goes on after its end.
+            "cat <<'E' \"a\nb\"\nx\nE",
+            "cat <<'E' a\\\nb\nx\nE",
+            "cat <<'E' $(ls\n)\nx\nE",
+            "cat <<'E' ${X:-\n}\nx\nE",
+            "echo $(cat <<'E'\nx\nE\n)",
+            "echo `cat <<'E'\nx\nE\n`",
+            "(cat <<'E'\nx\nE\n)",
         ] {
             assert!(parse(src).is_err(), "{src}");
         }

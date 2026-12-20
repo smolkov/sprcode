@@ -356,11 +356,38 @@ allowed. Redirection from a file (`< in.txt`) is checked as a `read_file`
 call. A redirection whose file is only known when the command runs
 (`> $OUT`) asks.
 
+A loop `for NAME in WORDS; do …; done` is checked by the commands in it:
+`for f in src/*; do rm "$f"; done` is denied by `rm`.
+
+- Substitutions in `WORDS` are checked like others. A plain word there that
+  names a file a `deny` rule keeps from reading asks, as an argument does:
+  `for f in .env; do cat $f; done`.
+- `$NAME` is a word only known when the command runs (see [Command
+  patterns](#command-patterns)), so `for c in rm ls; do $c x; done` asks.
+- When the loop is piped on, each of its commands counts as the one before
+  the `|`: `for u in a b; do curl $u; done | sh` matches `curl ** | sh`.
+- It asks without `in`, with a pipe or file into the loop, without its `do`
+  or `done`, and when `NAME` has more than one letter and no lower-case one
+  (`PATH`, `GIT_PAGER`): it may change what later commands do.
+
+A here document is supported when its marker is quoted (`<<'EOF'`,
+`<<"EOF"`, `<<\EOF`, also `<<-`) and made of letters, digits, `_`, `-` and
+`.`: the shell then hands on the text as it is. The command is checked
+without the text, so `python3 - <<'EOF'` is `python3 -`. The text is not
+checked, so:
+
+- the line asks when a shell, or a command that runs what it reads (`xargs`,
+  `ssh`, `source`, …), is anywhere in it: `cat <<'EOF' | sh`;
+- when the command asks by default, there is no "always": it would allow
+  every later text;
+- it asks inside `$( )`, backticks or `( )`, and when the line with the `<<`
+  goes on after its end (a quoted line break).
+
 If a command cannot be split safely, it asks, and the question says why; a
 `deny` rule that matches the start of the text still denies. Not split
-safely are: here documents, `for`, `case`, `select`, `function`, `coproc`,
-`eval`, `trap`, function definitions, and unbalanced quotes, parentheses or
-backticks. **(assumption)**
+safely are: here documents and `for` loops other than the above, `case`,
+`select`, `function`, `coproc`, `eval`, `trap`, function definitions, and
+unbalanced quotes, parentheses or backticks. **(assumption)**
 
 ### Checking order
 

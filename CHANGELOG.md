@@ -7,6 +7,12 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- `run_command` no longer asks for every command with a `for` loop or a here
+  document with a quoted marker (`<<'EOF'`): the commands in the loop, and
+  the command that reads the text, are checked by the rules like others. A
+  `deny` rule now denies in a loop, where it only asked before. It still asks
+  when a shell may run the text of a here document.
+
 - Old tool results are trimmed much later: the default of `[history]
   trim_after` is 600 000 characters instead of 60 000, at most 1.6 per token
   of the model's window. When the files of a task did not fit the old limit,

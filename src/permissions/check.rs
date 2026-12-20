@@ -311,6 +311,17 @@ impl Checker<'_> {
                 return;
             }
         };
+        for value in &script.values {
+            if let Some(decision) = self.denied_word(value) {
+                parts.push(PartDecision {
+                    text: value.text.clone(),
+                    words: vec![value.text.clone()],
+                    assignments: 0,
+                    decision,
+                });
+            }
+        }
+        let here = script.parts.iter().any(|p| p.here);
         // Index in `parts` of each part of the script.
         let mut indices = Vec::with_capacity(script.parts.len());
         for part in &script.parts {
@@ -321,7 +332,7 @@ impl Checker<'_> {
                     Some(_) => Decision::new(Action::Allow, Reason::Inner),
                     None => unsafe_reason("the command for -c is only known when it runs"),
                 });
-                parts.push(part_decision(part, decision));
+                parts.push(part_decision(part, here_decision(part, here, decision)));
                 self.check_redirects(part, vars, redirects);
                 if let Some(inner) = inner
                     && depth < MAX_SHELLS
@@ -330,7 +341,8 @@ impl Checker<'_> {
                 }
                 continue;
             }
-            parts.push(part_decision(part, self.check_part(part)));
+            let decision = here_decision(part, here, self.check_part(part));
+            parts.push(part_decision(part, decision));
             self.check_redirects(part, vars, redirects);
         }
         self.check_pipelines(&script, &indices, parts);
@@ -352,6 +364,7 @@ impl Checker<'_> {
             words,
             assignments: 0,
             redirects: Vec::new(),
+            here: false,
         };
         let deny = self
             .strict_rules(&part)
@@ -399,27 +412,33 @@ impl Checker<'_> {
     /// from reading. Asks rather than denies: a word is not always a path
     /// (`grep .env README.md` searches for the text).
     fn denied_argument(&self, part: &Part) -> Option<Decision> {
-        part.command().iter().skip(1).find_map(|word| {
-            if word.dynamic || word.text.is_empty() || word.text.starts_with('-') {
-                return None;
-            }
-            let resolved = self.resolve_shell_path(&word.text);
-            if resolved.is_outside() {
-                return None;
-            }
-            let decision = self.rules_for_path(Tool::ReadFile, &resolved);
-            match (decision.action, decision.reason) {
-                (Action::Deny, Reason::Rule { rule, source, .. }) => Some(Decision::new(
-                    Action::Ask,
-                    Reason::DeniedFile {
-                        path: word.text.clone(),
-                        rule,
-                        source,
-                    },
-                )),
-                _ => None,
-            }
-        })
+        part.command()
+            .iter()
+            .skip(1)
+            .find_map(|word| self.denied_word(word))
+    }
+
+    /// [`Self::denied_argument`] for one word.
+    fn denied_word(&self, word: &Word) -> Option<Decision> {
+        if word.dynamic || word.text.is_empty() || word.text.starts_with('-') {
+            return None;
+        }
+        let resolved = self.resolve_shell_path(&word.text);
+        if resolved.is_outside() {
+            return None;
+        }
+        let decision = self.rules_for_path(Tool::ReadFile, &resolved);
+        match (decision.action, decision.reason) {
+            (Action::Deny, Reason::Rule { rule, source, .. }) => Some(Decision::new(
+                Action::Ask,
+                Reason::DeniedFile {
+                    path: word.text.clone(),
+                    rule,
+                    source,
+                },
+            )),
+            _ => None,
+        }
     }
 
     /// A `deny` or `ask` rule that may match the part once the shell has
@@ -588,6 +607,38 @@ fn unsafe_reason(why: &str) -> Decision {
             why: why.to_owned(),
         },
     )
+}
+
+/// Commands that run the text they read, wherever they are in a part.
+const READERS: [&str; 18] = [
+    "sh", "bash", "zsh", "dash", "ksh", "mksh", "rbash", "ash", "fish", "csh", "tcsh", "busybox",
+    "xargs", "parallel", "ssh", "su", "at", "batch",
+];
+
+/// The decision for a part of a command line with a here document, whose
+/// text is not checked: a shell in the line may run it, so it asks; and an
+/// "always" for `python3 -` would allow every later script.
+fn here_decision(part: &Part, here: bool, decision: Decision) -> Decision {
+    if !here {
+        return decision;
+    }
+    let reads = part
+        .words
+        .iter()
+        .any(|w| READERS.contains(&file_name(&w.text)))
+        || part
+            .command()
+            .first()
+            .is_some_and(|w| matches!(w.text.as_str(), "." | "source"));
+    match (decision.action, &decision.reason) {
+        (Action::Allow, _) if reads => {
+            unsafe_reason("a shell may run the text of the here document")
+        }
+        (Action::Ask, Reason::Default { .. }) if part.here => {
+            unsafe_reason("the text of the here document is not checked")
+        }
+        _ => decision,
+    }
 }
 
 fn display_word(word: &Word) -> String {
