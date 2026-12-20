@@ -207,11 +207,10 @@ uses it.
 
 ### Showing changes in the conversation
 
-RFC 0065 (draft) shows what a command changed and compares the same two
-states, with a walk of its own and up to 64 MiB of contents in memory. When
-both are built, the state is recorded once and RFC 0065 takes its diff from
-the two trees. Where nothing is recorded (no `git`, the setting off), it
-uses its own way or shows nothing; see "Open questions".
+RFC 0065 (draft) shows what a command changed. It is built after this one
+and takes its diff from the two recorded trees, in place of the walk and the
+64 MiB cache its draft describes. Where nothing is recorded (no `git`, the
+setting off, a limit reached), it shows nothing.
 
 ### Security
 
@@ -324,10 +323,13 @@ No new crate. `git` 2.29 or later at run time, optional.
 - **A snapshot of the file system** (Btrfs, ZFS, `overlayfs`). Fast and
   complete, but only on some systems and mostly not without root.
 
-## Open questions
+## Decided
 
-1. On by default? Proposed: yes, as `/undo` is expected to bring the files
-   back. The price is a private copy of the workspace on disk.
-2. Is 1 GiB per workspace right, next to 256 MiB per session for the copies?
-3. Is RFC 0065 to be built on this? Proposed: yes, this one first, and
-   without its own cache. Then its diffs need `git`.
+By the user, on 2026-12-20:
+
+1. **On by default:** yes, as `/undo` is expected to bring the files back.
+   The price is a private copy of the workspace on disk.
+2. **Limit on disk:** 1 GiB per workspace, next to 256 MiB per session for
+   the copies.
+3. **RFC 0065** is built on this one: this one first, then RFC 0065 without
+   a cache of its own. Its diffs need `git`.
