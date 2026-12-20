@@ -475,6 +475,7 @@ fn chat_with_a_session() {
     chat.send("y");
     chat.expect("I wrote c.txt.");
     chat.expect("✓ write_file c.txt");
+    chat.expect("I wrote c.txt.\n> ");
     chat.send("/model");
     chat.expect("sprcode: model: test/m");
     chat.send("/nope");
@@ -534,7 +535,7 @@ fn chat_switches_sessions() {
     chat.send("/attach other");
     // The history of the session it comes back to.
     chat.expect("> hello other");
-    chat.expect("in other");
+    chat.expect("in other\n> ");
     chat.send("/new a b");
     chat.expect("usage: /new [NAME] [PROVIDER/MODEL]");
     let (status, seen) = chat.finish();
