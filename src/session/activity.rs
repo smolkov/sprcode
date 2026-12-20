@@ -21,6 +21,8 @@ pub fn next(current: Option<&str>, event: &SessionEvent) -> Option<String> {
         }),
         SessionEvent::Usage { .. } if current == Some("writing") => Some(thinking()),
         SessionEvent::Retry { attempt, max, .. } => Some(format!("retrying ({attempt}/{max})")),
+        SessionEvent::Compacting { .. } => Some("shortening the conversation".to_owned()),
+        SessionEvent::Compacted { .. } => Some(thinking()),
         SessionEvent::Ended { .. } => None,
         _ => keep(),
     }

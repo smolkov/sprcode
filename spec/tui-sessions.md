@@ -34,6 +34,9 @@ name:
 - It asks the server for the sessions when it opens and every 2 s while open;
   the selection stays on the same session.
 - `AGENT` is the session's agent (see [`agents.md`](agents.md)).
+- `✂` (ASCII `~`) after the state marks a session whose conversation was
+  shortened (`compacted` in its info; RFC 0062, see
+  [`context.md`](context.md), "History size").
 - `LABELS`, the last column, is shown only when a session shown has labels
   (given by a program, see [`protocol.md`](protocol.md), "Bridges"),
   joined by `,`.

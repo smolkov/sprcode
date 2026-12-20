@@ -3,14 +3,15 @@
 use tokio_util::sync::CancellationToken;
 
 use super::calls::{calls_of, wait};
+use super::compact::{self, Counted, Failure};
 use super::errors::{error_message, has_images, refused_images_hint, refuses_images};
 use super::stream::{self, StreamEnd};
 use super::{Asker, Runner};
 use crate::events::{
-    Answer, CallState, EndReason, EventSink, LIMIT_CHOICES, Limit, QuestionKind, Reply,
-    SessionEvent,
+    Answer, CallState, CompactReason, EndReason, EventSink, LIMIT_CHOICES, Limit, QuestionKind,
+    Reply, SessionEvent,
 };
-use crate::provider::{Request, Role, StopReason};
+use crate::provider::{ErrorKind, Message, Request, Role, StopReason};
 
 /// The result for calls not run because the turn stopped at its limit.
 const NOT_RUN_LIMIT: &str = "not run: the turn was stopped at its limit";
@@ -26,6 +27,11 @@ pub(super) struct Budget {
     pub(super) input_tokens: u64,
     pub(super) output_tokens: u64,
     pub(super) cache_read_tokens: u64,
+    /// An automatic compaction failed or freed too little in this turn: no
+    /// other one by size (RFC 0062).
+    pub(super) compact_blocked: bool,
+    /// The request was sent again after `ContextTooLong` once.
+    pub(super) too_long_retried: bool,
 }
 
 /// What stops a turn before its model answers without tool calls.
@@ -78,6 +84,11 @@ impl Runner {
             if cancel.is_cancelled() {
                 return EndReason::Cancelled;
             }
+            if self.wants_compact(budget, &system, &tools)
+                && let Err(stop) = self.compact_by_size(budget, events, cancel).await
+            {
+                return stop;
+            }
             if budget.requests >= self.max_requests()
                 && let Some(stop) = self.limit(budget, events, asker, cancel).await
             {
@@ -92,6 +103,7 @@ impl Runner {
             let settings = self.history_settings.for_window(model.context_window);
             let messages = self.history.for_request(&settings);
             let sent_images = images && has_images(&messages);
+            let sent_estimate = compact::estimate(&system, &tools, &messages);
             let request = Request {
                 model: model.id.clone(),
                 system: system.clone(),
@@ -114,13 +126,51 @@ impl Runner {
                     cache_write_tokens: cache_write,
                     context_tokens: input + output,
                     model: model_name.clone(),
+                    purpose: None,
                 });
+                let answered = Message {
+                    role: Role::Assistant,
+                    content: answer.blocks.clone(),
+                };
+                self.counted = Some(Counted::new(
+                    input + output,
+                    sent_estimate + compact::tokens_of(std::slice::from_ref(&answered)),
+                    model_name.clone(),
+                ));
             }
             match &answer.end {
                 StreamEnd::Done => {}
                 StreamEnd::Cancelled => {
                     self.push(Role::Assistant, answer.text_only());
                     return EndReason::Cancelled;
+                }
+                StreamEnd::Failed(e)
+                    if e.kind == ErrorKind::ContextTooLong
+                        && answer.blocks.is_empty()
+                        && self.history_settings.compact
+                        && !budget.too_long_retried =>
+                {
+                    // Shortened, then the request is sent again, once.
+                    budget.too_long_retried = true;
+                    match self
+                        .compact(CompactReason::TooLong, None, budget, events, cancel)
+                        .await
+                    {
+                        Ok(_) => continue,
+                        Err(Failure::Cancelled) => return EndReason::Cancelled,
+                        Err(failure) => {
+                            if failure != Failure::Nothing {
+                                events.notice(format!(
+                                    "could not shorten the conversation: {}",
+                                    failure.text()
+                                ));
+                            }
+                            events.emit(SessionEvent::Error {
+                                message: error_message(&model, &model_name, e),
+                            });
+                            return EndReason::Failed;
+                        }
+                    }
                 }
                 StreamEnd::Failed(e) => {
                     self.push(Role::Assistant, answer.text_only());
@@ -164,6 +214,68 @@ impl Runner {
             // nobody reads (`spec/command.md`, "Reports").
             if std::mem::take(&mut self.reported) {
                 return EndReason::Done;
+            }
+        }
+    }
+
+    /// Whether the next request passes the threshold of automatic
+    /// compaction (RFC 0062).
+    fn wants_compact(
+        &self,
+        budget: &Budget,
+        system: &str,
+        tools: &[crate::provider::ToolSpec],
+    ) -> bool {
+        if !self.history_settings.compact || budget.compact_blocked {
+            return false;
+        }
+        let (_, model, model_name) = self.model.get_named();
+        let window = model.context_window;
+        if window == 0 {
+            return false;
+        }
+        let settings = self.history_settings.for_window(window);
+        let messages = self.history.for_request(&settings);
+        let size = self.estimate_now(system, tools, &messages, &model_name);
+        size > compact::threshold(
+            window,
+            model.max_output_tokens,
+            self.history_settings.compact_at,
+        )
+    }
+
+    /// An automatic compaction by size: a failure is a notice and the turn
+    /// goes on; one that frees less than a fifth of the window is not
+    /// repeated in the turn. `Err` ends the turn.
+    async fn compact_by_size(
+        &mut self,
+        budget: &mut Budget,
+        events: &EventSink,
+        cancel: &CancellationToken,
+    ) -> Result<(), EndReason> {
+        let (_, model) = self.model.get();
+        match self
+            .compact(CompactReason::Size, None, budget, events, cancel)
+            .await
+        {
+            Ok(freed) => {
+                if freed < model.context_window / 5 {
+                    budget.compact_blocked = true;
+                }
+                Ok(())
+            }
+            Err(Failure::Cancelled) => Err(EndReason::Cancelled),
+            Err(Failure::Nothing) => {
+                budget.compact_blocked = true;
+                Ok(())
+            }
+            Err(failure) => {
+                budget.compact_blocked = true;
+                events.notice(format!(
+                    "could not shorten the conversation: {}",
+                    failure.text()
+                ));
+                Ok(())
             }
         }
     }

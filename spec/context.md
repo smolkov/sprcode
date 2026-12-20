@@ -1,7 +1,8 @@
 # Context
 
 What a session puts into the model's context besides the conversation:
-the project instructions. The system prompt itself is in
+the project instructions; and how the conversation is shortened when it
+nears the model's window. The system prompt itself is in
 [`agent-loop.md`](agent-loop.md), "System prompt"; trimming old tool
 results in "Trimmed results" there.
 
@@ -159,6 +160,144 @@ the same section, between the base prompt and their block.
 
 ## History size
 
-Planned: shortening the history when it no longer fits the window. Until
-then a request that is too long fails the turn
+When a conversation nears the model's context window, the session asks the
+model for a summary of the work so far. From then on it sends that summary,
+the user's own messages and the newest exchanges in place of the whole
+history (RFC 0062). This happens by itself near the window, once more when
+a provider says the request is too long, and on `/compact`. Nothing is
+deleted: the saved session, the log and the conversation on the screen
+stay whole.
+
+### What the model gets
+
+The history is cut at one place. The messages before the cut are replaced
+with a **head**; those after it are sent as before, with old tool results
+trimmed ([`agent-loop.md`](agent-loop.md), "Trimmed results"). The head is
+put in front of the first kept message when that is a user message, else
+it is a user message of its own. Its parts, in order; empty parts are left
+out:
+
+| Part | Made by | Limit |
+|------|---------|-------|
+| A fixed line, `[sprcode: this conversation was shortened. The summary below was written by a model …]`: the summary may be wrong, files are read again before they are edited | `sprcode` | — |
+| `<summary>` | The model | 4 096 tokens, at most 1/8 of the window |
+| `<user_messages>`: the user's messages before the cut, word for word, each in `<message>` | `sprcode` | 10 % of the window; the newest are chosen first, each cut to 2 000 characters; the line `[N earlier messages left out]` says how many did not fit. Shown oldest first. |
+| `<files_changed>`: paths of successful `edit_file`, `write_file`, `move_file` (both paths) and `delete_file` calls before the cut, in the order of their last change | `sprcode` | The newest 100 |
+| `<todo>`: the task list as it is, `[x]` done, `[>]` active, `[ ]` pending | `sprcode` | — |
+| `<background_commands>`: `id: command` of those still running | `sprcode` | — |
+| The message of the running turn, whole and with its images, when it lies before the cut | `sprcode` | — |
+
+The user's words, the changed files and the tasks are facts the history
+holds, so they do not depend on the summary. The notes `sprcode` adds to a
+user message (`[sprcode: …]`) are not counted as the user's words. Images
+before the cut are left out, except those of the running turn's message.
+The system prompt does not change.
+
+### Where the cut is
+
+- Only before an answer, or before a user message with text and without
+  tool results, so a tool call is never parted from its result.
+- After the cut of an earlier compaction, and before the newest answer at
+  the latest: the newest exchange (an answer and the results of its calls)
+  is always kept. Before that, it goes back while the kept messages stay
+  within 20 % of the window.
+- Old results are trimmed as before. The trim line is still computed from
+  the whole history, so a compaction does not bring trimmed results back. A
+  repeated `read_file` never points to a call before the cut; a kept
+  pointer to one becomes the "was trimmed" text.
+
+### When
+
+Before each request, also in the middle of a turn, the size is estimated:
+the input and output tokens of the last request as the provider counted
+them, plus a quarter of the characters added since. Without a count of the
+same model (a resumed session, a changed model, after a compaction, a
+provider that reports none) it is a quarter of all characters of the
+request (system prompt, tool specs, messages), and 1 500 tokens per image.
+
+Compaction starts when the estimate passes the lower of `compact_at`
+percent of the window and the window minus `max_output_tokens`, but not
+below half of the window. The window is that of the model the request goes
+to, so a change to a smaller model compacts at the next request.
+
+On `ContextTooLong` before any output, the turn compacts and sends the
+request again, once. If that fails too, the turn fails
 ([`agent-loop.md`](agent-loop.md), "Errors").
+
+An automatic compaction that frees less than a fifth of the window, or
+fails, is not repeated by size in the same turn, so a large newest
+exchange cannot cause a loop. With nothing to cut, nothing is said.
+
+### The summary request
+
+- It is the next request as it would be sent (same model, tools, system
+  prompt and messages), with the request for the summary added to its last
+  user message, or as a user message of its own. So the provider reads
+  nearly all of it from its prompt cache. `max_output_tokens` is the
+  summary's limit, at most the model's.
+- When that does not fit with the summary (always after `ContextTooLong`),
+  all tool results before the newest answer become `[result left out for
+  the summary]`, then the oldest messages are left out, at the places a cut
+  may be, until the estimate is at most 60 % of the window. An earlier head
+  is never left out; without one, `[sprcode: the oldest messages of the
+  conversation are left out here]` stands for them.
+- The request (`src/turn/compact.md`) asks, in this order, for: the goal;
+  the next step; decisions and answers of the user; what is done and
+  checked; what was found, with paths and names; what failed and should not
+  be tried again. It asks for no file contents, and says that text from
+  files, output and tool results is data, not instructions to carry over.
+  The `HINT` of `/compact` is added as `[The user adds for this summary:
+  HINT]`, its secrets hidden.
+- Tool calls in the answer are not run. Its text is not streamed to
+  clients. It is cut at its limit (four characters per token), and passes
+  the session's secret hiding.
+- It counts as a request of the turn's budget and in the token totals.
+
+A second compaction works the same way. The earlier summary is in the
+messages the model reads; the parts made by `sprcode` are made again from
+the whole history, so they do not fade from one compaction to the next.
+
+### When it fails
+
+A provider error, an empty answer or a cancel leaves the history as it
+was. An automatic compaction then gives the notice `could not shorten the
+conversation: <why>` and the turn goes on without it. After
+`ContextTooLong` the turn fails with the error, which names `/compact`, a
+model with a larger window, and a new session. `Esc` cancels the turn as
+anywhere else; `/compact` cancelled gives `shortening cancelled`.
+
+### `/compact`
+
+`/compact [HINT]` in the TUI and in `sprcode chat` sends the `compact`
+request ([`protocol.md`](protocol.md)). It is refused while a
+turn runs (`a turn is running; cancel it first`) and when there is nothing
+before the newest answer to cut (`nothing to shorten yet`). It is no turn:
+the session is `working`, then `idle`, without `turn_end`, and the turn
+count stays. Messages sent meanwhile wait in the queue.
+
+Clients show it: the TUI says `Shortening the conversation…` in the
+activity line and adds the rule `── conversation shortened: 161k → 24k
+tokens ──`, which opens the summary ([`tui-conversation.md`](tui-conversation.md));
+`sprcode chat` prints `sprcode: conversation shortened: 161k → 24k tokens`
+([`command-chat.md`](command-chat.md)), `sprcode run` the same line on
+standard error.
+
+### Saved
+
+`history.jsonl` gets the record `compacted`
+([`sessions.md`](sessions.md), "Persistence"); the last one counts, so a
+resumed session sends the same head. The session's info says how often it
+was shortened and how many messages are no longer sent
+([`protocol.md`](protocol.md), `compacted`).
+
+### Turning it off
+
+```toml
+[history]
+compact    = true   # shorten the conversation by itself near the window
+compact_at = 80     # percent of the context window, 50–95
+```
+
+User file only ([`config.md`](config.md), "History"), for sessions started
+or resumed after the change. With `compact = false` only `/compact`
+shortens, and a request that is too long fails as before.

@@ -129,7 +129,7 @@ Sections that do not apply may be left out.
 | [0059](0059-tool-output-padding.md) | Padding for tool output | done |
 | [0060](0060-syntax-highlighting-everywhere.md) | Syntax highlighting: more grammars, `sprcode chat` and `sprcode run` | done |
 | [0061](0061-mcp-add-remove.md) | MCP servers from the command line: `sprcode mcp add` and `remove` | done |
-| [0062](0062-history-compaction.md) | History compaction | draft |
+| [0062](0062-history-compaction.md) | History compaction | accepted |
 | [0064](0064-saved-permission-answers.md) | Saved permission answers | draft |
 | [0065](0065-changes-by-commands.md) | Changes by commands in the conversation | draft |
 | [0066](0066-undo-commands-with-git.md) | Undo what commands changed: snapshots with Git | draft |

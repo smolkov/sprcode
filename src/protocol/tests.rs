@@ -381,6 +381,7 @@ fn model_changed_without_from() {
 #[test]
 fn totals_sum_only_usage_events() {
     let usage = |input_tokens, output_tokens| SessionEvent::Usage {
+        purpose: None,
         input_tokens,
         output_tokens,
         cache_read_tokens: 0,
@@ -473,6 +474,7 @@ fn totals_count_cached_input_and_read_old_logs() {
     )
     .unwrap();
     let new = SessionEvent::Usage {
+        purpose: None,
         input_tokens: 100,
         output_tokens: 2,
         cache_read_tokens: 90,

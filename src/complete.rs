@@ -169,6 +169,7 @@ mod tests {
     #[test]
     fn session_names_by_prefix() {
         let info = |name: &str| SessionInfo {
+            compacted: None,
             labels: Vec::new(),
             id: 1,
             name: name.into(),

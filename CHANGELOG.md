@@ -7,6 +7,17 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- Long conversations no longer fail at the model's context window: near it
+  (at 80 %, `[history] compact_at`), and once after a request that is too
+  long, the model writes a summary of the work so far, which is sent from
+  then on in place of the earlier messages, with your own messages, the
+  changed files and the task list as they are. `/compact [HINT]` does it by
+  hand in the TUI and in `sprcode chat`. Nothing is deleted: the screen, the
+  saved session and export keep every message. The conversation shows
+  `conversation shortened: 161k → 24k tokens` (`o` shows the summary), and
+  the session list, the status box, `sprcode ls` and `sprcode chat` say that
+  a session was shortened. `[history] compact = false` leaves it to
+  `/compact`. Protocol version 23, feature `compact`.
 - The readme is a short front page with a quick start; the manual is split into
   guides in `docs/`, which the archives and the Debian package include.
 - A task list the model did not finish no longer looks stuck: after your next

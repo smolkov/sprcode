@@ -106,6 +106,12 @@ pub enum Kind {
     Call(Box<ToolCall>),
     Notice(String),
     Error(String),
+    /// The conversation was shortened (RFC 0062): the line, and the summary
+    /// the details view shows.
+    Compacted {
+        line: String,
+        summary: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -256,6 +262,11 @@ impl Conversation {
 
     pub fn error(&mut self, text: impl Into<String>) {
         self.push(Kind::Error(text.into()));
+    }
+
+    /// A `compacted` event: a rule with its line; `o` opens the summary.
+    pub fn compacted(&mut self, line: String, summary: String) {
+        self.push(Kind::Compacted { line, summary });
     }
 
     /// A `user_message` event: the message is not queued any more.
@@ -803,6 +814,7 @@ impl Conversation {
             Kind::User(text) | Kind::Text(text) | Kind::Notice(text) | Kind::Error(text) => {
                 text.clone()
             }
+            Kind::Compacted { summary, .. } => summary.clone(),
             Kind::Call(call) => call_text(call),
         })
     }
@@ -855,6 +867,17 @@ impl Conversation {
         // A closed group shows no call to open.
         if matches!(self.place(entry), Some(Place::Head { open: false, .. })) {
             return None;
+        }
+        if let Some(Kind::Compacted { line, summary }) = self.entries.get(entry).map(|e| &e.kind) {
+            let lines = summary
+                .lines()
+                .map(|l| vec![(l.to_owned(), self.look.styles.text)])
+                .collect();
+            return Some(super::details::Details::new(
+                format!("{line} {} summary", self.look.symbols.rule),
+                lines,
+                Some("the model gets this summary in place of the earlier messages".to_owned()),
+            ));
         }
         let call = self.call(entry)?;
         let render = self.render();
@@ -1123,6 +1146,11 @@ impl Render<'_> {
             },
             Kind::Notice(text) => plain_rows(text, inner, self.look.styles.dim),
             Kind::Error(text) => plain_rows(text, inner, self.look.styles.error),
+            Kind::Compacted { line, .. } => {
+                let rule = self.look.symbols.rule;
+                let text = format!("{rule}{rule} {line} {rule}{rule}");
+                plain_rows(&text, inner, self.look.styles.dim)
+            }
         };
         if let (Some(stamp), Some((first, source))) = (&entry.stamp, lines.first_mut()) {
             first

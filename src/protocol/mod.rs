@@ -26,7 +26,7 @@ use crate::events::{Answer, Question, SessionEvent, State};
 /// The protocol version; a new message or event kind needs a new one.
 /// Programs released apart from `sprcode` speak a bridge version instead
 /// (RFC 0055).
-pub const VERSION: u32 = 22;
+pub const VERSION: u32 = 23;
 
 /// The bridge versions this server speaks (RFC 0055).
 pub const BRIDGES: &[u32] = &[1];
@@ -41,6 +41,7 @@ pub const FEATURES: &[&str] = &[
     "mcp",
     "instructions",
     "undo",
+    "compact",
 ];
 
 /// The longest message accepted, in bytes.
@@ -328,6 +329,15 @@ pub enum Request {
     /// (RFC 0038).
     Instructions {
         session: String,
+    },
+    /// Shortens the conversation of an idle session (RFC 0062): the model
+    /// gets a summary in place of the earlier messages. Answered with
+    /// `done` once it starts; `compacted` or a notice follows.
+    Compact {
+        session: String,
+        /// What the summary should keep.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hint: Option<String>,
     },
     /// What undoing the last turns would do (RFC 0045). Answered with
     /// `undo_plan`; nothing is changed.
@@ -1082,6 +1092,39 @@ pub struct SessionInfo {
     /// The labels it was created with (RFC 0055).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<String>,
+    /// The conversation was shortened (RFC 0062); `None` when not, and from
+    /// an older server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compacted: Option<CompactedInfo>,
+}
+
+/// How a session's conversation was shortened (RFC 0062).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompactedInfo {
+    /// How many times.
+    pub times: u32,
+    /// Messages the model no longer gets.
+    pub messages: u64,
+    /// Seconds since 1970 of the last one; `0` when not known.
+    #[serde(default)]
+    pub at: u64,
+}
+
+impl CompactedInfo {
+    /// `shortened 2× (182 messages)`.
+    pub fn text(&self) -> String {
+        let times = if self.times == 1 {
+            String::new()
+        } else {
+            format!(" {}×", self.times)
+        };
+        let what = if self.messages == 1 {
+            "message"
+        } else {
+            "messages"
+        };
+        format!("shortened{times} ({} {what} not sent)", self.messages)
+    }
 }
 
 /// The git state of a session's workspace (RFC 0050).
@@ -1272,6 +1315,7 @@ pub const COMMANDS: &[&str] = &[
     "stop_command",
     "undo_plan",
     "undo_apply",
+    "compact",
     "background",
     "instructions",
     "watch",

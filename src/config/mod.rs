@@ -300,6 +300,10 @@ pub struct HistorySettings {
     pub trim_after: usize,
     /// `trim_after` is the default: a small window lowers it.
     pub fit_window: bool,
+    /// Shorten the conversation by itself near the window (RFC 0062).
+    pub compact: bool,
+    /// Percent of the context window at which it is shortened.
+    pub compact_at: usize,
 }
 
 impl Default for HistorySettings {
@@ -311,6 +315,8 @@ impl Default for HistorySettings {
             min_chars: 500,
             trim_after: 600_000,
             fit_window: true,
+            compact: true,
+            compact_at: 80,
         }
     }
 }
@@ -335,6 +341,9 @@ impl HistorySettings {
         if let Some(on) = file.trim_results {
             self.trim_results = on;
         }
+        if let Some(on) = file.compact {
+            self.compact = on;
+        }
         self.fit_window &= file.trim_after.is_none();
         self.fit_results &= file.keep_results.is_none();
         for (key, value, slot, range) in [
@@ -355,6 +364,12 @@ impl HistorySettings {
                 &file.trim_after,
                 &mut self.trim_after,
                 1_000..=10_000_000,
+            ),
+            (
+                "history.compact_at",
+                &file.compact_at,
+                &mut self.compact_at,
+                50..=95,
             ),
         ] {
             let default = i64::try_from(*slot).unwrap_or(0);
