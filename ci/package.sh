@@ -22,6 +22,7 @@ mkdir -p "$stage/completions" dist
 
 cp "$bin" "$stage/sprcode"
 cp readme.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "$stage/"
+cp -R docs "$stage/"
 sh ci/licenses.sh "$target" "$stage/THIRD-PARTY-LICENSES.md"
 sh ci/completions.sh "$(sh ci/host-bin.sh "$target")" "$stage/completions"
 

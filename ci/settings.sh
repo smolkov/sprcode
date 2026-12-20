@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the GitHub settings that guard a release (RFC 0049), read-only:
 # one line per setting, `ok` or what differs; exit 1 if anything differs.
-# It changes nothing; readme.md, "Release", says how to set them.
+# It changes nothing; docs/development.md, "Release", says how to set them.
 #
 #   ci/settings.sh [OWNER/REPO]
 #
@@ -98,5 +98,5 @@ if [ "$status" = enabled ]; then pass "dependabot: security updates on"; else
     differs "dependabot: security updates ${status:-unknown}"
 fi
 
-[ "$failed" = 0 ] || fail "settings of $repo differ from readme.md, \"Release\" (RFC 0049)"
+[ "$failed" = 0 ] || fail "settings of $repo differ from docs/development.md, \"Release\" (RFC 0049)"
 say "settings of $repo ok"

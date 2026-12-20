@@ -9,7 +9,8 @@
 | `spec/`                  | Source of truth for behaviour, one file per topic.Keep in sync with the code.|
 | `spec/readme.md`         | Start of the specification: purpose, goals, terms; it is the source of truth for `sprcode`. |
 | `rfcs/`                  | Proposals for a change before it is built, one file each; process, statuses and index in `rfcs/readme.md`, the template in `rfcs/template.md`. A `done` RFC is history, not a source of truth. |
-| `readme.md`              | User documentation.                                            |
+| `readme.md`              | Front page: what `sprcode` is, quick start, links to the guides. Keep it short. |
+| `docs/`                  | User documentation, one guide per topic; `docs/development.md` is for maintainers (build, `ci/`, release). |
 | `todo.md`                | Tasks and their status.                                        |
 
 ## Workflow
@@ -33,8 +34,9 @@
   how `sprcode` behaves.
 - When behaviour changes or a decision is made, update the spec file of that topic in the same change.
 - If the spec is unclear or contradicts itself, ask instead of guessing.
-- Update `readme.md` when commands, options, keys, configuration or the release
-  process change.
+- Update the guide in `docs/` when commands, options, keys, configuration or the
+  release process change; `readme.md` only when its quick start, main commands
+  and keys, or links change.
 - Update `todo.md` when tasks are identified or completed.
 
 ## Before committing

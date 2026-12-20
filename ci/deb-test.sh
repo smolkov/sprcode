@@ -48,6 +48,8 @@ done
 # Slim images leave out /usr/share/doc when installing, so the documents are
 # checked in the package itself.
 docs="./usr/share/doc/sprcode/README.md
+./usr/share/doc/sprcode/docs/install.md
+./usr/share/doc/sprcode/docs/assets/logo.svg
 ./usr/share/doc/sprcode/changelog.gz
 ./usr/share/doc/sprcode/changelog.Debian.gz
 ./usr/share/doc/sprcode/copyright"

@@ -566,7 +566,7 @@ suite runs in parallel, and passes alone.
 - [x] Audit on every push, daily, and as a release gate (GitHub, GitLab).
 - [x] Release binaries built with `cargo auditable`.
 - [ ] Set the GitLab pipeline schedules, daily and weekly (project
-      settings; see `readme.md`, "Release").
+      settings; see `docs/development.md`, "Release").
 - [ ] Once, on a fork: a tag with an open advisory stops before `build`;
       the aarch64 binary from `cargo auditable zigbuild` has `.dep-v0`
       (a native release binary passing `cargo audit bin` is checked).
@@ -612,7 +612,7 @@ suite runs in parallel, and passes alone.
 - [x] Live tests built without the keys, run without cargo (`ci/live.sh`);
       checkouts without the token; no cache in GitLab jobs with artifacts.
 - [x] `ci/workflows.sh` in `ci/check.sh`; `ci/settings.sh`.
-- [x] Set the GitHub settings of `readme.md`, "Release" (tag ruleset,
+- [x] Set the GitHub settings of `docs/development.md`, "Release" (tag ruleset,
       `main` ruleset, `crates-io` reviewer and tag rule, `live`
       environment, SHA pinning, Dependabot security updates);
       `sh ci/settings.sh` shows every line `ok`.
@@ -626,3 +626,9 @@ suite runs in parallel, and passes alone.
       groups, `explore_model` (step 2).
 - [ ] Clients: live line, opening the child, Running tab, `ls` (step 3).
 - [ ] Docs (step 4).
+
+## Readme and guides
+
+- [x] Short `readme.md` with a logo; the manual as guides in `docs/`.
+- [ ] A screenshot of the TUI in `readme.md`.
+- [ ] The GitHub description still says `codeagent`.

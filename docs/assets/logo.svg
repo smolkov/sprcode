@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="t">
+  <title id="t">sprcode: a terminal window with a prompt and an answer</title>
+  <rect x="6" y="14" width="116" height="100" rx="16" fill="#1f2430" stroke="#61afef" stroke-width="4"/>
+  <path d="M8 38h112" stroke="#61afef" stroke-width="3" opacity=".5"/>
+  <circle cx="24" cy="27" r="4" fill="#e06c75"/>
+  <circle cx="38" cy="27" r="4" fill="#e5c07b"/>
+  <circle cx="52" cy="27" r="4" fill="#98c379"/>
+  <path d="M26 52l14 12-14 12" fill="none" stroke="#61afef" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M54 64h42" stroke="#e6e9ef" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="32" cy="95" r="7" fill="#98c379"/>
+  <path d="M54 95h26" stroke="#8b93a5" stroke-width="7" stroke-linecap="round"/>
+</svg>

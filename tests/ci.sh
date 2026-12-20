@@ -280,7 +280,7 @@ else
     bad "settings all set: failed: $out"
 fi
 gh_stub "refs/heads/* creation,update,deletion"
-refuse "settings without a tag ruleset" "differ from readme.md" env SPRCODE_GH="$tmp/gh" sh ci/settings.sh o/r
+refuse "settings without a tag ruleset" "differ from docs/development.md" env SPRCODE_GH="$tmp/gh" sh ci/settings.sh o/r
 if env SPRCODE_GH="$tmp/gh" sh ci/settings.sh o/r 2>/dev/null | grep -q '^FAIL tags v\*'; then
     ok "settings name the tag ruleset"
 else
