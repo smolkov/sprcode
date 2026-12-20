@@ -166,6 +166,7 @@ fn a_new_search_selects_the_best_match() {
             "mcp",
             "permissions",
             "rename",
+            "compact",
             "theme",
             "commit",
             "image",

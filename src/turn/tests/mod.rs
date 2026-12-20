@@ -5,6 +5,7 @@ mod agents;
 mod ask_user;
 mod basic;
 mod cancel;
+mod compact;
 mod errors;
 mod images;
 mod instructions;

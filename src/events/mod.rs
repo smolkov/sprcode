@@ -127,6 +127,49 @@ fn is_zero(n: &u64) -> bool {
     *n == 0
 }
 
+/// Why the conversation was shortened (RFC 0062).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CompactReason {
+    /// It neared the context window.
+    Size,
+    /// The provider said the request is too long.
+    TooLong,
+    /// `/compact`.
+    User,
+}
+
+/// What a request was for, when not for the conversation itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UsagePurpose {
+    /// The summary of a compaction (RFC 0062): its tokens count, its size
+    /// is not the context's.
+    Compaction,
+}
+
+/// The line for a `compacted` event: `conversation shortened: 161k → 24k
+/// tokens`.
+pub fn compacted_text(before: u64, after: u64) -> String {
+    format!(
+        "conversation shortened: {} → {} tokens",
+        short_tokens(before),
+        short_tokens(after)
+    )
+}
+
+/// `161k`, `1.2M`, `950`.
+fn short_tokens(n: u64) -> String {
+    if n >= 1_000_000 {
+        let tenths = n / 100_000;
+        format!("{}.{}M", tenths / 10, tenths % 10)
+    } else if n >= 1_000 {
+        format!("{}k", n / 1_000)
+    } else {
+        n.to_string()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum SessionEvent {
@@ -176,6 +219,26 @@ pub enum SessionEvent {
         /// `sprcode`.
         #[serde(default, skip_serializing_if = "String::is_empty")]
         model: String,
+        /// Not for the conversation: its size is not the context's
+        /// (RFC 0062).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        purpose: Option<UsagePurpose>,
+    },
+    /// The conversation is being shortened (RFC 0062).
+    Compacting {
+        reason: CompactReason,
+    },
+    /// The conversation was shortened (RFC 0062): the model gets a summary
+    /// in place of `messages` earlier messages. The history keeps them.
+    Compacted {
+        reason: CompactReason,
+        /// Estimated tokens of the request before and after.
+        before_tokens: u64,
+        after_tokens: u64,
+        /// How many messages are no longer sent.
+        messages: u64,
+        /// The summary the model wrote, secrets hidden.
+        summary: String,
     },
     /// An image model made images (RFC 0047): `generate_image` or
     /// `/image-gen`. Not a request of the chat model, so not a `usage`.

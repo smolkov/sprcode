@@ -440,8 +440,10 @@ suite runs in parallel, and passes alone.
         prompt, `/instructions`, `[context] instructions` (RFC 0038)
   - [ ] Project instructions in the prompt of subagents (with RFC 0058)
   - [ ] `AGENTS.md` of subdirectories (RFC 0038, open question)
-  - [ ] History size: shortening the history when it outgrows the window
-        (RFC 0062, draft)
+  - [x] History size: shortening the history when it outgrows the window,
+        by itself, after `ContextTooLong` and with `/compact` (RFC 0062)
+  - [ ] History size: `ci/bench.sh` with a small `context_window`, before
+        and after compaction (RFC 0062, step 5; needs a key)
 - [ ] Changes by commands: a short diff below a `run_command` call that
       changed files (RFC 0065, draft)
 - [ ] Undo for commands: `/undo` puts back what `run_command` changed, with

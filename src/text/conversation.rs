@@ -137,6 +137,21 @@ impl Conversation {
                 format!("{}{}\n", self.break_line(), self.paint(DIM, &line))
             }
             SessionEvent::Undone { turns, .. } => self.note(&crate::events::undone_text(*turns)),
+            SessionEvent::Compacting { .. } => {
+                if replay {
+                    String::new()
+                } else {
+                    self.note("shortening the conversation")
+                }
+            }
+            SessionEvent::Compacted {
+                before_tokens,
+                after_tokens,
+                ..
+            } => self.note(&crate::events::compacted_text(
+                *before_tokens,
+                *after_tokens,
+            )),
             SessionEvent::Renamed { name } => self.note(&format!("session renamed to {name}")),
             SessionEvent::Ended { reason } => self.note(&format!("session ended: {reason}")),
             SessionEvent::Unknown => {

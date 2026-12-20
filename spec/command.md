@@ -405,8 +405,10 @@ sprcode ls [--json] [--label LABEL]
 
 Lists the sessions, running and saved, one per line: name, workspace, git
 state, provider/model, agent, state (`idle`, `working`, `waiting`, or `saved` for a
-session on disk that is not loaded), age. A waiting session ends with `? `
-and the question's summary. No sessions: prints nothing, exit `0`.
+session on disk that is not loaded), age. A session whose conversation was
+shortened then says so (`shortened 2× (182 messages not sent)`, RFC 0062).
+A waiting session ends with `? ` and the question's summary. No sessions:
+prints nothing, exit `0`.
 
 ```
 sprcode  ~/ws/rust/sprcode  main ↑2   anthropic/sonnet  build    waiting  12m  ? run_command: cargo test parse

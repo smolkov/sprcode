@@ -408,6 +408,7 @@ mod tests {
 
     fn usage(input: u64, output: u64, model: &str) -> SessionEvent {
         SessionEvent::Usage {
+            purpose: None,
             input_tokens: input,
             output_tokens: output,
             cache_read_tokens: 0,

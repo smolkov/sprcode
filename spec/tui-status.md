@@ -119,6 +119,11 @@ answer; a first answer that fails closes it with the error.
   found, `off ([context] instructions = false)` when turned off. A saved
   session shows the files of its log (see [`context.md`](context.md),
   "Status and the text"). `/status` of `sprcode chat` prints the same rows.
+- The `shortened` row, at the end of "Totals", says how often the
+  conversation was shortened and how many messages are no longer sent
+  (`2× ─ 182 messages not sent`; RFC 0062, see [`context.md`](context.md),
+  "History size"); it is left out when it was not. `/status` of `sprcode
+  chat` prints it too.
 - The `secrets` row counts the secrets hidden from the model in the
   session (`3 hidden from the model`; see [`agent-loop.md`](agent-loop.md),
   "Secrets"); it is left out at zero.

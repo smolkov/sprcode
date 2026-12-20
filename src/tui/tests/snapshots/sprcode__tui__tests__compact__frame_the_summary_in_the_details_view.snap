@@ -1,0 +1,20 @@
+---
+source: src/tui/tests/compact.rs
+expression: "screen(&mut app, 80, 16)"
+---
+┌ conversation shortened: 161k → 24k tokens ─ summary ─────────────────────────┐
+│ 1. Goal: split the parser.                                                   │
+│ 2. Next step: the tests.                                                     │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│ the model gets this summary in place of the earlier messages                 │
+│ Up Down scroll ─ / search ─ n next ─ y copy ─ w wrap ─ Esc close             │
+└──────────────────────────────────────────────────────────────────────────────┘

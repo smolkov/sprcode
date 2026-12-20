@@ -116,6 +116,7 @@ fn model_rename_and_usage_update_the_session() {
     }));
     app.update(live(SessionEvent::Renamed { name: "new".into() }));
     app.update(live(SessionEvent::Usage {
+        purpose: None,
         input_tokens: 1,
         output_tokens: 2,
         cache_read_tokens: 0,

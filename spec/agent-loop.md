@@ -129,13 +129,15 @@ A request is built from:
 |-------|-------|
 | `model` | The session's model `id`. A model change during a turn applies from the next request. **(assumption)** |
 | `system` | The [system prompt](#system-prompt). |
-| `messages` | The whole session history, oldest first, including this turn so far, with old tool results trimmed (see [Trimmed results](#trimmed-results)). |
+| `messages` | The whole session history, oldest first, including this turn so far, with old tool results trimmed (see [Trimmed results](#trimmed-results)); after a compaction, a head in place of the messages before its cut ([`context.md`](context.md), "History size"). |
 | `tools` | The specs of all six tools (`tools::specs()`), also for tools whose default is `deny`, so the model gets a clear denial instead of not knowing the tool. **(assumption)** Then the tools offered only sometimes, in this order: `lsp` when a language server is configured or found, `ask_user` when someone can answer, `report` in `sprcode run --report`. Decided once per turn. |
 | `max_output_tokens`, `temperature` | From the model's configuration; the session's agent may set `temperature` ([`agents.md`](agents.md), "Model and limits"). |
 
-If the history no longer fits, the provider returns `ContextTooLong` and
-the turn fails (see [Errors](#errors)); trimming makes that rarer but does
-not prevent it.
+Before each request the size is estimated; near the window the
+conversation is shortened first ([`context.md`](context.md), "History
+size"). If the history still does not fit, the provider returns
+`ContextTooLong`: the turn shortens it and sends the request again, once
+(see [Errors](#errors)).
 
 ### Stable prefix
 
@@ -190,6 +192,10 @@ every result in full (RFC 0008, RFC 0028).
   c1, which was trimmed; call the tool again if you need it]`.
 - `trim_results = false` sends the history whole. The keys:
   [`config.md`](config.md), "History".
+- After a compaction the messages before its cut are not sent; the trim
+  line is still computed from the whole history, and a pointer to a read
+  before the cut is rewritten as for a trimmed one ([`context.md`](context.md),
+  "Where the cut is").
 
 ### Secrets
 
@@ -399,7 +405,7 @@ max_tool_calls = 120    # tool calls per budget
 
 | Key | Default | Range | Counts |
 |-----|---------|-------|--------|
-| `max_requests` | 50 | 1–10000 | Model requests, including the first. A request retried by the adapter counts once. |
+| `max_requests` | 50 | 1–10000 | Model requests, including the first and the summary request of a compaction. A request retried by the adapter counts once. |
 | `max_tool_calls` | 120 | 1–10000 | Tool calls, including denied ones and ones with wrong arguments. |
 
 - The keys may be set in the user file and in the project file. Like
@@ -457,7 +463,7 @@ model, not an error of the turn.
 |-------|----------|
 | Provider error before the first event | The adapter has already retried where it should (see [`providers.md`](providers.md), "Errors"). The loop emits `error` with the message, and the turn ends with `failed`. |
 | Provider error during the stream | As for cancellation while streaming: the text so far is kept, the tool calls of the broken answer are left out; then `error` and `failed`. Not retried. **(assumption, see `providers.md` open question 3)** |
-| `ContextTooLong` | `error` with `the conversation is too long for <model> (<window> tokens); start a new session`, and `failed`. Until `context.md` adds truncation. |
+| `ContextTooLong` | Before any output, and with `compact` on: the conversation is shortened and the request sent again, once ([`context.md`](context.md), "History size"). Otherwise, or when that fails: `error` with `the conversation is too long for <model> (<window> tokens); shorten it with /compact, choose a model with a larger window, or start a new session`, and `failed`. |
 | `Auth` | `error` with the provider's message, and `failed`. The next turn tries again. |
 | `RateLimit`, `Overloaded` (after the adapter's retries) | `error` with the provider's message and a second line `the provider is busy; send the message again later, or raise max_retries in [providers.<provider>]`, and `failed`. |
 | The model refuses images | An `InvalidRequest` or `Unsupported` error whose message contains `image`, for a request that carried images (RFC 0034). The error gets a second line, `<provider>/<model> refused the image; this session sends images to it as notes from now on. If the model does not read images, set `images = false` in [providers.<provider>.models.<model>].`, and `failed`. From then on the session sends this model the text note in place of each image (see [`providers.md`](providers.md), "Message"), so the image in the history does not make every later turn fail; a new message with images gets the notice `<model> refused images earlier in this session; they are sent as notes`. Kept in memory only: a resumed session, or another model, sends images again. |
@@ -489,6 +495,7 @@ The loop emits these session events (see [`protocol.md`](protocol.md)):
 | `question`, `question_closed` | A permission or limit question, and how it was closed: `answered` (with the answer and who gave it), `no_one` or `cancelled`. |
 | `notice` | `rules added: allow run_command(cargo test)`, `answer cut at max_output_tokens`, `limit reached`, `turn cancelled`, … |
 | `usage` | After each request: its input and output tokens, and the context size (input plus output tokens of the last request). |
+| `compacting`, `compacted` | The conversation is being shortened, and was ([`context.md`](context.md), "History size"); the summary request's `usage` has `purpose: "compaction"`. |
 | `error` | A provider or session error that ended a request. |
 | `retry` | The adapter tries the request again (see [`providers.md`](providers.md), "Adapters"): the attempt, `max_retries` and the reason. Sent before the wait. |
 | `turn_end` | How the turn ended: `done`, `cancelled`, `limit` or `failed`; the counts of requests and tool calls and the tokens used. |
@@ -512,7 +519,11 @@ history:
 - cancellation while streaming, while waiting and while a command runs;
 - the request limit and the tool call limit reached, then continue and
   stop;
-- a provider error before and during the stream, and `ContextTooLong`;
+- a provider error before and during the stream, and `ContextTooLong`
+  with its one retry after a compaction;
+- compaction near the window, with and without the provider's counts, in
+  the middle of a turn, after a change to a smaller model, without a loop
+  for a large newest exchange, and with `compact = false`;
 - `MaxTokens` with a cut tool call, `Other`, and an empty answer;
 - the invariant that every tool call in the history has exactly one result
   before the next request, checked in every test.

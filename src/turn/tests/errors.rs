@@ -69,7 +69,8 @@ async fn context_too_long() {
     assert!(
         events.contains(&SessionEvent::Error {
             message: "the conversation is too long for Model One (200 000 tokens); \
-                  start a new session"
+                  shorten it with /compact, choose a model with a larger window, \
+                  or start a new session"
                 .into()
         })
     );

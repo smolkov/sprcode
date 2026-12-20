@@ -171,6 +171,8 @@ impl Actor {
         for text in agent.rewind(records, home.as_deref()) {
             self.publish(SessionEvent::Notice { text });
         }
+        // A shortening after the undone place goes with it (RFC 0062).
+        self.meta.compacted = agent.compacted_info();
         self.publish(pending.event());
         if crate::events::last_tasks(&self.log) != pending.tasks {
             self.publish(SessionEvent::TodoChanged {

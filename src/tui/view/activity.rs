@@ -67,6 +67,7 @@ pub fn parts(app: &App) -> Parts {
                 max,
                 reason,
             } => (format!("Retrying ({attempt}/{max}): {reason}{more}"), false),
+            Phase::Compacting => (format!("Shortening the conversation{more}"), false),
             _ if playful => (format!("{}{more}", activity.verb), true),
             Phase::Writing => (format!("Writing{more}"), false),
             Phase::Thinking => (format!("Thinking{more}"), false),

@@ -37,6 +37,8 @@ commands:
   /status [NAME]   status and statistics of this or another session
   /stats [RANGE]   statistics over all sessions: 7d (default), 30d or all
   /usage           show the tokens used so far
+  /compact [HINT]  shorten the conversation: a summary in place of earlier
+                   messages; HINT says what the summary should keep
   /instructions    the project instructions the model got (AGENTS.md)
   /sessions        list the sessions; * is this one
   /attach NAME     attach to another session
@@ -442,6 +444,7 @@ impl Talk {
                         open = open.filter(|q| q.id != *id);
                     }
                     _ => {
+                        self.count(&event);
                         let text = self.conversation.event(&event, true);
                         self.out(&text);
                     }
@@ -452,6 +455,10 @@ impl Talk {
                     }
                 }
             }
+        }
+        // A shortened conversation says so once (RFC 0062).
+        if let Some(compacted) = self.session.compacted {
+            self.note(&compacted.text());
         }
         match open {
             Some(question) if !question.choices.is_empty() => self.ask(question),
@@ -695,9 +702,20 @@ impl Talk {
     }
 
     fn count(&mut self, event: &SessionEvent) {
-        if let SessionEvent::Usage { context_tokens, .. } = event {
-            self.usage.count(event);
-            self.context_tokens = *context_tokens;
+        match event {
+            SessionEvent::Usage {
+                context_tokens,
+                purpose,
+                ..
+            } => {
+                self.usage.count(event);
+                // A summary request's size is not the context's (RFC 0062).
+                if purpose.is_none() {
+                    self.context_tokens = *context_tokens;
+                }
+            }
+            SessionEvent::Compacted { after_tokens, .. } => self.context_tokens = *after_tokens,
+            _ => {}
         }
     }
 
@@ -884,6 +902,10 @@ impl Talk {
             }
             "detach" | "quit" | "exit" => return Ok(Flow::Leave),
             "cancel" => Request::Cancel { session },
+            "compact" => Request::Compact {
+                session,
+                hint: (!argument.is_empty()).then(|| argument.to_owned()),
+            },
             "kill" => Request::Kill { session },
             "model" => match crate::tui::model_argument(argument) {
                 (model, true) => return self.model_default(model).await,
@@ -1097,6 +1119,7 @@ mod tests {
 
     fn info(id: u64, name: &str) -> SessionInfo {
         SessionInfo {
+            compacted: None,
             labels: Vec::new(),
             id,
             name: name.into(),

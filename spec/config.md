@@ -653,6 +653,8 @@ trim_results = true    # replace old tool results with placeholders
 keep_results = 20      # results of the newest 20 answers stay whole
 min_chars    = 500     # results this size or smaller are never trimmed
 trim_after   = 600000  # trim once untrimmed results have more characters
+compact      = true    # shorten the conversation by itself near the window
+compact_at   = 80      # percent of the context window, 50–95
 ```
 
 Without `trim_after`, the default is lowered for a small window: at most 1.6
@@ -666,6 +668,13 @@ What the keys do: [`agent-loop.md`](agent-loop.md), "Trimmed results".
 `keep_results` is 1–100, `min_chars` 0–30 000, `trim_after`
 1 000–10 000 000. User file only; like `[limits]`, a change applies to
 sessions started after it.
+
+`compact` and `compact_at` (RFC 0062): the conversation is shortened when
+the estimate of the next request passes `compact_at` percent of the
+model's window (or the window minus `max_output_tokens`, when lower), and
+once after a request that is too long. With `compact = false` only
+`/compact` shortens. What it does: [`context.md`](context.md), "History
+size".
 
 ## Session
 
@@ -1244,7 +1253,7 @@ or shown in the TUI.
 |---------------------|----------|---------|
 | `id`                | yes      | Model id the provider's API expects. For `gemini` it is part of the request path, so `/`, `?` and `#` are a load error. |
 | `display_name`      | no       | Name shown in the TUI. Default: the model's config name. |
-| `context_window`    | yes      | Maximum context size in tokens; used for the header gauge and history truncation. Not for an image model. |
+| `context_window`    | yes      | Maximum context size in tokens; used for the header gauge, trimming and shortening the conversation (RFC 0062). Not for an image model. |
 | `max_output_tokens` | no       | Maximum tokens per answer. Default: provider default. |
 | `temperature`       | no       | Sampling temperature. Default: provider default. |
 | `kind`              | no       | `chat` (default) or `image` (RFC 0047). An image model makes images for `generate_image` ([Tools](#tools)); it needs no `context_window`, does not read images, is never a session's model (not in `default_model`, `--model`, `/model`, `commit.model`, `SPRCODE_MODEL` or the model picker) and is listed by `sprcode models` with `image`. On an `anthropic` provider it is a load error. |

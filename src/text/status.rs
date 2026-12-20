@@ -556,25 +556,38 @@ fn totals(status: &SessionStatus, options: &Options<'_>) -> Section {
             duration(age)
         )
     };
+    let mut rows = vec![
+        row("turns", turns_text(&stats.turns)),
+        row("requests", requests),
+        row(
+            "tokens",
+            format!(
+                "in {}{rule}out {}",
+                crate::text::input_tokens(
+                    stats.tokens.input_tokens,
+                    stats.tokens.cache_read_tokens
+                ),
+                tokens(stats.tokens.output_tokens)
+            ),
+        ),
+        row("working", working),
+    ];
+    // The conversation was shortened (RFC 0062).
+    if let Some(c) = &status.session.compacted {
+        let what = if c.messages == 1 {
+            "message"
+        } else {
+            "messages"
+        };
+        rows.push(row(
+            "shortened",
+            format!("{}×{rule}{} {what} not sent", c.times, c.messages),
+        ));
+    }
     Section {
         title: "Totals".to_owned(),
         head: String::new(),
-        rows: vec![
-            row("turns", turns_text(&stats.turns)),
-            row("requests", requests),
-            row(
-                "tokens",
-                format!(
-                    "in {}{rule}out {}",
-                    crate::text::input_tokens(
-                        stats.tokens.input_tokens,
-                        stats.tokens.cache_read_tokens
-                    ),
-                    tokens(stats.tokens.output_tokens)
-                ),
-            ),
-            row("working", working),
-        ],
+        rows,
     }
 }
 
@@ -724,6 +737,7 @@ pub(crate) mod tests {
         let mut stats = Stats::default();
         stats.count(
             &crate::events::SessionEvent::Usage {
+                purpose: None,
                 input_tokens: 1200,
                 output_tokens: 30,
                 cache_read_tokens: 0,
@@ -735,6 +749,7 @@ pub(crate) mod tests {
         );
         SessionStatus {
             session: SessionInfo {
+                compacted: None,
                 labels: Vec::new(),
                 id: 3,
                 name: "docs".into(),

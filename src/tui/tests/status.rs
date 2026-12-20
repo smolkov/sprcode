@@ -45,6 +45,7 @@ pub(super) fn status_of(state: State) -> crate::protocol::SessionStatus {
         (
             t + 2_000,
             SessionEvent::Usage {
+                purpose: None,
                 input_tokens: 2_100_000,
                 output_tokens: 84_300,
                 cache_read_tokens: 0,
@@ -253,6 +254,7 @@ fn the_status_box_refreshes_while_the_session_works() {
     // Idle: no polling, until an event changes it.
     assert!(status_requests(&app.update(Input::Tick)).is_empty());
     app.update(live(SessionEvent::Usage {
+        purpose: None,
         input_tokens: 1,
         output_tokens: 1,
         cache_read_tokens: 0,

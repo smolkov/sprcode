@@ -18,6 +18,14 @@ What the conversation shows, and how its text is copied and opened. Part of the 
 Undone turns disappear, also on a later attach; the notice `undone: the last
 2 turns` takes their place (see [Undo](tui-boxes.md#undo)).
 
+A shortened conversation (RFC 0062, [`context.md`](context.md), "History
+size") gets a dim rule where the `compacted` event came, live and in a
+replay: `── conversation shortened: 161k → 24k tokens ──`. The entries
+before it stay. `o` on it opens the summary in the details view, titled
+`conversation shortened: 161k → 24k tokens ─ summary`, with the note `the
+model gets this summary in place of the earlier messages`; `y` copies the
+summary.
+
 The tools are shown by short names: `read` (`read_file`), `ls`
 (`list_files`), `search` (`search_files`), `edit` (`edit_file`), `write`
 (`write_file`), `run` (`run_command`), `move` (`move_file`), `delete`
@@ -141,6 +149,7 @@ once that something happens and for how long:
 | Writing | text deltas arrive | the verb, as above |
 | Tool | a tool call is pending or runs | `Running cargo test…`, `Reading src/parse.rs…`, `Editing src/parse.rs…`; with several calls the first is named and `+2` follows |
 | Retry | after a `retry` event, until the next text or tool call | `Retrying (2/3): rate limited…` |
+| Shortening | after a `compacting` event, until `compacted` or a notice (RFC 0062); also for `/compact`, which is no turn | `Shortening the conversation…` |
 | Cancelling | after `Esc` or `Ctrl-C` cancelled the turn, until it ends | `Cancelling…` |
 
 - **Verb:** one of about 50 playful gerunds (`Pondering`, `Untangling`,
@@ -322,9 +331,9 @@ images: #1 PNG 1366×306 33 KB · #2 GIF 20×10 1 KB
 
 ## Details view
 
-`o` on a selected call, a click on its `… N lines` row, `/diff`, or `Enter`
-in the [background box](tui-boxes.md#background-commands) opens a view
-over the whole screen:
+`o` on a selected call or on the rule of a shortened conversation, a
+click on its `… N lines` row, `/diff`, or `Enter` in the [background
+box](tui-boxes.md#background-commands) opens a view over the whole screen:
 
 ```
 ┌ edit src/parse.rs ─ ✓ edited src/parse.rs: replaced 1 occurrence ──────────┐
