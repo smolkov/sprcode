@@ -1,6 +1,6 @@
 //! The model's task list above the activity line (see
-//! `spec/tui-conversation.md`, "Task list"): the whole list while a turn
-//! runs, one folded row after it.
+//! `spec/tui-conversation.md`, "Task list"): the whole list while the
+//! turn that sent it runs, one folded row after it.
 
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
@@ -23,7 +23,7 @@ pub fn lines(app: &App, width: usize) -> Vec<Line<'static>> {
     let look = &app.settings.look;
     let styles = &look.styles;
     let more = look.symbols.more;
-    if app.session.state != State::Working {
+    if app.session.state != State::Working || app.tasks_old {
         if todo::done(tasks) == tasks.len() {
             return Vec::new();
         }

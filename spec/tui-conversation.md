@@ -193,7 +193,7 @@ it is there again after an attach or a resume.
 ✻ Untangling… (14s · ↓ 1.2k tokens · Esc cancel)
 ```
 
-- **While the session works:** one row per item, above the activity line;
+- **While the turn that sent it works:** one row per item, above the activity line;
   with no activity line (`tui.activity = "off"`), with an empty row above
   the list. Done items have `✓` in the `success` colour and dim text, the
   active one `▸` in the `accent` colour and bold text, pending ones a dim
@@ -205,6 +205,9 @@ it is there again after an attach or a resume.
 - **After the turn** the list folds to one dim row, `Tasks 3/5 done`, with
   an empty row above it, until every item is done or the list is empty;
   then it goes.
+- **In a later turn** it stays folded, also while the session works, until
+  the model sends the list again: what it says is from before the user's
+  message and may be out of date.
 - **Hidden** when the list is empty, while a permission, limit or question
   prompt is open, after the session ended, and below 14 rows of terminal.
   The conversation keeps at least 3 rows above it; rows that do not fit are

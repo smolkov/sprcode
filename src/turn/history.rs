@@ -10,6 +10,7 @@ use serde_json::Value;
 use crate::config::HistorySettings;
 use crate::provider::{Block, Message, Role};
 use crate::tools::group;
+use crate::tools::todo::{self, Task};
 
 /// The result given to tool calls that a stopped server left without one.
 pub const INTERRUPTED: &str = "not run or interrupted: the server stopped during this turn";
@@ -154,6 +155,32 @@ impl History {
             }
         }
         found
+    }
+
+    /// The model's task list: that of the last `todo` call that worked.
+    pub fn tasks(&self) -> Vec<Task> {
+        let worked = |at: usize, id: &str| {
+            self.messages.get(at + 1).is_some_and(|next| {
+                next.content.iter().any(|b| {
+                    matches!(b, Block::ToolResult { call_id, is_error: false, .. } if call_id == id)
+                })
+            })
+        };
+        self.messages
+            .iter()
+            .enumerate()
+            .rev()
+            .flat_map(|(at, m)| m.content.iter().rev().map(move |b| (at, b)))
+            .find_map(|(at, block)| match block {
+                Block::ToolCall {
+                    id,
+                    name,
+                    arguments,
+                    ..
+                } if name == todo::NAME && worked(at, id) => todo::check(arguments).ok(),
+                _ => None,
+            })
+            .unwrap_or_default()
     }
 
     /// Results for the tool calls of the last message if they have none:

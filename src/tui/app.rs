@@ -407,6 +407,8 @@ pub struct App {
     pub skills: Vec<String>,
     /// The model's task list, from the last `todo_changed` of the log.
     pub tasks: Vec<crate::tools::todo::Task>,
+    /// `tasks` is from before the last user message.
+    pub tasks_old: bool,
     /// The sum of the log's `usage` events; `None` until the first. It is not
     /// taken from the session info: the log replayed after it would count twice.
     pub usage: Option<TokenTotals>,
@@ -518,6 +520,7 @@ impl App {
             context_tokens: 0,
             skills: Vec::new(),
             tasks: Vec::new(),
+            tasks_old: false,
             usage: None,
             requests: 0,
             tool_calls: 0,
@@ -1017,6 +1020,7 @@ impl App {
         self.context_tokens = 0;
         self.skills.clear();
         self.tasks.clear();
+        self.tasks_old = false;
         self.usage = None;
         self.agents_info = None;
         self.agent_pending = None;
@@ -1259,6 +1263,7 @@ impl App {
                     conversation.notice(images_line(&images));
                 }
                 (self.requests, self.tool_calls) = (0, 0);
+                self.tasks_old = true;
             }
             SessionEvent::TextDelta { text } => conversation.text_delta(&text),
             SessionEvent::TextDone { text } => conversation.text_done(&text),
@@ -1322,7 +1327,10 @@ impl App {
                     conversation.notice(line.to_owned());
                 }
             }
-            SessionEvent::TodoChanged { items } => self.tasks = items,
+            SessionEvent::TodoChanged { items } => {
+                self.tasks = items;
+                self.tasks_old = false;
+            }
             SessionEvent::Renamed { name } => {
                 conversation.notice(format!("session renamed to {name}"));
                 self.session.name = name;

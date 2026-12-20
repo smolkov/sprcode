@@ -115,6 +115,16 @@ the list belongs to the session and is shown to the user.
   session log, so a client that attaches late, and a resumed session, show
   the last one. The model sees its own calls in the history; the list is
   not put into the system prompt, which would break its stable prefix.
+- When a user message starts a turn and the list still has items that are
+  not done, the model gets a note after the message: `[sprcode: your task
+  list from before this message has 2 open items of 5, active: "Fix the
+  off-by-one". If it is out of date, send it again with todo: …]`. Without
+  it a model that forgot to mark its last steps leaves the list stale for
+  the rest of the session. The note is a text block of the user message in
+  the history, so later requests keep their prefix; the `user_message`
+  event and so the clients do not have it. The list is taken from the last
+  `todo` call in the history that worked. There is no note when the tool is
+  not offered.
 - Offered in every request, also in `sprcode run`, unless `todo =
   "deny"` in `[permissions]` (see [`config.md`](config.md), "Tool
   defaults"). A call then, e.g. from history, is denied with `todo is not

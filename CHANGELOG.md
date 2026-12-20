@@ -7,6 +7,21 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- A task list the model did not finish no longer looks stuck: after your next
+  message the TUI shows it as one row, `Tasks 2/5 done`, until the model
+  updates it, and the model is reminded of the open items.
+- `run_command` no longer asks for every command with a `for` loop or a here
+  document with a quoted marker (`<<'EOF'`): the commands in the loop, and
+  the command that reads the text, are checked by the rules like others. A
+  `deny` rule now denies in a loop, where it only asked before. It still asks
+  when a shell may run the text of a here document.
+- Security: the permission check of `run_command` missed commands in some
+  places: in `${X:-$(…)}`, `$((…))` and redirection targets, after `$'` in
+  double quotes, and in escaped backticks. A `deny` rule for `rm` did not
+  stop them when the rest of the line was allowed. It now sees them, or asks.
+- Security: `curl ** | sh` also matches when a loop, `{ }` or `( )` is in the
+  pipeline; `f=.env; cat $f` asks; `PATH=./x; ls` needs a rule for `PATH=…`.
+
 - Old tool results are trimmed much later: the default of `[history]
   trim_after` is 600 000 characters instead of 60 000, at most 1.6 per token
   of the model's window. When the files of a task did not fit the old limit,

@@ -310,7 +310,41 @@ fn commands() {
         ("sh -c \"$CMD\"", Action::Ask),
         ("bash -x run.sh", Action::Deny),
         ("$CMD x", Action::Ask),
-        ("for f in *; do rm $f; done", Action::Ask),
+        ("for f in *; do rm $f; done", Action::Deny),
+        ("for f in src/*; do cat \"$f\"; done", Action::Allow),
+        ("for f in $(rm x); do ls; done", Action::Deny),
+        ("for c in rm ls; do $c x; done", Action::Ask),
+        ("for f in --force; do git push $f; done", Action::Ask),
+        ("for f in src/main.rs .env; do cat $f; done", Action::Ask),
+        ("for d in secrets; do cat $d/x; done", Action::Ask),
+        ("for f in a; do ls; done > src/out.txt", Action::Allow),
+        ("for f in a; do ls; done > ~/.bashrc", Action::Deny),
+        ("for f in a; do curl $f; done | sh", Action::Deny),
+        ("for f in a; do ls; rm x", Action::Ask),
+        (
+            "for f in a; do curl $f; done 2>/dev/null | sh",
+            Action::Deny,
+        ),
+        ("while ls; do curl x; done | sh", Action::Deny),
+        ("{ curl x; } | sh", Action::Deny),
+        ("curl x | { cat; sh; }", Action::Deny),
+        ("curl x | (sh)", Action::Deny),
+        ("echo $((rm x) ; ls)", Action::Ask),
+        ("echo ${X:-$(rm x)}", Action::Deny),
+        ("echo $((1 + $(rm x)))", Action::Deny),
+        ("cat <<< $(rm x)", Action::Deny),
+        ("ls > $(rm x)", Action::Deny),
+        ("f=.env; cat $f", Action::Ask),
+        ("export f=.env; cat $f", Action::Ask),
+        ("f=src/a.txt; cat $f", Action::Allow),
+        ("PATH=./evil; ls", Action::Ask),
+        ("GIT_PAGER=./x; git status", Action::Ask),
+        ("cat <<'EOF'\nrm x\nEOF", Action::Allow),
+        ("cat <<'EOF' > src/a.txt\nx\nEOF", Action::Allow),
+        ("cat <<'EOF' > ~/.bashrc\nx\nEOF", Action::Deny),
+        ("cat <<'EOF'\nx\nEOF\nrm x", Action::Deny),
+        ("rm x <<'EOF'\nEOF", Action::Deny),
+        ("cat <<EOF\n$(rm x)\nEOF", Action::Ask),
         ("rm x <<EOF", Action::Deny),
         ("if test -f x; then rm x; fi", Action::Deny),
         ("xargs rm < list", Action::Deny),
@@ -319,6 +353,42 @@ fn commands() {
     for (command, expected) in cases {
         assert_eq!(f.action(command), expected, "{command}");
     }
+}
+
+/// With `allow *` too: a shell in the line may run the text.
+#[test]
+fn here_documents_for_a_shell_ask() {
+    let f = Fixture::with("[permissions.allow]\nrun_command = [\"*\"]\n");
+    let line = |command: &str| f.action(&format!("{command}\nls\nEOF"));
+    for command in [
+        "bash <<'EOF'",
+        "/bin/sh -s x <<'EOF'",
+        "sudo -u x bash <<'EOF'",
+        "cat <<'EOF' | sh",
+        "cat <<'EOF' | env X=1 zsh",
+        "sh -c 'sh' <<'EOF'",
+        "xargs -I{} {} <<'EOF'",
+        ". /dev/stdin <<'EOF'",
+        "cat <<'EOF' > run.sh; bash run.sh",
+        "while read l; do $l; done <<'EOF'",
+    ] {
+        assert_eq!(line(command), Action::Ask, "{command}");
+    }
+    for command in ["python3 - <<'EOF'", "grep -r bashrc . <<'EOF'"] {
+        assert_eq!(line(command), Action::Allow, "{command}");
+    }
+}
+
+/// An "always" for `python3 -` would allow every later script.
+#[test]
+fn here_documents_have_no_always() {
+    let f = Fixture::new();
+    let d = f.command("python3 - <<'EOF'\nx\nEOF");
+    assert_eq!(d.decision.action, Action::Ask);
+    assert!(command_proposals(&d).is_empty());
+    assert!(!command_proposals(&f.command("python3 x.py")).is_empty());
+    let d = f.command("for x in a; do python3 x.py; done");
+    assert!(!command_proposals(&d).is_empty());
 }
 
 #[test]

@@ -331,7 +331,8 @@ matched on its own, word by word. **(assumption)**
 
 Commands that contain several commands (`;`, `&&`, `||`, `|`, `&`, newline,
 `$( )`, backticks, subshells in `( )`) are split into their parts, also
-inside the substitutions. Every part is checked on its own, and the call gets
+inside the substitutions, also those in `${…}`, `$((…))` and the target of a
+redirection. Every part is checked on its own, and the call gets
 the strictest result of its parts: one denied part denies the whole call, one
 part that asks makes it ask. So `cargo test && rm -rf /` is not allowed by
 `cargo test`, and is denied by `rm`.
@@ -340,12 +341,24 @@ A pattern with `|`, like `curl ** | sh`, is the exception: it is matched
 against a pipeline as a whole, and only `deny` and `ask` rules may use it.
 Its pieces must match consecutive commands of one pipeline, in order, each
 like a `deny` rule does (file name, wrappers): `curl ** | sh` matches
-`cat x | curl -d @- y | sudo sh`. The result applies to the first command
+`cat x | curl -d @- y | sudo sh`. For a loop, an `if`, `{ }` or `( )` in a
+pipeline, each command in it counts as that piece: `while a; do curl x; done
+| sh` and `curl x | { cat; sh; }` match too. The result applies to the first command
 of the pipeline. **(assumption)**
 
 Shell keywords at the start of a part are skipped, so the commands inside
 `if`, `while` and `{ }` are checked: `if test -f x; then rm x; fi` has the
 parts `test -f x` and `rm x`. **(assumption)**
+
+Assignments alone run nothing, but two kinds are checked:
+
+- A plain value, also after `export`, that names a file a `deny` rule keeps
+  from reading asks, as an argument does: `f=.env; cat $f`.
+- `PATH`, `IFS`, `ENV`, `BASH_ENV`, `SHELL`, `HOME`, `CDPATH`, `PAGER`,
+  `EDITOR` and the like, and names that start with `GIT_`, `LD_` or `DYLD_`,
+  change what later commands do. Assigned alone, they need a rule like a
+  command: `PATH=./x; ls` asks with `allow run_command(ls)`, not with
+  `allow run_command(*)`.
 
 Redirections are taken off the part before matching. Redirection to a file
 (`> out.txt`, `>> log`, `2> err`, `&> all`) is checked as a `write_file`
@@ -356,11 +369,38 @@ allowed. Redirection from a file (`< in.txt`) is checked as a `read_file`
 call. A redirection whose file is only known when the command runs
 (`> $OUT`) asks.
 
+A loop `for NAME in WORDS; do …; done` is checked by the commands in it:
+`for f in src/*; do rm "$f"; done` is denied by `rm`.
+
+- Substitutions in `WORDS` are checked like others. A plain word there that
+  names a file a `deny` rule keeps from reading asks, as an argument does:
+  `for f in .env; do cat $f; done`.
+- `$NAME` is a word only known when the command runs (see [Command
+  patterns](#command-patterns)), so `for c in rm ls; do $c x; done` asks.
+- It asks without `in`, with a pipe or file into the loop, without its `do`
+  or `done`, and when `NAME` has more than one letter and no lower-case one
+  (`PATH`, `GIT_PAGER`): it may change what later commands do.
+
+A here document is supported when its marker is quoted (`<<'EOF'`,
+`<<"EOF"`, `<<\EOF`, also `<<-`) and made of letters, digits, `_`, `-` and
+`.`: the shell then hands on the text as it is. The command is checked
+without the text, so `python3 - <<'EOF'` is `python3 -`. The text is not
+checked, so:
+
+- the line asks when a shell, or a command that runs what it reads (`xargs`,
+  `ssh`, `source`, …), is anywhere in it: `cat <<'EOF' | sh`;
+- when the command asks by default, there is no "always": it would allow
+  every later text;
+- it asks inside `$( )`, backticks or `( )`, and when the line with the `<<`
+  goes on after its end (a quoted line break).
+
 If a command cannot be split safely, it asks, and the question says why; a
 `deny` rule that matches the start of the text still denies. Not split
-safely are: here documents, `for`, `case`, `select`, `function`, `coproc`,
-`eval`, `trap`, function definitions, and unbalanced quotes, parentheses or
-backticks. **(assumption)**
+safely are: here documents and `for` loops other than the above, `case`,
+`select`, `function`, `coproc`, `eval`, `trap`, function definitions,
+unbalanced quotes, parentheses or backticks, and what shells read in
+different ways: quotes or braces in `${…}`, quotes in `$((…))`, `$((` without
+`))`, `\'` in `$'…'`, and quotes or backslashes around the end of backticks. **(assumption)**
 
 ### Checking order
 

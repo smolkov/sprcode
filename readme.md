@@ -286,9 +286,10 @@ readable only by you; they go with the session.
 
 On work with several steps the model keeps a task list with the `todo`
 tool. The TUI shows it above the activity line while the turn runs and as
-`Tasks 3/5 done` after it, `sprcode chat` shows a line for each change,
-and `sprcode run --report` includes the last list. `todo = "deny"` in
-`[permissions]` turns it off.
+`Tasks 3/5 done` after it and in later turns, until the model updates it;
+your next message then also reminds the model of the open items.
+`sprcode chat` shows a line for each change, and `sprcode run --report`
+includes the last list. `todo = "deny"` in `[permissions]` turns it off.
 
 ```sh
 sprcode new -d --name api ~/ws/api       # start a session, print its name
