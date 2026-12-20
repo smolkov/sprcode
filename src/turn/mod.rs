@@ -470,8 +470,12 @@ impl Runner {
             // Secret hiding works on text only; said once per session.
             events.notice("images are sent as they are; secrets in them are not hidden");
         }
-        self.push(Role::User, input.blocks());
         self.read_instructions(events);
+        // The agent of this turn decides whether `todo` is offered.
+        self.apply_changes();
+        let mut blocks = input.blocks();
+        blocks.extend(self.open_tasks_note());
+        self.push(Role::User, blocks);
         let reason = self.turn(&mut budget, events, asker, &cancel).await;
         match reason {
             EndReason::Cancelled => match self.cancel_reason.take() {

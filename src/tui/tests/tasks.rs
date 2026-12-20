@@ -66,3 +66,31 @@ fn the_list_comes_back_with_the_log() {
     let mut app = app_with(vec![SessionEvent::TodoChanged { items: tasks(2, 0) }]);
     assert!(screen(&mut app, 80, 24).contains("Tasks 0/2 done"));
 }
+
+#[test]
+fn a_new_message_folds_the_old_list() {
+    let message = || {
+        live(SessionEvent::UserMessage {
+            origin: Default::default(),
+            text: "now the docs".into(),
+            images: Vec::new(),
+        })
+    };
+    let mut app = listed(4, 1);
+    app.update(state_event(State::Idle));
+    app.update(state_event(State::Working));
+    app.update(message());
+    let text = screen(&mut app, 80, 24);
+    assert!(text.contains("Tasks 1/4 done"), "{text}");
+    assert!(!text.contains("Step"), "{text}");
+    // The model's next list is shown whole again.
+    app.update(live(SessionEvent::TodoChanged { items: tasks(4, 2) }));
+    let text = screen(&mut app, 80, 24);
+    assert!(text.contains("▸ Step 2"), "{text}");
+    assert!(!text.contains("Tasks"), "{text}");
+    // A list that was done is not shown in the next turn.
+    let mut app = listed(3, 3);
+    app.update(message());
+    let text = screen(&mut app, 80, 24);
+    assert!(!text.contains("Tasks") && !text.contains("Step"), "{text}");
+}

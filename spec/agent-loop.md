@@ -104,7 +104,9 @@ same question is asked again, with the same id.
  all results as one user message ─▶ next request
 ```
 
-1. The user message is appended to the history and the session state
+1. The user message is appended to the history, with a note when the
+   model's task list still has open items (see
+   [`tools-model.md`](tools-model.md), "todo"), and the session state
    becomes `working`.
 2. The loop checks the budget, builds a [request](#requests) and streams the
    answer (see [Streaming](#streaming)).

@@ -7,6 +7,9 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- A task list the model did not finish no longer looks stuck: after your next
+  message the TUI shows it as one row, `Tasks 2/5 done`, until the model
+  updates it, and the model is reminded of the open items.
 - `run_command` no longer asks for every command with a `for` loop or a here
   document with a quoted marker (`<<'EOF'`): the commands in the loop, and
   the command that reads the text, are checked by the rules like others. A

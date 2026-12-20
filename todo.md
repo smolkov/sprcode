@@ -489,6 +489,8 @@ suite runs in parallel, and passes alone.
 - [x] Missing tools (RFC 0046)
   - [x] `edits` for `edit_file` (step 1)
   - [x] `todo` (step 2)
+  - [x] `todo`: an old list folds after a new message, and the model is
+        reminded of its open items
   - [x] `move_file`, `delete_file` (step 3)
   - [x] `fetch_url` (step 4)
   - [x] Background commands (step 5)

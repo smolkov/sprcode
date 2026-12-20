@@ -127,6 +127,25 @@ pub fn change_line(tasks: &[Task], separator: &str) -> String {
     }
 }
 
+/// What the model is told with a new user message when the list of an
+/// earlier turn still has open items; `None` when nothing is open.
+pub fn open_note(tasks: &[Task]) -> Option<String> {
+    let open = tasks.len() - done(tasks);
+    if open == 0 {
+        return None;
+    }
+    let items = if open == 1 { "item" } else { "items" };
+    let active = active(tasks)
+        .map(|task| format!(", active: {:?}", task.text))
+        .unwrap_or_default();
+    Some(format!(
+        "[sprcode: your task list from before this message has {open} open {items} of \
+         {}{active}. If it is out of date, send it again with todo: mark what is done, or \
+         replace or clear it when this message is about something else.]",
+        tasks.len()
+    ))
+}
+
 /// The result of a call when `todo = "deny"`.
 pub const NOT_AVAILABLE: &str = "todo is not available; keep track of the steps yourself";
 
@@ -194,6 +213,20 @@ mod tests {
         let empty = check(&json!({"items": []})).unwrap();
         assert_eq!(summary(&empty), "cleared");
         assert_eq!(result_text(&empty), "ok: the list is empty");
+    }
+
+    #[test]
+    fn open_notes() {
+        let list = |items: Vec<Value>| check(&json!({"items": items})).unwrap();
+        assert_eq!(open_note(&[]), None);
+        assert_eq!(open_note(&list(vec![item("a", "done")])), None);
+        let note = open_note(&list(vec![item("a", "done"), item("b", "pending")])).unwrap();
+        assert!(note.contains("has 1 open item of 2. If"), "{note}");
+        let note = open_note(&list(vec![item("a", "active"), item("b", "pending")])).unwrap();
+        assert!(
+            note.contains("has 2 open items of 2, active: \"a\". If"),
+            "{note}"
+        );
     }
 
     #[test]

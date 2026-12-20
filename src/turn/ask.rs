@@ -10,6 +10,7 @@ use crate::events::{
     ASK_USER_CHOICES, Answer, AskCall, AskUser, CallState, EventSink, QuestionKind, Reply,
     SessionEvent,
 };
+use crate::provider::Block;
 use crate::tools::{self, ToolOutput, ask_user};
 use crate::tools::{report, todo};
 
@@ -181,6 +182,17 @@ impl Runner {
             CallState::Done
         };
         (output, state, None)
+    }
+
+    /// A note for the model after the user's message when its task list
+    /// still has open items. It is part of the history, so the requests
+    /// after it keep their prefix.
+    pub(super) fn open_tasks_note(&self) -> Option<Block> {
+        let note = todo::open_note(&self.history.tasks())?;
+        self.tool_specs()
+            .iter()
+            .any(|s| s.name == todo::NAME)
+            .then_some(Block::Text { text: note })
     }
 
     /// Replaces the task list: checks it, and sends it as `todo_changed`.
