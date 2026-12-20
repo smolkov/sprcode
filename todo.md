@@ -442,6 +442,10 @@ suite runs in parallel, and passes alone.
   - [ ] `AGENTS.md` of subdirectories (RFC 0038, open question)
   - [ ] History size: shortening the history when it outgrows the window
         (RFC 0062, draft)
+- [ ] Changes by commands: a short diff below a `run_command` call that
+      changed files (RFC 0065, draft)
+- [ ] Undo for commands: `/undo` puts back what `run_command` changed, with
+      a Git repository apart from the user's (RFC 0066, draft)
 - [x] Fewer tokens (RFC 0028): cached input counted, stable prefix and
       Anthropic prompt cache, trimming in steps, clean command output,
       unchanged re-reads, `ci/bench.sh`
