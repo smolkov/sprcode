@@ -9,8 +9,8 @@ pub struct Script {
     pub parts: Vec<Part>,
     /// Pipelines of two or more parts, as indexes into `parts`, in order.
     pub pipelines: Vec<Vec<usize>>,
-    /// The words the `for` loops go through: not commands, but the loops
-    /// hand them to commands.
+    /// The words the `for` loops go through and the values of assignments:
+    /// not commands, but `$NAME` hands them to commands.
     pub values: Vec<Word>,
 }
 
@@ -161,9 +161,9 @@ const UNSUPPORTED: [&str; 7] = [
     "for", "case", "select", "function", "coproc", "eval", "trap",
 ];
 const MAX_DEPTH: usize = 20;
-/// The most pairs of a command in a `for` loop and one the loop is piped
-/// into, so that a long line cannot keep the server busy.
-const MAX_JOINED: usize = 10_000;
+/// The most entries of the pipelines a line may stand for, when commands
+/// in loops and groups are piped, so that it cannot keep the server busy.
+const MAX_JOINED: usize = 100_000;
 /// Asks for every here document whose text the shell would expand, or
 /// whose end the checker could see elsewhere than the shell.
 const HERE: &str = "only here documents with a quoted marker (<<'EOF') are supported";
@@ -190,17 +190,34 @@ struct Here {
     line_end: usize,
 }
 
-/// The loops and the pipeline a list is in.
-#[derive(Default)]
+/// The blocks and the pipeline a list is in.
 struct Flow {
-    pipeline: Vec<usize>,
-    /// The open loops, innermost last: for `for`, the number of parts
-    /// before its body; `None` for `while` and `until`.
-    loops: Vec<Option<usize>>,
+    /// The pipelines up to here, as indexes of parts: several when a block
+    /// is in the pipeline, as each of its commands reads and writes it.
+    paths: Vec<Vec<usize>>,
+    /// The open blocks, innermost last.
+    blocks: Vec<Block>,
     /// The header of a `for` was read: `do` comes next.
     needs_do: bool,
-    /// The parts of a `for` loop whose output goes into `pipeline`.
-    sources: std::ops::Range<usize>,
+}
+
+/// A loop, an `if` or a group.
+struct Block {
+    /// The number of parts before it.
+    start: usize,
+    /// The pipelines into it.
+    feeds: Vec<Vec<usize>>,
+    is_for: bool,
+}
+
+impl Default for Flow {
+    fn default() -> Flow {
+        Flow {
+            paths: vec![Vec::new()],
+            blocks: Vec::new(),
+            needs_do: false,
+        }
+    }
 }
 
 /// A part being built.
@@ -213,11 +230,13 @@ struct Building {
     spans: Vec<(usize, usize)>,
     redirects: Vec<Redirect>,
     here: bool,
+    /// It ends a block; more words or redirections are for the block.
+    closes: bool,
     /// The part started with `(`: a subshell is not allowed after words.
     has_words: bool,
 }
 
-impl Lexer<'_> {
+impl<'a> Lexer<'a> {
     fn peek(&self) -> Option<char> {
         self.chars.get(self.pos).map(|&(_, c)| c)
     }
@@ -282,7 +301,7 @@ impl Lexer<'_> {
                         self.here_texts()?;
                     }
                 }
-                '&' if self.peek_at(1) == Some('>') => self.redirect(&mut part, None)?,
+                '&' if self.peek_at(1) == Some('>') => self.redirect(script, &mut part, None)?,
                 '&' => {
                     self.bump();
                     if self.peek() == Some('&') {
@@ -313,15 +332,20 @@ impl Lexer<'_> {
                         return Err("function definitions are not supported".into());
                     }
                     self.bump();
+                    let block = self.block(script, &flow, false)?;
                     let mut inner = Script::default();
                     self.list(&mut inner, Some(')'))?;
                     append(script, inner);
+                    flow.paths = self.joined(block, script.parts.len())?;
+                    part.closes = true;
                 }
                 ')' => return Err("unbalanced parentheses".into()),
-                '<' | '>' if self.peek_at(1) != Some('(') => self.redirect(&mut part, None)?,
+                '<' | '>' if self.peek_at(1) != Some('(') => {
+                    self.redirect(script, &mut part, None)?
+                }
                 c if c.is_ascii_digit() && self.is_fd_redirect() => {
                     self.bump();
-                    self.redirect(&mut part, Some(c))?;
+                    self.redirect(script, &mut part, Some(c))?;
                 }
                 _ => {
                     let start = self.offset();
@@ -335,7 +359,7 @@ impl Lexer<'_> {
             }
         }
         self.finish(script, &mut part, &mut flow, false)?;
-        if flow.needs_do || flow.loops.iter().any(Option::is_some) {
+        if flow.needs_do || flow.blocks.iter().any(|b| b.is_for) {
             return Err("a `for` loop without `do` or `done`".into());
         }
         if end.is_some() {
@@ -357,7 +381,12 @@ impl Lexer<'_> {
         at_word_start && matches!(self.peek_at(1), Some('<' | '>'))
     }
 
-    fn redirect(&mut self, part: &mut Building, fd: Option<char>) -> Result<(), String> {
+    fn redirect(
+        &mut self,
+        script: &mut Script,
+        part: &mut Building,
+        fd: Option<char>,
+    ) -> Result<(), String> {
         let start = self.offset();
         part.start
             .get_or_insert(start.saturating_sub(usize::from(fd.is_some())));
@@ -373,8 +402,7 @@ impl Lexer<'_> {
                     // Here-string: the word is data, not a file.
                     self.bump();
                     self.skip_blanks();
-                    let mut ignored = Script::default();
-                    self.word(&mut ignored)?;
+                    self.word(script)?;
                     part.end = self.offset();
                     return Ok(());
                 }
@@ -395,8 +423,7 @@ impl Lexer<'_> {
                 // Duplicating a descriptor: `2>&1`, `>&-`; `>&file` writes.
                 self.bump();
                 self.skip_blanks();
-                let mut ignored = Script::default();
-                let target = self.word(&mut ignored)?;
+                let target = self.word(script)?;
                 part.end = self.offset();
                 if !target.text.chars().all(|c| c.is_ascii_digit() || c == '-') {
                     part.redirects.push(Redirect { write, target });
@@ -409,8 +436,7 @@ impl Lexer<'_> {
         if self.peek().is_none_or(|c| "\n;&|()<>".contains(c)) {
             return Err("redirection without a file".into());
         }
-        let mut inner = Script::default();
-        let target = self.word(&mut inner)?;
+        let target = self.word(script)?;
         part.end = self.offset();
         part.redirects.push(Redirect { write, target });
         Ok(())
@@ -550,7 +576,7 @@ impl Lexer<'_> {
                                     None => return Err("unbalanced quotes".into()),
                                 }
                             }
-                            Some('$') => self.dollar(script, &mut word)?,
+                            Some('$') => self.dollar(script, &mut word, true)?,
                             Some('`') => self.backtick(script, &mut word)?,
                             Some(c) => {
                                 self.bump();
@@ -567,7 +593,7 @@ impl Lexer<'_> {
                         Some(c) => word.text.push(c),
                     }
                 }
-                '$' => self.dollar(script, &mut word)?,
+                '$' => self.dollar(script, &mut word, false)?,
                 '`' if self.ends.last() == Some(&'`') => break,
                 '`' => self.backtick(script, &mut word)?,
                 '{' if self.brace_ahead() => {
@@ -611,10 +637,10 @@ impl Lexer<'_> {
         false
     }
 
-    /// `$…` at the current position.
-    fn dollar(&mut self, script: &mut Script, word: &mut Word) -> Result<(), String> {
+    /// `$…` at the current position; `quoted`: inside `"…"`.
+    fn dollar(&mut self, script: &mut Script, word: &mut Word, quoted: bool) -> Result<(), String> {
         let at_start = word.text.is_empty() && !word.dynamic;
-        if let Some(name) = self.dollar_inner(script, word)? {
+        if let Some(name) = self.dollar_inner(script, word, quoted)? {
             word.lead_var = name.filter(|_| at_start);
         }
         Ok(())
@@ -626,14 +652,14 @@ impl Lexer<'_> {
         &mut self,
         script: &mut Script,
         word: &mut Word,
+        quoted: bool,
     ) -> Result<Option<Option<String>>, String> {
         self.bump();
         let mut name = None;
         match self.peek() {
             Some('(') if self.peek_at(1) == Some('(') => {
-                // Arithmetic: no commands, but its value is unknown.
                 self.pos += 2;
-                self.skip_balanced('(', ')', 2)?;
+                self.arithmetic(script)?;
                 word.dynamic = true;
             }
             Some('(') => {
@@ -646,7 +672,7 @@ impl Lexer<'_> {
             Some('{') => {
                 self.bump();
                 let start = self.pos;
-                self.skip_balanced('{', '}', 1)?;
+                self.parameter(script)?;
                 let inner: String = self
                     .chars
                     .get(start..self.pos.saturating_sub(1))
@@ -659,11 +685,15 @@ impl Lexer<'_> {
                 }
                 word.dynamic = true;
             }
-            Some('\'') => {
+            Some('\'') if !quoted => {
                 // `$'…'`: escapes are not decoded, so the value is unknown.
                 self.bump();
                 loop {
                     match self.bump() {
+                        // `dash` ends the string here, `bash` does not.
+                        Some('\\') if self.peek() == Some('\'') => {
+                            return Err("`\\'` in `$'…'` is not supported".into());
+                        }
                         Some('\\') => {
                             self.bump();
                         }
@@ -709,25 +739,96 @@ impl Lexer<'_> {
 
     fn backtick(&mut self, script: &mut Script, word: &mut Word) -> Result<(), String> {
         self.bump();
+        // The shell looks for the end first, whatever is quoted, and takes
+        // backslashes off before it reads the commands.
+        let end = self
+            .chars
+            .iter()
+            .skip(self.pos)
+            .position(|&(_, c)| matches!(c, '`' | '\\'))
+            .map(|n| self.pos + n);
         let mut inner = Script::default();
         self.list(&mut inner, Some('`'))?;
+        if end.map(|end| end + 1) != Some(self.pos) {
+            return Err("quoted or escaped text in backticks is not supported; use $( )".into());
+        }
         append(script, inner);
         word.dynamic = true;
         word.lead_var = None;
         Ok(())
     }
 
-    /// Skips to the matching `close`; `open` was already read `level` times.
-    fn skip_balanced(&mut self, open: char, close: char, level: usize) -> Result<(), String> {
-        let mut level = level;
+    /// The rest of `$((…))`. Its value is unknown, but substitutions in it
+    /// run. Without `))` at the end it is `$( (…) … )` for `bash`.
+    fn arithmetic(&mut self, script: &mut Script) -> Result<(), String> {
+        let mut level = 2usize;
         while level > 0 {
-            match self.bump() {
-                Some(c) if c == open => level += 1,
-                Some(c) if c == close => level -= 1,
+            match self.peek() {
+                Some('(') => level += 1,
+                Some(')') if level == 2 => {
+                    if self.peek_at(1) != Some(')') {
+                        return Err("`$((` without `))` is not supported".into());
+                    }
+                    self.bump();
+                    level = 0;
+                }
+                Some(')') => level -= 1,
+                Some('$' | '`') => {
+                    self.nested(script)?;
+                    continue;
+                }
+                Some('\'' | '"' | '\\') => {
+                    return Err("quotes in `$((…))` are not supported".into());
+                }
                 Some(_) => {}
                 None => return Err("unbalanced brackets".into()),
             }
+            self.bump();
         }
+        Ok(())
+    }
+
+    /// The rest of `${…}`. Substitutions in it run. Shells find its end in
+    /// different ways when it has quotes or braces.
+    fn parameter(&mut self, script: &mut Script) -> Result<(), String> {
+        loop {
+            match self.peek() {
+                Some('}') => {
+                    self.bump();
+                    return Ok(());
+                }
+                Some('$' | '`') => self.nested(script)?,
+                Some('\\') => {
+                    self.bump();
+                    self.bump();
+                }
+                Some('\'' | '"' | '{') => {
+                    return Err("quotes and braces in `${…}` are not supported".into());
+                }
+                Some('<' | '>') if self.peek_at(1) == Some('(') => {
+                    return Err("`<(` in `${…}` is not supported".into());
+                }
+                Some(_) => {
+                    self.bump();
+                }
+                None => return Err("unbalanced brackets".into()),
+            }
+        }
+    }
+
+    /// `$…` or backticks inside `${…}` or `$((…))`.
+    fn nested(&mut self, script: &mut Script) -> Result<(), String> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err("nested too deeply".into());
+        }
+        let mut ignored = Word::default();
+        if self.peek() == Some('`') {
+            self.backtick(script, &mut ignored)?;
+        } else {
+            self.dollar(script, &mut ignored, true)?;
+        }
+        self.depth -= 1;
         Ok(())
     }
 
@@ -740,47 +841,78 @@ impl Lexer<'_> {
         pipe: bool,
     ) -> Result<(), String> {
         let mut built = std::mem::take(part);
-        if self.follow_loops(script, &mut built, flow, pipe)?
-            && let Some(done) = make_part(self.src, built)?
-        {
-            flow.pipeline.push(script.parts.len());
-            script.parts.push(done);
+        if self.follow_blocks(script, &mut built, flow, pipe)? {
+            script.values.extend(assigned(&built.words));
+            let closes = built.closes;
+            if let Some(done) = make_part(self.src, built)? {
+                if !closes {
+                    self.count(flow.paths.len())?;
+                    for path in &mut flow.paths {
+                        path.push(script.parts.len());
+                    }
+                }
+                script.parts.push(done);
+            }
         }
         if !pipe {
-            let pipeline = std::mem::take(&mut flow.pipeline);
-            let sources = std::mem::take(&mut flow.sources);
-            if !pipeline.is_empty() {
-                self.joined += sources.len().saturating_mul(pipeline.len());
-                if self.joined > MAX_JOINED {
-                    return Err("too many commands in a loop before `|`".into());
-                }
-                for source in sources {
-                    let mut joined = vec![source];
-                    joined.extend(&pipeline);
-                    script.pipelines.push(joined);
-                }
-            }
-            if pipeline.len() > 1 {
-                script.pipelines.push(pipeline);
-            }
+            let paths = std::mem::replace(&mut flow.paths, vec![Vec::new()]);
+            script
+                .pipelines
+                .extend(paths.into_iter().filter(|p| p.len() > 1));
         }
         Ok(())
     }
 
-    /// Follows the keywords of loops at the start of a part. `false` for
+    fn count(&mut self, more: usize) -> Result<(), String> {
+        self.joined = self.joined.saturating_add(more);
+        if self.joined > MAX_JOINED {
+            return Err("too many commands in pipelines".into());
+        }
+        Ok(())
+    }
+
+    /// A block that starts here.
+    fn block(&mut self, script: &Script, flow: &Flow, is_for: bool) -> Result<Block, String> {
+        self.count(flow.paths.iter().map(Vec::len).sum())?;
+        Ok(Block {
+            start: script.parts.len(),
+            feeds: flow.paths.clone(),
+            is_for,
+        })
+    }
+
+    /// The pipelines through a block that ends before part `end`.
+    fn joined(&mut self, block: Block, end: usize) -> Result<Vec<Vec<usize>>, String> {
+        if block.start >= end {
+            return Ok(block.feeds);
+        }
+        let mut out = Vec::new();
+        for feed in &block.feeds {
+            for part in block.start..end {
+                self.count(feed.len() + 1)?;
+                let mut path = feed.clone();
+                path.push(part);
+                out.push(path);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Follows the keywords of blocks at the start of a part. `false` for
     /// the header of a `for` loop: it runs nothing itself.
-    fn follow_loops(
-        &self,
+    fn follow_blocks(
+        &mut self,
         script: &mut Script,
         built: &mut Building,
         flow: &mut Flow,
         pipe: bool,
     ) -> Result<bool, String> {
         // As written: a quoted `"for"` is a command, not a keyword.
+        let src: &'a str = self.src;
         let raw: Vec<&str> = built
             .spans
             .iter()
-            .map(|&(start, end)| self.src.get(start..end).unwrap_or(""))
+            .map(|&(start, end)| src.get(start..end).unwrap_or(""))
             .collect();
         if flow.needs_do && !(raw.is_empty() && built.redirects.is_empty()) {
             if raw.first() != Some(&"do") {
@@ -790,18 +922,20 @@ impl Lexer<'_> {
         }
         for (at, word) in raw.iter().enumerate() {
             match *word {
-                "while" | "until" => flow.loops.push(None),
-                "done" => {
-                    let Some(Some(body)) = flow.loops.pop() else {
+                "while" | "until" | "if" | "{" => {
+                    let block = self.block(script, flow, false)?;
+                    flow.blocks.push(block);
+                }
+                "done" | "fi" | "}" => {
+                    let Some(block) = flow.blocks.pop() else {
                         continue;
                     };
-                    if pipe {
-                        flow.sources = body..script.parts.len();
-                    }
                     // What follows is for the loop: `done > out.txt`.
-                    if raw.len() == at + 1 {
+                    if block.is_for && raw.len() == at + 1 {
                         built.words.clear();
                     }
+                    flow.paths = self.joined(block, script.parts.len())?;
+                    built.closes = true;
                 }
                 "for" => {
                     let (Some(name), Some(&"in")) = (raw.get(at + 1), raw.get(at + 2)) else {
@@ -817,14 +951,15 @@ impl Lexer<'_> {
                         ));
                     }
                     if pipe
-                        || !flow.pipeline.is_empty()
+                        || flow.paths.iter().any(|p| !p.is_empty())
                         || !built.redirects.is_empty()
                         || built.here
                     {
                         return Err("a pipe or file into a `for` loop is not supported".into());
                     }
                     script.values.extend(built.words.drain(at + 3..));
-                    flow.loops.push(Some(script.parts.len()));
+                    let block = self.block(script, flow, true)?;
+                    flow.blocks.push(block);
                     flow.needs_do = true;
                     return Ok(false);
                 }
@@ -856,7 +991,8 @@ fn make_part(src: &str, built: Building) -> Result<Option<Part>, String> {
     {
         return Err(format!("`{}` is not supported", first.text));
     }
-    if assignments == words.len() && built.redirects.is_empty() && !built.here {
+    let changes = words.iter().any(|w| changes_commands(&w.text));
+    if assignments == words.len() && built.redirects.is_empty() && !built.here && !changes {
         // Only assignments: nothing runs (substitutions were added already).
         return Ok(None);
     }
@@ -871,6 +1007,55 @@ fn make_part(src: &str, built: Building) -> Result<Option<Part>, String> {
         redirects: built.redirects,
         here: built.here,
     }))
+}
+
+/// The values a part assigns: `f=.env`, also after `export`.
+fn assigned(words: &[Word]) -> Vec<Word> {
+    const SETTERS: [&str; 5] = ["export", "readonly", "declare", "local", "typeset"];
+    let mut command = false;
+    words
+        .iter()
+        .skip_while(|w| SKIPPED.contains(&w.text.as_str()))
+        .take_while(|w| {
+            command = command || SETTERS.contains(&w.text.as_str());
+            command || is_assignment(&w.text)
+        })
+        .filter(|w| is_assignment(&w.text))
+        .filter_map(|w| {
+            let (_, value) = w.text.split_once('=')?;
+            Some(Word {
+                text: value.to_owned(),
+                dynamic: w.dynamic,
+                lead_var: None,
+            })
+        })
+        .collect()
+}
+
+/// `PATH=./x` and the like: later commands of the line run other programs
+/// or behave in another way.
+pub fn changes_commands(word: &str) -> bool {
+    const NAMES: [&str; 14] = [
+        "PATH",
+        "IFS",
+        "ENV",
+        "BASH_ENV",
+        "SHELL",
+        "HOME",
+        "CDPATH",
+        "PAGER",
+        "MANPAGER",
+        "EDITOR",
+        "VISUAL",
+        "SHELLOPTS",
+        "BASHOPTS",
+        "PS4",
+    ];
+    const STARTS: [&str; 3] = ["LD_", "DYLD_", "GIT_"];
+    is_assignment(word)
+        && word.split_once('=').is_some_and(|(name, _)| {
+            NAMES.contains(&name) || STARTS.iter().any(|s| name.starts_with(s))
+        })
 }
 
 fn is_assignment(word: &str) -> bool {
@@ -1078,10 +1263,7 @@ mod tests {
         assert_eq!(script.parts[1].redirects[0].target.text, "out.txt");
         // Each command of the loop writes into the pipe.
         let script = parse("for f in a; do x; y; done | sort | sh; z | w").unwrap();
-        assert_eq!(
-            script.pipelines,
-            [vec![0, 2, 3], vec![1, 2, 3], vec![2, 3], vec![4, 5]]
-        );
+        assert_eq!(script.pipelines, [vec![0, 2, 3], vec![1, 2, 3], vec![4, 5]]);
         for src in [
             "for f; do ls; done",
             "for f do ls; done",
@@ -1109,10 +1291,91 @@ mod tests {
     fn a_long_loop_into_a_long_pipe_asks() {
         let line = format!(
             "for f in a; do {} done | {} x",
-            "a;".repeat(5_000),
-            "b|".repeat(5_000)
+            "a;".repeat(1_000),
+            "b|".repeat(1_000)
         );
         assert!(parse(&line).is_err());
+    }
+
+    /// The pipelines with the names of their commands.
+    fn pipes(src: &str) -> Vec<String> {
+        let script = parse(src).unwrap_or_else(|e| panic!("{src}: {e}"));
+        let name = |i: &usize| script.parts[*i].command()[0].text.clone();
+        script
+            .pipelines
+            .iter()
+            .map(|p| p.iter().map(name).collect::<Vec<_>>().join("|"))
+            .collect()
+    }
+
+    #[test]
+    fn blocks_in_pipelines() {
+        for (src, expected) in [
+            ("while a; do b; done | c", &["a|c", "b|c"][..]),
+            ("for f in x; do b; done 2>/dev/null | c", &["b|c"]),
+            ("if a; then b; else c; fi | d", &["a|d", "b|d", "c|d"]),
+            ("{ a; b; } | c | d", &["a|c|d", "b|c|d"]),
+            ("a | while b; do c; done", &["a|b", "a|b", "a|c"]),
+            ("a | { b; c; } | d", &["a|b", "a|b|d", "a|c|d"]),
+            ("a | (b; c)", &["a|b", "a|c"]),
+            ("(a) 2>/dev/null | b", &["a|b"]),
+            ("{ { a; }; } | b; c | d", &["a|b", "c|d"]),
+            ("{ a | b; c; } | d", &["a|b", "a|d", "b|d", "c|d"]),
+        ] {
+            assert_eq!(pipes(src), expected, "{src}");
+        }
+    }
+
+    #[test]
+    fn commands_in_expansions() {
+        assert_eq!(
+            parts("echo ${A:-$(b)} $((1 + $(c) + (2))) ${D:-`e`} \"${F:-${G:-$(h)}}\""),
+            v(&[
+                &["b"],
+                &["c"],
+                &["e"],
+                &["h"],
+                &["echo", "$", "$", "$", "$"]
+            ])
+        );
+        assert_eq!(
+            parts("a > $(b) <<< $(c) 2>&$(d)"),
+            v(&[&["b"], &["c"], &["d"], &["a"]])
+        );
+        // In `"…"`, `$'` is only a `$` and a quote.
+        assert_eq!(
+            parts("echo \"$'\" ; rm x ; echo \"'\""),
+            v(&[&["echo", "$'"], &["rm", "x"], &["echo", "'"]])
+        );
+        for src in [
+            "echo $((rm x) ; ls)",
+            "echo $((rm x); (ls))",
+            "echo $((1 + \")\"))",
+            "echo ${X:-'}'} ; rm x #'",
+            "echo ${X:-{} ; rm x; echo }",
+            "echo ${X:-<(rm x)}",
+            "echo $'a\\' ; rm x; echo '",
+            "echo `echo \\`rm x\\``",
+            "echo `echo '` ; rm x ; echo `'`",
+            &format!("echo {}", "${A:-".repeat(100_000)),
+        ] {
+            assert!(parse(src).is_err(), "{}", src.get(..40).unwrap_or(src));
+        }
+    }
+
+    #[test]
+    fn assigned_values() {
+        let values = |src: &str| -> Vec<String> {
+            let script = parse(src).unwrap();
+            script.values.into_iter().map(|w| w.text).collect()
+        };
+        assert_eq!(values("f=.env; cat $f"), [".env"]);
+        assert_eq!(
+            values("if A=1 B=2 x c=3; then export -p D=4; fi"),
+            ["1", "2", "4"]
+        );
+        assert_eq!(parts("PATH=./x; ls"), v(&[&["PATH=./x"], &["ls"]]));
+        assert_eq!(parts("FILE=x; ls"), v(&[&["ls"]]));
     }
 
     #[test]
@@ -1189,7 +1452,10 @@ mod tests {
 
     #[test]
     fn a_leading_variable_is_kept() {
-        let target = |line: &str| parse(line).unwrap().parts[0].redirects[0].target.clone();
+        let target = |line: &str| {
+            let part = parse(line).unwrap().parts.pop().unwrap();
+            part.redirects[0].target.clone()
+        };
         let t = target("echo > $TMPDIR/a.txt");
         assert_eq!(
             (t.lead_var.as_deref(), t.text.as_str(), t.dynamic),

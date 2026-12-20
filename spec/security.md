@@ -212,13 +212,17 @@ check where links point; the binary check reads at most 8 KiB; bundle image
 names.
 
 Checked when `for` loops and here documents with a quoted marker stopped
-asking always (2026-12-20): 9,000 random command lines, 5,717 of which the
-checker split, ran in `dash` and `bash` with harmless commands, and every
-command that ran was one it had seen. Words of a loop's list are checked
-against the `deny` rules for reading, a loop before `| sh` counts as a
-pipeline, and the text of a here document asks when a shell may run it. What
-a script given to `python3 -` does is not checked, as for `python3 x.py`:
-allow interpreters only where that is acceptable.
+asking always (2026-12-20), by running random command lines of harmless
+commands in `dash` and `bash` and comparing what ran with what the checker
+saw. It found commands that were not seen, all closed: in `${X:-$(…)}`,
+`$((…))`, `$((…); …)` (a subshell for `bash`), redirection targets and
+here-strings, after `"$'"`, `$'\'` for `dash`, quotes and braces in `${…}`,
+and escaped or quoted backticks. With `allow run_command(*)` they passed
+`deny run_command(rm)`. Also closed: a loop or group in a pipeline passed
+`curl ** | sh`, `f=.env; cat $f` read a denied file, and `PATH=./x; ls` ran
+under `allow run_command(ls)`. What a script given to `python3 -` does is not
+checked, as for `python3 x.py`, and a file name put together at run time is
+not seen: allow interpreters only where that is acceptable.
 
 Checked and sound in the build of RFC 0045 (undo): names of saved contents
 must be a hash, so they lead nowhere else; files are replaced by a rename

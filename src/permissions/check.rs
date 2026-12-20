@@ -374,6 +374,11 @@ impl Checker<'_> {
 
     fn check_part(&self, part: &Part) -> Decision {
         let Some(first) = part.command().first() else {
+            if part.words.iter().any(|w| shell::changes_commands(&w.text)) {
+                return self
+                    .strict_rules(part)
+                    .unwrap_or_else(|| self.allowed(part));
+            }
             return Decision::new(Action::Allow, Reason::Nothing);
         };
         if let Some(decision) = self.strict_rules(part) {
@@ -391,20 +396,21 @@ impl Checker<'_> {
                 Decision::from_rule(rule).reason
             ));
         }
-        let allowed = self
-            .rules()
-            .filter(|r| r.action == Action::Allow)
-            .find(|rule| command_rule_applies(rule, |p| p.matches(part)));
-        let decision = match allowed {
-            Some(rule) => Decision::from_rule(rule),
-            None => self.default(Tool::RunCommand),
-        };
+        let decision = self.allowed(part);
         if decision.action == Action::Allow
             && let Some(denied) = self.denied_argument(part)
         {
             return denied;
         }
         decision
+    }
+
+    /// What the first `allow` rule that matches says, else the default.
+    fn allowed(&self, part: &Part) -> Decision {
+        self.rules()
+            .filter(|r| r.action == Action::Allow)
+            .find(|rule| command_rule_applies(rule, |p| p.matches(part)))
+            .map_or_else(|| self.default(Tool::RunCommand), Decision::from_rule)
     }
 
     /// `ask` if a plain argument of the part (not an option, not built at
