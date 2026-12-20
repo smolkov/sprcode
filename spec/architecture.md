@@ -95,7 +95,8 @@ moved or removed, this tree is updated in the same change.
 sprcode/
 ├── Cargo.toml, Cargo.lock      one crate, one binary `sprcode`
 ├── clippy.toml                 lint settings (never-crash rules)
-├── readme.md                   user-facing overview and status
+├── readme.md                   front page: overview, quick start, links to docs/
+├── docs/                       user guides by topic, development.md, the logo
 ├── AGENTS.md                   rules for the coding agent on this repository
 ├── todo.md                     progress per milestone
 │

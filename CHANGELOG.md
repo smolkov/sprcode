@@ -2,11 +2,13 @@
 
 All notable changes to `sprcode`. One section per version, newest first.
 Changes go into "Unreleased" as they are made; a release moves them into a
-section `X.Y.Z - YYYY-MM-DD` (see `readme.md`, "Release"). The release
+section `X.Y.Z - YYYY-MM-DD` (see `docs/development.md`, "Release"). The release
 notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- The readme is a short front page with a quick start; the manual is split into
+  guides in `docs/`, which the archives and the Debian package include.
 - A task list the model did not finish no longer looks stuck: after your next
   message the TUI shows it as one row, `Tasks 2/5 done`, until the model
   updates it, and the model is reminded of the open items.
