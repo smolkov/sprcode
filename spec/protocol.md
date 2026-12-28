@@ -8,7 +8,7 @@ How clients and the server talk (see [`architecture.md`](architecture.md),
 Clients and the server exchange JSON messages over the Unix socket, one
 message per line (at most 16 MiB). Every message is an object with a
 `type`. The first message in each direction is `hello` with the protocol
-version (now `23`, with the `compact` request, the `compacting` and `compacted` events, `purpose` of `usage` and `compacted` of the session info, RFC 0062; RFC 0045 made it `22` with the `undo_plan` and `undo_apply` requests, the `undone` event and `not_undone` in permission questions; RFC 0038 made it `21` with the `instructions` event and request and the `instructions` field of `session_status`; RFC 0057 made it `20` with the `mcp_status`, `mcp_restart` and `mcp_stop` requests; RFC 0055 made it `19` with the bridge contract; RFC 0056 made it `18` with the `background` request; RFC 0036 made it `17` with the `agents` and `set_agent` requests and the `agent_changed` event; RFC 0046 made it `12` with the `todo_changed` event, `13` with the question details of `move_file` and `delete_file`, `14` with those of `fetch_url`, and `15` with `stop_command`; RFC 0047 made it `16` with the `images_made` event, the question details of `generate_image` and the `generate_image` request); a bridge sends its bridge version instead (see "Bridges"). On a mismatch the server sends `error` and closes the
+version (now `24`, with the `permissions` and `remove_saved_rule` requests and `save` in an `allow_always` answer, RFC 0064; RFC 0062 made it `23` with the `compact` request, the `compacting` and `compacted` events, `purpose` of `usage` and `compacted` of the session info; RFC 0045 made it `22` with the `undo_plan` and `undo_apply` requests, the `undone` event and `not_undone` in permission questions; RFC 0038 made it `21` with the `instructions` event and request and the `instructions` field of `session_status`; RFC 0057 made it `20` with the `mcp_status`, `mcp_restart` and `mcp_stop` requests; RFC 0055 made it `19` with the bridge contract; RFC 0056 made it `18` with the `background` request; RFC 0036 made it `17` with the `agents` and `set_agent` requests and the `agent_changed` event; RFC 0046 made it `12` with the `todo_changed` event, `13` with the question details of `move_file` and `delete_file`, `14` with those of `fetch_url`, and `15` with `stop_command`; RFC 0047 made it `16` with the `images_made` event, the question details of `generate_image` and the `generate_image` request); a bridge sends its bridge version instead (see "Bridges"). On a mismatch the server sends `error` and closes the
 connection, and the message tells the user to restart the server with
 `sprcode server stop` (see [`sessions.md`](sessions.md), "Server").
 
@@ -17,7 +17,7 @@ Message kinds:
 | Direction | Kind | Content |
 |-----------|------|---------|
 | client → server | `hello` | Protocol version (a bridge may leave it out and send `bridge` instead); client kind (`tui`, `chat`, `cli`, `bridge`) and name (e.g. `tui pts/3`, `sprcode chat`), which is shown as who answered; whether it answers questions; optionally `auth`, a string that the Unix socket ignores and a later transport checks. |
-| client → server | `request` | An id and a command: `new`, `list`, `kill`, `rename`, `attach`, `detach`, `send` (message, with images in base64, RFC 0034, and optionally `client_id`, see below), `set_model`, `skills`, `set_skills`, `agents`, `set_agent`, `cancel`, `answer`, `export`, `import` (answered with the session and the session rules it left out, RFC 0035, and the names of the active skills and the number of queued messages it left out, RFC 0048; both optional on the wire, so the protocol version stays the same), `status`, `session_status`, `global_stats`, `models`, `lsp_status`, `lsp_restart`, `lsp_stop`, `mcp_status`, `mcp_restart`, `mcp_stop` (RFC 0057), `stop_command` (a session and the id of a background command, RFC 0046), `generate_image` (a session, a path and a prompt: `/image-gen`, RFC 0047), `instructions` (a session: the project instructions it sent, RFC 0038), `undo_plan` (a session and `turns`, by default 1) and `undo_apply` (a session and the `id` of the plan; RFC 0045, see below), `compact` (a session and an optional `hint`: `/compact`, RFC 0062, see below), `watch` (see "Watching all sessions"), `stop`. Each gets exactly one `response`. Sessions are named by their current name; `attach`, `send`, `set_model`, `set_skills` and `set_agent` resume a saved session. |
+| client → server | `request` | An id and a command: `new`, `list`, `kill`, `rename`, `attach`, `detach`, `send` (message, with images in base64, RFC 0034, and optionally `client_id`, see below), `set_model`, `skills`, `set_skills`, `agents`, `set_agent`, `cancel`, `answer`, `export`, `import` (answered with the session and the session rules it left out, RFC 0035, and the names of the active skills and the number of queued messages it left out, RFC 0048; both optional on the wire, so the protocol version stays the same), `status`, `session_status`, `global_stats`, `models`, `lsp_status`, `lsp_restart`, `lsp_stop`, `mcp_status`, `mcp_restart`, `mcp_stop` (RFC 0057), `stop_command` (a session and the id of a background command, RFC 0046), `generate_image` (a session, a path and a prompt: `/image-gen`, RFC 0047), `instructions` (a session: the project instructions it sent, RFC 0038), `undo_plan` (a session and `turns`, by default 1) and `undo_apply` (a session and the `id` of the plan; RFC 0045, see below), `compact` (a session and an optional `hint`: `/compact`, RFC 0062, see below), `permissions` (a session: the rules in effect) and `remove_saved_rule` (a session, a `rule` and its `scope`; RFC 0064, see below), `watch` (see "Watching all sessions"), `stop`. Each gets exactly one `response`. Sessions are named by their current name; `attach`, `send`, `set_model`, `set_skills`, `set_agent`, `permissions` and `remove_saved_rule` resume a saved session. |
 | server → client | `hello` | Protocol version, `bridges` (the bridge versions it speaks), `features` (see "Bridges"), `connection` (the number of this connection), the server's PID, and the OS user it runs as (`user`: `uid` and `name`, from `USER`, `LOGNAME` or the user database; optional, so an older server's `hello` still reads; RFC 0052). The TUI shows the name in the session row when the uid is not its own. |
 | server → client | `response` | The request's id and its `result`: `ok` with a payload (`done`, a session, the session list, the status, a session's status, the global statistics, the models; a session is its id, name, workspace, model, state, created and last updated time, turns, queued messages, open question, token totals, agent, and for a session in a turn what it does now and when the turn started, RFC 0036) or `error` with a message for people, a `code` for programs (see "Errors"), and `usage` when the request itself was wrong or the configuration is invalid (the command then exits `2`). |
 | server → client | `event` | Something that happened in an attached session, with the session's id (stable over restarts), its number `seq` in the session, and `replay` when it is part of the log sent on attach (see below and [`sessions.md`](sessions.md), "Ids and event numbers"). |
@@ -25,8 +25,8 @@ Message kinds:
 | server → client | `error` | The connection cannot go on: wrong version, a message that is not valid, a client too far behind; with a message and a `code` (see "Errors"). |
 
 An answer is the `answer` request: session, question id, choice, and the
-rule or text the choice needs (see [`sessions.md`](sessions.md),
-"Answers"). Its response comes when the session has decided: `ok` if the
+rule or text the choice needs, and for `allow_always` an optional `save`
+(RFC 0064; see [`sessions.md`](sessions.md), "Answers"). Its response comes when the session has decided: `ok` if the
 answer counted, otherwise an error with the reason (`already answered by
 tui pts/3`, a rule that does not allow the call); the question then stays
 open.
@@ -228,6 +228,22 @@ follow. It is no turn: the state is `working`, then `idle`, without
 shorten (`nothing to shorten yet`). See [`context.md`](context.md),
 "History size".
 
+`permissions` (RFC 0064) answers with `permissions`: the session's
+`workspace`; `rules`, in the order they win (`deny`, `ask`, `allow`, each
+in the order of their sources, then one row per tool for its default),
+each with `action`, `rule` (`run_command(cargo test)`; a tool's name for a
+default), `source` (`config.toml:31`, `agent plan`, `session`,
+`saved (workspace)`, `saved (everywhere)`, `built-in`, `default`),
+`file` (the file to change, for a rule of a file or an agent file),
+`except`, and for a saved rule `saved` with its `scope` and the date
+`added`; `saved_file` (none with `saved = false`), `saved_error` (why no
+saved rule is used) and `left_out` (why single saved rules are left out).
+`remove_saved_rule` removes the saved rule of the session's workspace
+(`scope: "workspace"`) or the one for every workspace (`"everywhere"`) and
+answers like `permissions`; a rule that is not saved there is a `usage`
+error. There is no request that adds a saved rule: only an answer does.
+See [`config-permissions.md`](config-permissions.md), "Saved rules".
+
 The session list has the state `saved` besides `idle`, `working` and
 `waiting`: a session on disk, not loaded. `status` reports the sessions,
 how many run, and how many are busy (`working` or `waiting`).
@@ -263,7 +279,9 @@ since`), `client_id` (safe retries of `send`), `watch` (see "Watching all
 sessions"), `labels`, `mcp` (the `mcp_*` requests, RFC 0057),
 `instructions` (the `instructions` request and event, RFC 0038),
 `undo` (`undo_plan`, `undo_apply` and `undone`, RFC 0045), `compact`
-(the `compact` request, the `compacting` and `compacted` events, RFC 0062).
+(the `compact` request, the `compacting` and `compacted` events, RFC 0062),
+`saved_rules` (`save` in an answer, `permissions` and `remove_saved_rule`,
+RFC 0064). A bridge that does not send `save` gets the behaviour of before.
 
 `new` may carry `labels`: at most 8, each 1 to 32 characters of `a-z`,
 `0-9`, `.`, `_` and `-` (another is a `usage` error). They are saved with

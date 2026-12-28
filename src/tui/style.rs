@@ -1,4 +1,4 @@
-//! Styles and symbols: the themes of `spec/config.md`, "Themes" (`terminal`
+//! Styles and symbols: the themes of `spec/config-tui.md`, "Themes" (`terminal`
 //! on the terminal's 16 colours, `dark` and `light` on 256, custom themes over
 //! one of them), `NO_COLOR`, Unicode or ASCII.
 

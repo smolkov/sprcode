@@ -40,3 +40,6 @@
 {"id":49,"request":{"command":"undo_plan","session":"s","turns":2},"type":"request"}
 {"id":50,"request":{"command":"undo_apply","plan":"u2-1","session":"s"},"type":"request"}
 {"id":51,"request":{"command":"compact","hint":"keep the parser plan","session":"s"},"type":"request"}
+{"id":53,"request":{"command":"permissions","session":"s"},"type":"request"}
+{"id":54,"request":{"command":"remove_saved_rule","rule":"run_command(cargo test)","scope":"workspace","session":"s"},"type":"request"}
+{"id":55,"request":{"answer":{"choice":"allow_always","rules":["run_command(cargo test)"],"save":"workspace"},"command":"answer","question":"q1","session":"s"},"type":"request"}

@@ -248,6 +248,9 @@ impl Run {
         if let Some(state) = ctx.paths.state.as_deref() {
             permissions.deny_state(state);
         }
+        if let Some(file) = crate::permissions::saved::file_for(&config.user_file) {
+            permissions.deny_saved_file(&file);
+        }
         let children = crate::child::Children::from_config(
             &config,
             options.env.home.as_deref(),
@@ -263,6 +266,11 @@ impl Run {
         }
         // No provider keys for commands; maybe the sandbox (RFC 0035).
         workspace = workspace.with_children(children);
+        let saved = Arc::new(crate::permissions::SavedRules::for_session(
+            &config.user_file,
+            &permissions,
+            &workspace,
+        ));
         let place = workspace.tilde(workspace.root());
         let root = workspace.root().to_path_buf();
         let unicode = unicode(config.tui.symbols, ctx.startup.getenv());
@@ -308,6 +316,8 @@ impl Run {
                     permissions: Arc::new(permissions),
                     session: Arc::new(SessionRules::default()),
                     workspace: Arc::new(workspace),
+                    saved,
+                    saved_rules: Arc::default(),
                     lsp: Some(Arc::new(LspEnv::new(
                         Pool::new(),
                         &config.lsp,

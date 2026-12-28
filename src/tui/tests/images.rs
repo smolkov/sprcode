@@ -219,7 +219,8 @@ fn a_question_shows_its_hidden_characters_and_answers_with_the_original() {
     assert_eq!(
         answer_of(&effects),
         Answer::AllowAlways {
-            rules: vec!["edit_file(src/\u{202e}sr.esrap)".to_owned()]
+            rules: vec!["edit_file(src/\u{202e}sr.esrap)".to_owned()],
+            save: None,
         }
     );
 }

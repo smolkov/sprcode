@@ -136,7 +136,18 @@ run_command: cargo build && ./deploy.sh staging
   1  run_command(./deploy.sh staging)
   2  run_command(./deploy.sh)
 rule [1]>
+  1  this session
+  2  this workspace: later sessions in ~/ws/rust/sprcode will not ask
+  3  everywhere: later sessions in every workspace will not ask
+for [1]>
 ```
+
+- After the rule comes its scope (RFC 0064; see
+  [`config-permissions.md`](config-permissions.md), "Saved rules"), when it may be saved: `Enter` or `1` keeps it for this
+  session, `2` saves it for the workspace, `3` for every workspace. Scopes
+  the rule cannot have are left out (`everywhere` for a path rule); for a
+  rule too wide to save there is no scope question. A wrong number asks
+  again. `sprcode run` asks the same way.
 
 - Diffs are shown in full, with colour when standard output is a terminal
   and `NO_COLOR` is not set, highlighted as under "Syntax highlighting"
@@ -212,7 +223,7 @@ session names.
 | `CHOICE` | Answer |
 |----------|--------|
 | `allow` | Allow once. |
-| `always RULE` | Allow and add `RULE` to the session; must be a rule the server accepts for this call. The words after `always` are joined with spaces. |
+| `always RULE` | Allow and add `RULE` to the session; must be a rule the server accepts for this call. The words after `always` are joined with spaces. With `--save workspace` or `--save everywhere` the rule is saved for later sessions instead (RFC 0064): `sprcode chat NAME always --save workspace 'run_command(cargo test)'`. |
 | `deny [MESSAGE...]` | Deny, with an optional message for the model. |
 | `cancel` | Deny and cancel the turn. |
 | `continue`, `stop` | Answer a limit question. |
@@ -228,8 +239,9 @@ session names.
 | `--list` | List open questions and exit. |
 | `--json` | With `--list`: print JSON. |
 | `--id ID` | Answer only if `ID` is still the open question; protects a script from answering a newer question it has not seen. |
+| `--save SCOPE` | With `always RULE`: save the rule for `workspace` or `everywhere` (RFC 0064). With another choice or form it is an error (`2`). |
 
 Exit codes: `1` if the session has no open question, the id does not match,
 the choice does not fit the question, or it was already answered; the
 message says which. `2` for a choice that lacks or has extra words, and
-for `--id` without `NAME CHOICE`.
+for `--id` without `NAME CHOICE`, and for `--save` without `always`.

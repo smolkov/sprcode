@@ -24,6 +24,8 @@
 # Setup
 
 - [Configuration](config.md)
+  - [Permissions](config-permissions.md)
+  - [TUI settings and themes](config-tui.md)
 - [Providers](providers.md)
 
 # Agent

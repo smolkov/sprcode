@@ -5,7 +5,7 @@ The settings box, the theme list and how the TUI looks. Part of the [TUI](tui.md
 ## Settings
 
 `/settings` shows the `[tui]` keys of the user file
-([`config.md`](config.md), "TUI") on the whole screen, all rows but the
+([`config-tui.md`](config-tui.md)) on the whole screen, all rows but the
 two footer rows (RFC 0024); the conversation and the input are not drawn
 while it is open, and the input's text is kept:
 
@@ -75,7 +75,7 @@ picker.
 
 ## Theme list
 
-`/theme` opens a list of all themes ([`config.md`](config.md), "Themes"):
+`/theme` opens a list of all themes ([`config-tui.md`](config-tui.md), "Themes"):
 
 ```
 ┌ Theme ───────────────────────────────────────────────────────────────────────┐
@@ -130,8 +130,7 @@ picker.
 - Colours come from the theme set in `tui.theme`: `terminal` (default, the
   terminal's 16-colour palette, so it follows the terminal's own theme),
   the built-in `dark` and `light`, or a custom theme. `NO_COLOR` turns
-  colours off. Themes and all other TUI settings: [`config.md`](config.md),
-  "TUI".
+  colours off. Themes and all other TUI settings: [`config-tui.md`](config-tui.md).
 - Unicode symbols (`✓ ✗ ▸ ▾ ●`) fall back to ASCII (`+ x > v *`) when the
   locale is not UTF-8, or always with `tui.symbols = "ascii"`.
 - Resizing the terminal re-wraps all text; no content is lost.
@@ -161,7 +160,7 @@ standard output are not highlighted.
   changed lines also get a tint of their diff colour behind them. A file of
   no known language keeps whole lines in the diff colours.
 - **Colours** come from the syntax theme the theme's `code` key names
-  ([`config.md`](config.md), "Themes"). Without one: `ansi` for `terminal`,
+  ([`config-tui.md`](config-tui.md), "Themes"). Without one: `ansi` for `terminal`,
   `base16-ocean.dark` for `dark`, `InspiredGitHub` for `light`. The bundled
   themes use the syntax colours of the same scheme: `atom-one-dark`, `nord`,
   `gruvbox-dark`, `emacs`, `flexoki-dark`, `flexoki-light`,

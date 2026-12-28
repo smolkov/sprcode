@@ -318,7 +318,7 @@ fn kill_asks_first() {
 
 #[test]
 fn later_commands_say_so() {
-    for name in ["clear", "permissions", "commit"] {
+    for name in ["clear", "commit"] {
         let mut app = app();
         assert!(requests(&command(&mut app, &format!("/{name}"))).is_empty());
         assert_eq!(

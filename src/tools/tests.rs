@@ -56,6 +56,8 @@ impl Fixture {
             jobs: Arc::default(),
             record: Default::default(),
             images: None,
+            saved: Arc::default(),
+            saved_rules: Arc::default(),
         };
         Fixture { tmp, env }
     }

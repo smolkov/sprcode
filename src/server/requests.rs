@@ -348,6 +348,11 @@ impl Shared {
         let provider = (self.providers)(provider_config)
             .map_err(|e| ErrorReply::failed(format!("provider {}: {e}", provider_config.name)))?;
         let (permissions, mut ws) = self.place(&config, id, store, workspace)?;
+        let saved = Arc::new(crate::permissions::SavedRules::for_session(
+            &config.user_file,
+            &permissions,
+            &ws,
+        ));
         let snapshots = store.map(|store| {
             let scratch = ws.scratch().map(|s| resolve_path(&s.path()));
             Arc::new(Snapshots::new(store.dir(), scratch))
@@ -392,6 +397,8 @@ impl Shared {
                 permissions: Arc::new(permissions),
                 session: Arc::new(SessionRules::default()),
                 workspace: Arc::new(ws),
+                saved,
+                saved_rules: Arc::default(),
                 lsp: Some(Arc::new(LspEnv::new(
                     self.lsp.clone(),
                     &config.lsp,
@@ -424,6 +431,9 @@ impl Shared {
         let mut permissions = config.permissions.clone();
         if let Some(state) = self.sessions_dir.parent() {
             permissions.deny_state(state);
+        }
+        if let Some(file) = crate::permissions::saved::file_for(&config.user_file) {
+            permissions.deny_saved_file(&file);
         }
         let mut ws = Workspace::new(
             workspace,
@@ -474,6 +484,7 @@ impl Shared {
             permissions: &permissions,
             session: &session,
             workspace: &ws,
+            saved: &[],
         };
         pending.put_back(store.dir(), &snapshots, &checker);
         store
@@ -762,6 +773,52 @@ impl Shared {
         Ok(Payload::Instructions { text, files })
     }
 
+    /// The rules in effect for a session (RFC 0064); a saved one is
+    /// resumed.
+    async fn permissions(self: &Arc<Self>, name: &str) -> Reply {
+        let handle = self.running(name, None).await?;
+        let env = handle.rules().await.ok_or_else(session::gone)?;
+        let info = tokio::task::spawn_blocking(move || crate::permissions::listing::info(&env))
+            .await
+            .map_err(|e| ErrorReply::failed(format!("cannot list the rules: {e}")))?;
+        Ok(Payload::Permissions(Box::new(info)))
+    }
+
+    /// Removes a saved rule of a session's workspace, or the one for every
+    /// workspace (RFC 0064); answered with the rules then in effect.
+    async fn remove_saved_rule(
+        self: &Arc<Self>,
+        name: &str,
+        rule: String,
+        scope: crate::permissions::Scope,
+    ) -> Reply {
+        let handle = self.running(name, None).await?;
+        let env = handle.rules().await.ok_or_else(session::gone)?;
+        let info = tokio::task::spawn_blocking(move || {
+            let Some(file) = env.saved.file() else {
+                return Err(ErrorReply::usage(
+                    "saved rules are off here (permissions.saved = false)",
+                ));
+            };
+            let workspace = match scope {
+                crate::permissions::Scope::Workspace => Some(env.saved.workspace()),
+                crate::permissions::Scope::Everywhere => None,
+            };
+            let removed = crate::permissions::saved::remove(file, &rule, workspace)
+                .map_err(ErrorReply::failed)?;
+            if removed == 0 {
+                return Err(ErrorReply::usage(format!(
+                    "no saved rule `{rule}` for {}",
+                    scope.label()
+                )));
+            }
+            Ok(crate::permissions::listing::info(&env))
+        })
+        .await
+        .map_err(|e| ErrorReply::failed(format!("cannot remove the rule: {e}")))??;
+        Ok(Payload::Permissions(Box::new(info)))
+    }
+
     async fn session_status(&self, name: &str) -> Reply {
         let (id, found) = self.find(name)?;
         let (store, saved) = {
@@ -1027,6 +1084,12 @@ impl Conn {
                 shared.background(&session, id.as_deref(), full).await
             }
             Request::Instructions { session } => shared.instructions(&session).await,
+            Request::Permissions { session } => shared.permissions(&session).await,
+            Request::RemoveSavedRule {
+                session,
+                rule,
+                scope,
+            } => shared.remove_saved_rule(&session, rule, scope).await,
             Request::Rename { session, name } => self.rename(&session, name),
             Request::Detach { session } => shared.find(&session).map(|(id, found)| {
                 if let Found::Running(handle) = found {

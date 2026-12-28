@@ -169,8 +169,9 @@ Milestones and their order: the "Next milestones" part below.
       `Enter`, `Esc`; one table for the list and `/help` (RFC 0004).
 - [x] Argument completion: `/model` offers models, `/attach` session names
       (RFC 0005).
-- [ ] Commands marked `later version`: `/clear`, `/permissions`, `/commit`.
-      `/permissions` and saved "always" answers: RFC 0064, draft.
+- [ ] Commands marked `later version`: `/clear`, `/commit`.
+- [x] `/permissions` box, saved "always" answers (`permissions.toml`),
+      `sprcode permissions`, `sprcode chat --save` (RFC 0064).
       Each box they open keeps the rule that a box has a command.
 
 ## Session switching

@@ -19,6 +19,7 @@ mod lsp;
 mod markdown;
 mod picker;
 mod prompt;
+mod rules;
 mod selection;
 mod sessions;
 mod settings;

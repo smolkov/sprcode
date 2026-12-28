@@ -51,7 +51,8 @@ fn a_and_tab_send_the_widened_proposal() {
     assert_eq!(
         answer_of(&effects),
         Answer::AllowAlways {
-            rules: vec!["edit_file(src/**)".into()]
+            rules: vec!["edit_file(src/**)".into()],
+            save: None,
         }
     );
 }

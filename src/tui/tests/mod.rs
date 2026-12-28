@@ -358,6 +358,7 @@ mod keys;
 mod mcp;
 mod models;
 mod prompts;
+mod rules;
 mod session_row;
 mod sessions;
 mod settings;

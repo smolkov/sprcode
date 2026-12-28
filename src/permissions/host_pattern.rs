@@ -1,4 +1,4 @@
-//! Host patterns of `fetch_url` (see `spec/config.md`, "Host patterns";
+//! Host patterns of `fetch_url` (see `spec/config-permissions.md`, "Host patterns";
 //! RFC 0046): `docs.rs`, `*.github.com`, `127.0.0.1`, `[::1]`.
 
 use std::fmt;

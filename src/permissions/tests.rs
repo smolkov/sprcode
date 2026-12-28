@@ -91,6 +91,7 @@ impl Fixture {
             permissions: &self.perms,
             session: &self.session,
             workspace: &self.workspace,
+            saved: &[],
         }
     }
 

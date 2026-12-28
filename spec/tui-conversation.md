@@ -47,7 +47,7 @@ Tool calls are collapsed (`▸`) by default and expanded (`▾`) while they wait
 for permission. Long outputs are cut to `tui.tool_output_lines` lines (default
 20) in the view, with a "… N more lines" marker; the full text stays
 available in the expanded entry and the [details view](#details-view). See
-[`config.md`](config.md), "TUI".
+[`config-tui.md`](config-tui.md).
 
 The body of an open call (preview, details, live output, error) is
 indented by two columns and has two cells of padding before its text, so
@@ -264,7 +264,7 @@ it is there again after an attach or a resume.
   answer when the selected entry has none. **`/copy`** and **`Ctrl-Y`** copy
   the last answer, `/copy N` the answer N back, `/copy code` its last code
   block.
-- **The clipboard:** `tui.clipboard` ([`config.md`](config.md), "TUI").
+- **The clipboard:** `tui.clipboard` ([`config-tui.md`](config-tui.md)).
   `auto` writes the terminal's OSC 52 sequence (which works over SSH; in tmux
   it needs `set-clipboard on`) and, when the session is local (neither
   `SSH_TTY` nor `SSH_CONNECTION` is set), also gives the text to `wl-copy`

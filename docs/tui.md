@@ -92,7 +92,7 @@ A tool call that needs permission opens a prompt:
 | Key | Answer |
 |-----|--------|
 | `y` | Yes, this time. |
-| `a` | Always. `Tab` widens the rule, `Enter` confirms. |
+| `a` | Always. `Tab` widens the rule, `←` / `→` choose this session, this workspace or everywhere ([saved answers](security.md#saved-answers)), `Enter` confirms. |
 | `n` | No. |
 | `e` | No, with a message to the model. |
 | `Esc` | No, and cancel the turn. |
@@ -147,6 +147,7 @@ starts with `/` is written `//…`.
 | `/help` | Help. |
 | `/status [NAME]` | This session, or another one (see [Status and statistics](#status-and-statistics)). |
 | `/stats [7d\|30d\|all]` | Statistics over all sessions. |
+| `/permissions` | The rules in effect and where they come from; `Delete` removes a [saved answer](security.md#saved-answers). |
 | `/lsp`, `/mcp` | The [language servers](extending.md#language-servers) / [MCP servers](extending.md#mcp-servers): `r` restart, `k` stop. |
 | `/settings` | Change the `[tui]` settings. |
 | `/theme [NAME]` | Choose a theme. |

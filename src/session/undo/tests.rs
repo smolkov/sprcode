@@ -37,6 +37,8 @@ impl Fx {
             lsp: None,
             jobs: Arc::default(),
             images: None,
+            saved: Arc::default(),
+            saved_rules: Arc::default(),
             record: Recording::new(store.clone()),
         };
         Fx {

@@ -187,6 +187,7 @@ fn events_round_trip() {
                 connection: None,
                 answer: Answer::AllowAlways {
                     rules: vec!["run_command(ls)".into()],
+                    save: None,
                 },
                 by: "sprcode chat".into(),
             },

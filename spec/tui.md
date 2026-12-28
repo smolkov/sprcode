@@ -105,7 +105,7 @@ The parts of the session row (RFC 0052), from left to right, split by `·`
   `:` come before it, in the same colour: `root:~/ws/project`. The name is
   cleaned of escape sequences and control characters and cut at 16 cells
   with `…`; nothing is shown when the server does not name its user, and
-  with `[tui] user = false` ([`config.md`](config.md), "TUI").
+  with `[tui] user = false` ([`config-tui.md`](config-tui.md)).
 - The git state of the workspace (see [Git in the session row](#git-in-the-session-row)).
 - The session's agent (`build` too, in the agent's `color` when it has
   one; see [`agents.md`](agents.md)).
@@ -153,7 +153,7 @@ for the session's workspace (RFC 0050; see
 - A branch name comes from the repository: escape sequences and control
   characters are removed, and a name longer than 32 cells is cut with `…`.
 - Nothing is shown outside a repository, when the state cannot be read, and
-  with `[tui] git = false` ([`config.md`](config.md), "TUI").
+  with `[tui] git = false` ([`config-tui.md`](config-tui.md)).
 
 The TUI takes it from the `list` it asks for every 2 s; the server reads it
 again after the session's tool calls that may change files, at the end of a
@@ -249,7 +249,7 @@ summary line, inside the open group, changes its view.
 Mouse wheel scrolls the conversation (over a question from the model, the
 question), a drag selects text and copies it (see
 [Copy](tui-conversation.md#copy)). Mouse capture can be turned off with `tui.mouse = false` so
-the terminal's own text selection works (see [`config.md`](config.md), "TUI");
+the terminal's own text selection works (see [`config-tui.md`](config-tui.md));
 with it on, `Shift`-drag uses the terminal's selection in most terminals.
 
 With the focus on the conversation, the footer says `Enter expand ─ o open`

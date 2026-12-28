@@ -177,6 +177,10 @@ pub enum Answer {
     /// `run_command(cargo test)`.
     AllowAlways {
         rules: Vec<String>,
+        /// Keep the rules for later sessions (RFC 0064); left out: this
+        /// session only.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        save: Option<crate::permissions::Scope>,
     },
     Deny,
     DenyMessage {

@@ -77,7 +77,7 @@ image is not sent. A model that does not read images gets the text only.
 - `generate_image` is `ask` by default and in no group: an `edit` rule does
   not allow it, and the scratch directory's built-in rule does not either,
   because the cost, not the file, is the reason to ask. The built-in `deny`
-  rule for `.git` covers it ([`config.md`](config.md), "Built-in rules").
+  rule for `.git` covers it ([`config-permissions.md`](config-permissions.md), "Built-in rules").
 - `a` ("always") proposes `generate_image(PATH)`, then
   `generate_image(DIR/**)` and wider, never `edit(…)`.
 - The question shows the model, the type and size, the count, the

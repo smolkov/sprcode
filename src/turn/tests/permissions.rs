@@ -139,10 +139,12 @@ async fn allow_always_applies_to_later_calls() {
         Answer::Continue,
         Answer::AllowAlways {
             rules: vec!["run_command(false)".into()],
+            save: None,
         },
         Answer::DenyMessage { text: "  ".into() },
         Answer::AllowAlways {
             rules: vec!["run_command(true)".into()],
+            save: None,
         },
     ]);
     let (end, events) = f.turn("run", &asker).await;
@@ -233,7 +235,8 @@ async fn question_text_and_events_as_json() {
     assert_eq!(
         answer,
         Answer::AllowAlways {
-            rules: vec!["edit(src/**)".into()]
+            rules: vec!["edit(src/**)".into()],
+            save: None,
         }
     );
 }

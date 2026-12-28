@@ -49,7 +49,7 @@ Statements marked **(assumption)** need a decision from the user.
 | Tools | The tools: arguments, execution, results, question details. | Permissions (per-entry checks), file system, `sh`, LSP | [`tools.md`](tools.md) |
 | LSP | Language server processes: the pool, one process per server and root, shared by sessions; JSON-RPC over standard input and output; files in sync; diagnostics. | Config | [`config.md`](config.md), "LSP"; [`tools-lsp.md`](tools-lsp.md), "lsp" |
 | MCP | MCP server processes (RFC 0057): the pool, one process per server and workspace, shared by its sessions; JSON-RPC over lines on standard input and output; the handshake, tools, calls and cancellation. | Config, the LSP JSON-RPC connection | [`config.md`](config.md), "MCP"; [`tools-mcp.md`](tools-mcp.md) |
-| Permissions | Rule matching, path resolution, command splitting, the decision and its reason. | Config | [`config.md`](config.md), "Permissions" |
+| Permissions | Rule matching, path resolution, command splitting, the decision and its reason. | Config | [`config-permissions.md`](config-permissions.md) |
 | Context | Project instructions (`src/context/`); history size and truncation planned. | Config, permissions | [`context.md`](context.md) (partly) |
 | Events | Session events and questions, as the loop emits them and sessions, the protocol and clients pass them on. | Tools (question details) | [`agent-loop.md`](agent-loop.md), "Events"; [`sessions.md`](sessions.md), "Questions" |
 | Agent loop | One turn (`src/turn/`, `Runner`): requests, streaming, tool calls, limits, cancellation, questions. | Provider, tools, permissions, context, events | [`agent-loop.md`](agent-loop.md) |
@@ -161,7 +161,7 @@ sprcode/
 │   │   ├── anthropic.rs        adapter `anthropic`
 │   │   ├── openai.rs           adapter `openai-compatible`
 │   │   └── fake.rs             scripted provider for tests
-│   ├── permissions/            Permissions (config.md, "Permissions")
+│   ├── permissions/            Permissions (config-permissions.md)
 │   │   ├── mod.rs              exports
 │   │   ├── check.rs            checking order, decisions and reasons
 │   │   ├── workspace.rs        workspace, extra dirs, resolving paths

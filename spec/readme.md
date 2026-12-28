@@ -97,8 +97,8 @@ mode, and output that is not a terminal, use plain text instead.
   per-tool defaults and `allow`/`ask`/`deny` rules in the configuration.
   By default reading inside the workspace is allowed; writing files and
   running commands ask the user, showing the diff or the command. Access
-  outside the workspace is denied. Details: [`config.md`](config.md),
-  "Permissions".
+  outside the workspace is denied. Details:
+  [`config-permissions.md`](config-permissions.md).
 - **Configuration:** read from `~/.config/sprcode/config.toml`, then
   `<workspace>/.sprcode/config.toml`, then environment variables, then
   command-line options; later sources win. All providers and models are
@@ -148,7 +148,9 @@ When a spec file is added, renamed or removed, update this table and
 | [`tui-settings.md`](tui-settings.md) | draft | TUI: the settings box, the theme list, appearance and syntax highlighting. |
 | [`sessions.md`](sessions.md) | draft | Server, several sessions, attach/detach, session commands. |
 | [`commit.md`](commit.md) | draft | Commit messages: `sprcode commit` (staged changes, the agent file's rules, prints to stdout) and the TUI `/commit`. |
-| [`config.md`](config.md) | draft | Config files, precedence, providers and models, tool permissions, TUI settings and themes, validation, reloading. |
+| [`config.md`](config.md) | draft | Config files, precedence, providers and models, limits, sandbox, secrets, language and MCP servers, skills, agents, writing the user file, validation, reloading. |
+| [`config-permissions.md`](config-permissions.md) | draft | Permissions: tool defaults and groups, rules and patterns, checking order, built-in rules, extra directories, session and saved rules, project files. |
+| [`config-tui.md`](config-tui.md) | draft | `[tui]` settings, themes and theme files. |
 | [`agents.md`](agents.md) | draft | Agents: OpenCode's agent files, where they are found, the built-in `build` and `plan`, their permissions and trust. |
 | [`agent-loop.md`](agent-loop.md) | draft | One turn: requests, system prompt, streaming, tool calls in order, limits, cancellation, errors, events. |
 | [`tools.md`](tools.md) | draft | The tools and the rules for all of them: paths, text files, result size, permissions, questions, denied calls. |
@@ -172,8 +174,11 @@ coding agent working on this repository).
    types to support first ([`config.md`](config.md))?
 2. **First version:** which of interactive mode (TUI) and one-shot mode come
    first?
-3. **Permissions:** should "always allow" answers from the TUI be saveable
-   to the user configuration?
+3. ~~**Permissions:** should "always allow" answers from the TUI be saveable
+   to the user configuration?~~ Yes, for this workspace or for every
+   workspace, but not into the user file: into `permissions.toml` next to
+   it, which only `sprcode` writes; "this session" stays the default
+   (RFC 0064, [`config-permissions.md`](config-permissions.md), "Saved rules").
 4. **Platforms:** decided in RFC 0020: Linux (static musl builds for x86_64
    and aarch64) and macOS (x86_64, aarch64). Not Windows: `sprcode` uses Unix
    sockets, process groups and signals.

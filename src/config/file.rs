@@ -204,6 +204,9 @@ pub struct PermissionsFile {
     pub extra_dirs: Option<Spanned<Vec<Spanned<toml::Value>>>>,
     /// Paths the built-in rules do not deny (user file only).
     pub builtin_except: Option<Spanned<Vec<Spanned<String>>>>,
+    /// `false`: saved "always" answers are neither read nor offered (RFC
+    /// 0064); a project file may only set `false`.
+    pub saved: Option<Spanned<bool>>,
 }
 
 /// `[permissions.allow]` and the like: tool or group → patterns.

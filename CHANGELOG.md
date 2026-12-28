@@ -7,6 +7,22 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- An "always" answer can be saved: after `a`, `←` / `→` choose this session
+  (the default), this workspace or everywhere, and later sessions there do
+  not ask. Rules that would allow any command or program are not saved;
+  paths only for a workspace. Saved rules live in `permissions.toml` next to
+  `config.toml`, which only `sprcode` writes; your `deny` and `ask` rules
+  still win. `/permissions` shows every rule in effect with its source and
+  removes saved ones (`Delete`); `sprcode permissions [--all] [--json]` and
+  `sprcode permissions remove RULE [--everywhere]` do the same on the
+  command line, and `sprcode chat NAME always --save workspace RULE` saves
+  from a script. `[permissions] saved = false` turns it off. Protocol
+  version 24, feature `saved_rules`.
+- The sandbox keeps `~/.ssh`, the config and state directories and the
+  other hidden places hidden when the workspace holds them, as when it is
+  the home directory; before, they were readable and writable there. It
+  also hides the config directory in use with `$XDG_CONFIG_HOME` or
+  `--config`, not only `~/.config/sprcode`.
 - Long conversations no longer fail at the model's context window: near it
   (at 80 %, `[history] compact_at`), and once after a request that is too
   long, the model writes a summary of the work so far, which is sent from

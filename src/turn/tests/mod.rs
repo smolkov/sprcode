@@ -14,6 +14,7 @@ mod lsp;
 mod permissions;
 mod report;
 mod requests;
+mod saved;
 mod secrets;
 mod todo;
 mod undo;
@@ -215,6 +216,8 @@ impl Fixture {
                 jobs: Arc::default(),
                 record: Default::default(),
                 images: None,
+                saved: Arc::default(),
+                saved_rules: Arc::default(),
             },
             system,
             instructions: None,

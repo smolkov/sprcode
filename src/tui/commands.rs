@@ -58,10 +58,7 @@ pub const COMMANDS: &[Command] = &[
         command("model", "Change or choose the model; --default saves it"),
         "[PROVIDER/MODEL]",
     ),
-    later(command(
-        "permissions",
-        "Show the permission rules in effect",
-    )),
+    command("permissions", "Show the rules in effect; remove saved ones"),
     command("sessions", "Open the session list"),
     optional(
         command("new", "Start a new session, choose its model"),

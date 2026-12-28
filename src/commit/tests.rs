@@ -186,6 +186,7 @@ fn nothing_staged() {
         permissions: &perms,
         session: &session,
         workspace: &workspace,
+        saved: &[],
     };
     let err = prepare(&repo, Scope::Staged, &checker, None).unwrap_err();
     assert_eq!(
@@ -301,6 +302,7 @@ fn message(r: &TestRepo, config: &str, hint: Option<&str>) -> Prepared {
         permissions: &perms,
         session: &session,
         workspace: &workspace,
+        saved: &[],
     };
     prepare(&r.open().unwrap(), Scope::Staged, &checker, hint).unwrap()
 }

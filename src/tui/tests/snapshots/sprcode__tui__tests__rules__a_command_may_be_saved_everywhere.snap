@@ -1,0 +1,28 @@
+---
+source: src/tui/tests/rules.rs
+expression: text
+---
+▾ edit                                                                     ? ask
+  @@ -1,1 +1,1 @@                                                               
+  -for i in 0..lines.len() - 1 {                                                
+  +for i in 0..lines.len() {                                                    
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+────────────────────────────────────────────────────────────────────────────────
+Always allow: run_command(cargo test parse)                                     
+For:  this session   this workspace  ‹everywhere›                               
+later sessions in every workspace will not ask                                  
+(1/4)  [Tab] wider  [←/→] change  [Enter] confirm  [Esc] back                   
+────────────────────────────────────────────────────────────────────────────────
+>                                                                               
+────────────────────────────────────────────────────────────────────────────────
+  asking · /help · Ctrl-D detach                                                
+  ~/ws/project · build · anthropic/sonnet · session 1/1 · 0/200k 0%

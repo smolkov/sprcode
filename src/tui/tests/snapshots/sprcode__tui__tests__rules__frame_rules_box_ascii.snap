@@ -1,0 +1,28 @@
+---
+source: src/tui/tests/rules.rs
+expression: text
+---
+                                                                                
+                                                                                
+                                                                                
+-- Permissions for "project" ---------------------------------------------------
+Filter:                                                                         
+                                                                                
+deny                                                                            
+> read(.env*) except .env.example   config.toml:12                              
+  edit(.git, .git/**)               built-in                                    
+ask                                                                             
+  run_command(git push)             agent plan                                  
+allow                                                                           
+  edit_file(src/**)                 session                                     
+  run_command(cargo test)           saved (workspace)  2026-12-19               
+  fetch_url(docs.rs)                saved (everywhere)  2026-12-20              
+defaults                                                                        
+  read_file                         allow                                       
+  edit_file                         ask                                         
+in /home/u/.config/sprcode/config.toml                                          
+2 deny - 1 ask - 3 allow - ! saved permission rules are not used: version 2     
+Up/Down select - Delete remove saved rule - Esc close                           
+--------------------------------------------------------------------------------
+  idle - /help - Ctrl-D detach                                                  
+  ~/ws/project - build - anthropic/sonnet - session 1/1 - 0/200k 0%

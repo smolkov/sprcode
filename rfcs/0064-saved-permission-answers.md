@@ -1,10 +1,14 @@
 # Saved permission answers
 
 - RFC: 0064
-- Status: draft
-- Milestone: none yet; `/permissions` is in `todo.md`, "Command list"
-- Spec: [`config.md`](../spec/config.md), "Permissions", "Session rules";
+- Status: done
+- Milestone: none; `/permissions` was in `todo.md`, "Command list"
+- Spec: [`config.md`](../spec/config.md), "Permissions", "Saved rules";
   [`sessions.md`](../spec/sessions.md), "Answers";
+  [`protocol.md`](../spec/protocol.md); [`command.md`](../spec/command.md),
+  "sprcode permissions"; [`command-chat.md`](../spec/command-chat.md);
+  [`tui-questions.md`](../spec/tui-questions.md);
+  [`tui-boxes.md`](../spec/tui-boxes.md), "Permissions";
   [`security.md`](../spec/security.md);
   [`readme.md`](../spec/readme.md), open question 3
 
@@ -72,8 +76,8 @@ the session only, and the notice says why.
 
 ### The file
 
-`$XDG_STATE_HOME/sprcode/permissions.toml` (`~/.local/state/sprcode/`),
-mode `0600`:
+`permissions.toml` next to the user file: `$XDG_CONFIG_HOME/sprcode/`
+(`~/.config/sprcode/`), or the directory of `--config FILE`. Mode `0600`:
 
 ```toml
 # Written by sprcode; see "sprcode permissions".
@@ -85,8 +89,10 @@ workspace = "/home/user/ws/rust/sprcode"   # left out: every workspace
 added     = "2026-12-19"
 ```
 
-- It is not `config.toml`: that file is the user's own writing, has no
-  scope per workspace, and is often shared between machines as a dotfile.
+- It is not `config.toml`: that file is the user's own writing and has no
+  scope per workspace. It sits next to it so it is easy to find; a user who
+  shares the config directory as a dotfile leaves it out (it names local
+  paths).
 - `workspace` is the resolved path and must be equal. Directories below it
   and other worktrees of the repository do not count.
 - **Reading:** a regular file (no link) of the user, not writable by others,
@@ -132,8 +138,8 @@ script form is `sprcode chat NAME always --save workspace RULE`.
 `/permissions` opens a box with the rules in effect for the session, in the
 order they win: `deny`, `ask`, `allow`, then the tool defaults. Each has its
 source: file and line, agent, session, saved with its date, built-in. Typing
-filters. `d` on a saved rule removes it after a confirmation; others name
-the file to change.
+filters. `Delete` on a saved rule removes it after a confirmation; others
+name the file to change.
 
 ```
 sprcode permissions [DIR] [--all] [--json]       saved rules for DIR, or all
@@ -164,7 +170,7 @@ The checklist of `security.md`:
    without the user editing a file.
 3. **The file itself:** a new built-in `deny` rule for the `edit` group and
    `generate_image` protects it, for a workspace that contains it (the home
-   directory). In the sandbox the state directory is empty. Without the
+   directory). In the sandbox `~/.config/sprcode` is empty. Without the
    sandbox an allowed command can write it, as it can the user file today.
 4. **Output to a terminal:** rules are shown with hidden characters visible,
    as in questions.
@@ -190,14 +196,14 @@ repository put at the same path gets the rules of the old one.
 ## Implementation plan
 
 1. **The rules box and request**
-   - Status: todo
+   - Status: done
    - Files: `src/protocol/`, `src/server/requests.rs`, `src/permissions/`,
      `src/tui/`
    - Result: `/permissions` shows what is in effect. Useful without the rest.
    - Tests: order and sources with user, project, agent, session and
      built-in rules; frame snapshots.
 2. **The file**
-   - Status: todo
+   - Status: done
    - Files: `src/permissions/saved.rs` (new), `src/permissions/check.rs`,
      `src/config/permissions.rs`
    - Result: saved rules are read and checked; `saved = false`; the built-in
@@ -207,7 +213,7 @@ repository put at the same path gets the rules of the old one.
      a change seen at the next call; a project file with `saved = true`; a
      write into the file from a workspace that contains it.
 3. **Saving an answer**
-   - Status: todo
+   - Status: done
    - Files: `src/tools/mod.rs`, `src/turn/calls.rs`, `src/tui/prompt.rs`,
      `src/text/dialog.rs`, `src/command/chat/`
    - Result: the scope in the TUI, `sprcode chat` and `sprcode run`.
@@ -215,12 +221,12 @@ repository put at the same path gets the rules of the old one.
      once; a file that cannot be written; another running session stops
      asking; an import saves nothing; `tests/protocol/v1/` lines.
 4. **Removing**
-   - Status: todo
+   - Status: done
    - Files: `src/command/permissions.rs` (new), `src/cli.rs`, `src/tui/`
-   - Result: `d` in the box, `sprcode permissions` and `remove`.
+   - Result: `Delete` in the box, `sprcode permissions` and `remove`.
    - Tests: a running session asks again after a removal; JSON output.
 5. **Docs and security review**
-   - Status: todo
+   - Status: done
    - Files: the spec files above, `readme.md`, `CHANGELOG.md`, `todo.md`
    - Result: the specification says what is built; the change is checked
      with the `security-engineer` skill.
@@ -242,6 +248,32 @@ repository put at the same path gets the rules of the old one.
   and asks again after every edit.
 
 ## Open questions
+
+Answered before it was built:
+
+1. Both scopes: `workspace` and `everywhere`.
+2. The config directory, next to the user file (not the state directory).
+3. Too wide rules stop the user: the question stays open.
+4. Saved rules hold in `sprcode run --no-ask`.
+5. Bridge clients may save rules.
+
+Decided when building: with `--config FILE` the file is in the directory
+of FILE; `added` is the date in UTC, as the other dates `sprcode` keeps; a
+reading error is shown once per session and again when the file changes;
+`Delete`, not `d`, removes in the box, because letters edit its filter;
+the box shows the rules of the session's last turn, so an agent changed
+since counts from its next turn, as for the calls.
+
+The security review of the build (`spec/security.md`, "Findings", RFC
+0064) found four problems, fixed in the same change: `python3 -c`, `env
+python3` and `python3.12` could be saved, so wrappers are looked through,
+versions ignored, and a program with only options after it is too wide;
+the directory of the file must be the user's and not writable by others;
+and two older faults of the sandbox: a workspace that held a hidden place
+(the home directory) bound it again, readable and writable, and the
+directory of a user file outside `~/.config/sprcode` was not hidden.
+
+The original questions:
 
 1. Is `everywhere` wanted at all, or only `workspace` (safer, less to
    build), leaving the rest to the user file?

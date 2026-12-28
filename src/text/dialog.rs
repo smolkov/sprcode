@@ -2,6 +2,7 @@
 //! keys in `sprcode run` and `sprcode chat` (see `spec/command-chat.md`).
 
 use crate::events::{Answer, AskUser, Question, QuestionKind};
+use crate::permissions::{Scope, saved};
 use crate::tools::UserAnswer;
 
 use super::question::{ask_block, has_more};
@@ -22,6 +23,8 @@ enum Stage {
     Choice,
     Message,
     Rule,
+    /// For how long the chosen rules hold (RFC 0064).
+    Scope,
     /// A question from the model: all answered, send them?
     Send,
 }
@@ -34,6 +37,8 @@ pub struct Dialog {
     pager: bool,
     /// Answers so far to a question from the model.
     answers: Vec<UserAnswer>,
+    /// The rules chosen for "always", while their scope is asked.
+    rules: Vec<String>,
 }
 
 impl Dialog {
@@ -44,6 +49,7 @@ impl Dialog {
             stage: Stage::Choice,
             pager,
             answers: Vec::new(),
+            rules: Vec::new(),
         }
     }
 
@@ -58,6 +64,7 @@ impl Dialog {
             Stage::Message => "message> ",
             Stage::Rule if self.proposals().is_empty() => "rule> ",
             Stage::Rule => "rule [1]> ",
+            Stage::Scope => "for [1]> ",
             Stage::Send => "send [y/n]> ",
         }
     }
@@ -98,6 +105,10 @@ impl Dialog {
             Stage::Rule => {
                 self.stage = Stage::Choice;
                 self.rule(line)
+            }
+            Stage::Scope => {
+                self.stage = Stage::Choice;
+                self.scope(line)
             }
             Stage::Send => match line.to_ascii_lowercase().as_str() {
                 "y" | "yes" | "" => Step::Answer(Answer::Reply {
@@ -176,28 +187,66 @@ impl Dialog {
         Step::Again(review(a, &self.answers))
     }
 
-    /// A proposal's number, `Enter` for the first, or a typed rule.
-    fn rule(&self, line: &str) -> Step {
+    /// A proposal's number, `Enter` for the first, or a typed rule; then
+    /// the scope, when the rules may be saved.
+    fn rule(&mut self, line: &str) -> Step {
         let proposals = self.proposals();
-        if line.is_empty() {
-            return match proposals.first() {
-                Some(rules) => Step::Answer(Answer::AllowAlways {
-                    rules: rules.clone(),
-                }),
-                None => Step::Again(String::new()),
-            };
+        let rules = if line.is_empty() {
+            match proposals.first() {
+                Some(rules) => rules.clone(),
+                None => return Step::Again(String::new()),
+            }
+        } else if let Ok(n) = line.parse::<usize>() {
+            match n.checked_sub(1).and_then(|i| proposals.get(i)) {
+                Some(rules) => rules.clone(),
+                None => return Step::Again(format!("  no rule {n}\n")),
+            }
+        } else {
+            vec![line.to_owned()]
+        };
+        let scopes = saved::scopes_for(&rules);
+        if scopes.len() < 2 {
+            return Step::Answer(Answer::AllowAlways { rules, save: None });
         }
-        if let Ok(n) = line.parse::<usize>() {
-            return match n.checked_sub(1).and_then(|i| proposals.get(i)) {
-                Some(rules) => Step::Answer(Answer::AllowAlways {
-                    rules: rules.clone(),
-                }),
-                None => Step::Again(format!("  no rule {n}\n")),
+        let mut list = String::new();
+        for (i, scope) in scopes.iter().enumerate() {
+            let text = match scope {
+                None => "this session".to_owned(),
+                Some(Scope::Workspace) => {
+                    let place = match self.question.session.workspace.as_str() {
+                        "" => "this workspace",
+                        place => place,
+                    };
+                    format!("this workspace: later sessions in {place} will not ask")
+                }
+                Some(Scope::Everywhere) => {
+                    "everywhere: later sessions in every workspace will not ask".to_owned()
+                }
             };
+            list.push_str(&format!("  {}  {text}\n", i + 1));
         }
-        Step::Answer(Answer::AllowAlways {
-            rules: vec![line.to_owned()],
-        })
+        self.rules = rules;
+        self.stage = Stage::Scope;
+        Step::Again(list)
+    }
+
+    /// A scope's number, `Enter` for this session.
+    fn scope(&mut self, line: &str) -> Step {
+        let rules = std::mem::take(&mut self.rules);
+        let scopes = saved::scopes_for(&rules);
+        let index = if line.is_empty() {
+            Some(0)
+        } else {
+            line.parse::<usize>().ok().and_then(|n| n.checked_sub(1))
+        };
+        match index.and_then(|i| scopes.get(i)) {
+            Some(save) => Step::Answer(Answer::AllowAlways { rules, save: *save }),
+            None => {
+                self.rules = rules;
+                self.stage = Stage::Scope;
+                Step::Again(format!("  choose 1–{}\n", scopes.len()))
+            }
+        }
     }
 }
 

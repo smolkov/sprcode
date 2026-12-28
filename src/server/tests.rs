@@ -28,6 +28,7 @@ mod compact;
 mod connection;
 mod git;
 mod mcp;
+mod saved;
 mod undo;
 
 const CONFIG: &str = r#"
@@ -574,6 +575,7 @@ async fn wrong_answers_keep_the_question_open() {
         &q.id,
         Answer::AllowAlways {
             rules: vec!["write_file(b.txt)".into()],
+            save: None,
         },
     )
     .await;
@@ -595,6 +597,7 @@ async fn wrong_answers_keep_the_question_open() {
         &q.id,
         Answer::AllowAlways {
             rules: vec!["write_file(a.txt)".into()],
+            save: None,
         },
     )
     .await
@@ -946,6 +949,7 @@ async fn sessions_survive_a_restart() {
         &q.id,
         Answer::AllowAlways {
             rules: vec!["write_file(a.txt)".into()],
+            save: None,
         },
     )
     .await

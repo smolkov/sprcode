@@ -75,6 +75,7 @@ impl Execute for Commit {
             permissions: &config.permissions,
             session: &session,
             workspace: &workspace,
+            saved: &[],
         };
         let mut prepared = commit::prepare(&repo, self.scope(), &checker, self.hint.as_deref())?;
         // A key about to be committed is not sent to the model (RFC 0030).

@@ -55,11 +55,13 @@ impl Children {
         state: Option<&Path>,
         runtime: &Path,
     ) -> Children {
+        let mut extra = config_places(&config.user_file, home);
+        extra.extend(config.sandbox.hide.iter().cloned());
         Children {
             remove_env: removed_env(config),
             sandbox: config.sandbox.enabled.then(|| Sandbox {
                 network: config.sandbox.network,
-                hide: hidden(home, state, runtime, &config.sandbox.hide),
+                hide: hidden(home, state, runtime, &extra),
             }),
         }
     }
@@ -97,6 +99,26 @@ pub fn removed_env(config: &Config) -> Vec<String> {
     }
     names.retain(|n| !config.keep_env.contains(n));
     names
+}
+
+/// The places of the user file in use, also with `$XDG_CONFIG_HOME` or
+/// `--config`: its directory, with the keys and the saved rules (RFC
+/// 0064). When that directory is the home directory or above it, only the
+/// user file and `permissions.toml`.
+pub fn config_places(user_file: &Path, home: Option<&Path>) -> Vec<PathBuf> {
+    let Some(dir) = user_file
+        .parent()
+        .filter(|dir| dir.is_absolute() && dir.parent().is_some())
+    else {
+        return Vec::new();
+    };
+    if home.is_some_and(|home| home.starts_with(dir)) {
+        return vec![
+            user_file.to_path_buf(),
+            dir.join(crate::permissions::saved::FILE_NAME),
+        ];
+    }
+    vec![dir.to_path_buf()]
 }
 
 /// The built-in hidden places, then `extra`.
@@ -170,9 +192,10 @@ pub fn start_error(children: &Children, error: &std::io::Error) -> Option<String
 }
 
 /// The arguments of `bwrap` before `--`: everything read-only, a private
-/// `/tmp`, the hidden places empty, then the writable directories bound
-/// again (also inside a hidden place, like the scratch directory in the
-/// runtime directory).
+/// `/tmp`, then the hidden places empty and the writable directories bound
+/// again, parents first: a hidden place in a writable directory stays
+/// hidden, a writable directory in a hidden place (the scratch directory
+/// in the runtime directory) stays writable.
 pub fn bwrap_args(sandbox: &Sandbox, cwd: &Path, writable: &Writable) -> Vec<String> {
     let mut args: Vec<String> = [
         "--die-with-parent",
@@ -194,17 +217,28 @@ pub fn bwrap_args(sandbox: &Sandbox, cwd: &Path, writable: &Writable) -> Vec<Str
     if !sandbox.network {
         args.push("--unshare-net".into());
     }
-    for path in &sandbox.hide {
+    // A mount covers what was mounted below it before, so parents come
+    // first: a workspace that holds a hidden place (the home directory)
+    // must not bind it again. At the same depth a hidden place comes
+    // before a writable directory, which stays writable.
+    let mut mounts: Vec<(&Path, bool)> = sandbox
+        .hide
+        .iter()
+        .map(|p| (p.as_path(), false))
+        .chain(writable.dirs.iter().map(|d| (d.as_path(), true)))
+        .collect();
+    mounts.sort_by_key(|(path, _)| path.components().count());
+    for (path, bind) in mounts {
         let text = path.to_string_lossy().into_owned();
+        if bind {
+            args.extend(["--bind".into(), text.clone(), text]);
+            continue;
+        }
         match std::fs::metadata(path) {
             Ok(meta) if meta.is_dir() => args.extend(["--tmpfs".into(), text]),
             Ok(_) => args.extend(["--ro-bind".into(), "/dev/null".into(), text]),
             Err(_) => {}
         }
-    }
-    for dir in &writable.dirs {
-        let text = dir.to_string_lossy().into_owned();
-        args.extend(["--bind".into(), text.clone(), text]);
     }
     args.extend(["--chdir".into(), cwd.to_string_lossy().into_owned()]);
     args

@@ -7,7 +7,7 @@
   "Result size", "Display", "Paths";
   [`spec/agent-loop.md`](../spec/agent-loop.md), "System prompt",
   "Trimmed results";
-  [`spec/config.md`](../spec/config.md), "Permissions";
+  [`spec/config-permissions.md`](../spec/config-permissions.md);
   [`spec/providers.md`](../spec/providers.md);
   RFC 0008 (trimming), RFC 0028 (cached input, bench), RFC 0012 (a
   new tool)
@@ -192,7 +192,7 @@ before the wider one.
     cap cuts them.
 - [`spec/agent-loop.md`](../spec/agent-loop.md), "System prompt": the
   three one-sentence pitches.
-- [`spec/config.md`](../spec/config.md), "Permissions": nothing new;
+- [`spec/config-permissions.md`](../spec/config-permissions.md): nothing new;
   the summary notes the tree rides the `list_files` rules and the
   outline the `read_file` rules.
 

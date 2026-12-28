@@ -4,6 +4,7 @@ use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
 
 use crate::events::{Choice, QuestionKind};
+use crate::permissions::Scope;
 use crate::tools::Details;
 use crate::tui::prompt::{Mode, Prompt};
 use crate::tui::style::Look;
@@ -26,7 +27,9 @@ pub fn lines(prompt: &Prompt, width: usize, look: &Look) -> Vec<Line<'static>> {
     }
     match &prompt.mode {
         Mode::Choices => choices(&mut out, prompt, width, look),
-        Mode::Always { proposal } => always(&mut out, prompt, *proposal, width, look),
+        Mode::Always { proposal, scope } => {
+            always(&mut out, prompt, (*proposal, *scope), width, look);
+        }
         Mode::Explain(editor) => {
             // A long message scrolls in its one row, with the cursor.
             let (rows, (row, _)) = editor.rows(width.saturating_sub(EXPLAIN.len()));
@@ -140,7 +143,7 @@ fn choices(out: &mut Vec<Line<'static>>, prompt: &Prompt, width: usize, look: &L
 fn always(
     out: &mut Vec<Line<'static>>,
     prompt: &Prompt,
-    proposal: usize,
+    (proposal, scope): (usize, usize),
     width: usize,
     look: &Look,
 ) {
@@ -155,14 +158,60 @@ fn always(
         (rules, look.styles.text),
     ];
     out.extend(wrap(&head, width, &none, &none));
-    let keys = if proposals.len() > 1 {
-        format!(
-            "({}/{})  [Tab] wider  [Enter] confirm  [Esc] back",
+    // For how long (RFC 0064): only when it may be saved.
+    let scopes = prompt.scopes(proposal);
+    if scopes.len() > 1 {
+        let (open, close) = if look.symbols.unicode {
+            ("‹", "›")
+        } else {
+            ("<", ">")
+        };
+        let mut line: Vec<Piece> = vec![("For: ".to_owned(), look.styles.dim)];
+        for (i, s) in scopes.iter().enumerate() {
+            let label = s.map_or("this session", Scope::label);
+            if i == scope {
+                line.push((format!("{open}{label}{close}"), look.styles.accent));
+            } else {
+                line.push((format!(" {label} "), look.styles.text));
+            }
+            line.push((" ".to_owned(), look.styles.text));
+        }
+        out.extend(wrap(&line, width, &none, &none));
+        let meaning = match scopes.get(scope).copied().flatten() {
+            Some(Scope::Workspace) if !prompt.place.is_empty() => {
+                Some(format!("later sessions in {} will not ask", prompt.place))
+            }
+            Some(Scope::Workspace) => Some("later sessions in this workspace will not ask".into()),
+            Some(Scope::Everywhere) => {
+                Some("later sessions in every workspace will not ask".into())
+            }
+            None => None,
+        };
+        if let Some(meaning) = meaning {
+            out.extend(plain(&meaning, width, look.styles.warning));
+        }
+    }
+    let mut keys = Vec::new();
+    if proposals.len() > 1 {
+        keys.push(format!(
+            "({}/{})  [Tab] wider",
             proposal + 1,
             proposals.len()
-        )
-    } else {
-        "[Enter] confirm  [Esc] back".to_owned()
-    };
-    out.extend(wrap(&[keys_piece(keys, look)], width, &none, &none));
+        ));
+    }
+    if scopes.len() > 1 {
+        let arrows = if look.symbols.unicode {
+            "[←/→]"
+        } else {
+            "[Left/Right]"
+        };
+        keys.push(format!("{arrows} change"));
+    }
+    keys.push("[Enter] confirm  [Esc] back".to_owned());
+    out.extend(wrap(
+        &[keys_piece(keys.join("  "), look)],
+        width,
+        &none,
+        &none,
+    ));
 }

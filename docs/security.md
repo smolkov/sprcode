@@ -33,7 +33,38 @@ matches `git push origin main`, and `rm` denies every `rm`, also through
 `$( )`) is checked part by part, and redirections like `> file` are checked
 as writes. Nothing outside the workspace (and `extra_dirs`) is ever read or
 written. Details, exceptions (`except`) and messages for the model:
-[`spec/config.md`](../spec/config.md), "Permissions".
+[`spec/config-permissions.md`](../spec/config-permissions.md).
+
+### Saved answers
+
+When you answer `a` (always), the rule holds for this session. With `←` /
+`→` (in `sprcode chat`: the number after the rule) you can save it instead:
+
+- **this workspace:** later sessions in this directory do not ask;
+- **everywhere:** later sessions in every directory do not ask (only for
+  commands and web hosts, not for paths).
+
+"This session" is the default every time. Rules that would allow every
+command or any program (`run_command(*)`, `sh`, `sudo`, `python3 -c`,
+`env node`, …) are not saved; write them into `config.toml` if you mean it. Your `deny` and
+`ask` rules still win over saved rules.
+
+Saved rules are kept in `permissions.toml` next to `config.toml`; only
+`sprcode` writes it. See and remove them with `/permissions` (select a
+rule, `Delete`) or on the command line:
+
+```sh
+sprcode permissions                          # saved rules of this directory
+sprcode permissions --all                    # of every directory
+sprcode permissions remove 'run_command(cargo test)'
+sprcode permissions remove 'fetch_url(docs.rs)' --everywhere
+```
+
+A saved rule allows a command, not what it does: after a `git pull`, a
+saved `./deploy.sh` runs the new script. Keep `permissions.toml` out of
+dotfiles you share, since it names your directories. `saved = false` in
+`[permissions]` turns saved rules off. Details:
+[`spec/config-permissions.md`](../spec/config-permissions.md), "Saved rules".
 
 ### Secret files
 
