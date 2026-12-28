@@ -455,6 +455,7 @@ mod tests {
 
     fn info(id: u64, name: &str) -> SessionInfo {
         SessionInfo {
+            compacted: None,
             labels: Vec::new(),
             id,
             name: name.to_owned(),

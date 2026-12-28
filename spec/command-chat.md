@@ -64,7 +64,12 @@ The test passes now.
 - Commands: `/cancel` cancels the running turn, `/model [PROVIDER/MODEL]`
   shows or changes the model (`--default` also saves it, or with no model the
   current one, as `default_model`, as in the TUI), `/usage` prints the tokens used
-  (`tokens: in 45.1k, out 3.2k; context 12.3k`), `/status [NAME]` prints the
+  (`tokens: in 45.1k, out 3.2k; context 12.3k`), `/compact [HINT]` shortens
+  the conversation (see [`context.md`](context.md), "History size"; the
+  lines `sprcode: shortening the conversation` and `sprcode: conversation
+  shortened: 161k → 24k tokens`, the latter also in a replay; after an
+  attach to a shortened session, once `sprcode: shortened 2× (182 messages
+  not sent)`), `/status [NAME]` prints the
   status and statistics of the attached session or of session `NAME` as the
   TUI's status box shows them (see [`tui-status.md`](tui-status.md), "Status box"), as text,
   `/stats [7d|30d|all]` prints the statistics over all sessions of the TUI's

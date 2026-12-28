@@ -450,6 +450,7 @@ fn cache_writes_come_from_the_requests() {
     let mut c = Collector::default();
     for written in [800, 300] {
         c.event(&SessionEvent::Usage {
+            purpose: None,
             input_tokens: 1_000,
             output_tokens: 10,
             cache_read_tokens: 0,

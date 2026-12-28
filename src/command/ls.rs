@@ -91,6 +91,7 @@ mod tests {
 
     fn session() -> SessionInfo {
         SessionInfo {
+            compacted: None,
             labels: Vec::new(),
             id: 1,
             name: "s".into(),

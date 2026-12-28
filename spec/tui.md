@@ -116,7 +116,10 @@ The parts of the session row (RFC 0052), from left to right, split by `·`
 - Context usage: tokens used, the limit and the share of it,
   `12.3k/200k 6%` (rounded down), dim below 80 %, in the `warning` colour
   from 80 % and the `error` colour from 95 %; only the tokens if the server
-  does not list the model.
+  does not list the model. After the conversation was shortened, the
+  estimate of the `compacted` event with `~` (`~24k/200k 12%`) until the
+  next request's `usage` (RFC 0062). The `usage` of a summary request
+  (`purpose: "compaction"`) does not change it.
 - The tokens the session has used, `in 45.1k out 3.2k`
   ([`tui-status.md`](tui-status.md), "Token counters").
 

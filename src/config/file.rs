@@ -91,6 +91,8 @@ pub struct HistoryFile {
     pub keep_results: Option<Spanned<i64>>,
     pub min_chars: Option<Spanned<i64>>,
     pub trim_after: Option<Spanned<i64>>,
+    pub compact: Option<bool>,
+    pub compact_at: Option<Spanned<i64>>,
 }
 
 /// A project file. Tables only allowed in the user file are accepted here

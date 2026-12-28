@@ -42,7 +42,8 @@ pub(super) fn error_message(model: &Model, model_name: &str, e: &ProviderError) 
             )
         }
         ErrorKind::ContextTooLong => format!(
-            "the conversation is too long for {} ({} tokens); start a new session",
+            "the conversation is too long for {} ({} tokens); shorten it with /compact, \
+             choose a model with a larger window, or start a new session",
             model.display_name,
             tools::group(usize::try_from(model.context_window).unwrap_or(usize::MAX))
         ),

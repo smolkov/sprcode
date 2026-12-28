@@ -22,12 +22,19 @@ const CHROME: usize = 4;
 /// `✓`, a space each.
 const LEAD: usize = 6;
 
+/// The state; `✂` (`~` without Unicode) marks a shortened conversation
+/// (RFC 0062).
 fn state(session: &SessionInfo, symbols: &Symbols) -> String {
-    match session.state {
+    let state = match session.state {
         State::Idle => "idle".to_owned(),
         State::Working => "working".to_owned(),
         State::Waiting => format!("{} waiting", symbols.dot),
         State::Saved => "saved".to_owned(),
+    };
+    match (session.compacted, symbols.unicode) {
+        (None, _) => state,
+        (Some(_), true) => format!("{state} ✂"),
+        (Some(_), false) => format!("{state} ~"),
     }
 }
 

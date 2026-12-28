@@ -1,7 +1,7 @@
 # History compaction
 
 - RFC: 0062
-- Status: draft
+- Status: accepted
 - Milestone: Context management (`todo.md`, "Next milestones")
 - Spec: [`context.md`](../spec/context.md), "History size";
   [`agent-loop.md`](../spec/agent-loop.md), "Requests", "Limits", "Errors";
@@ -39,7 +39,7 @@ the event log (the log keeps everything).
 
 ## Design
 
-Everything in this section is a **(proposal)**.
+Accepted by the user on 2026-12-20, with the answers under "Open questions" and the additions under "Changes after acceptance".
 
 ### What the model gets
 
@@ -199,7 +199,7 @@ hold a forged head, which is no more than a forged history can do today.
 ## Implementation plan
 
 1. **The cut and the head**
-   - Status: todo
+   - Status: done
    - Files: `src/turn/compact.rs` (new), `src/turn/history.rs`,
      `src/session/store.rs`
    - Result: a history with a `compacted` record sends head and kept
@@ -208,7 +208,7 @@ hold a forged head, which is no more than a forged history can do today.
      part; trim line and repeated reads across the cut; two compactions; a
      record that does not fit; the same request after a resume.
 2. **The summary request and `compact`**
-   - Status: todo
+   - Status: done
    - Files: `src/turn/compact.rs`, `src/turn/compact.md` (the prompt),
      `src/protocol/`, `src/server/requests.rs`, `src/session/mod.rs`
    - Result: the request shortens an idle session, with events and totals.
@@ -216,19 +216,19 @@ hold a forged head, which is no more than a forged history can do today.
      call in the answer, an empty answer, an error, a cancel, a secret in
      the summary, a history that does not fit; `tests/protocol/v1/` lines.
 3. **By itself**
-   - Status: todo
+   - Status: done
    - Files: `src/turn/run.rs`, `src/turn/errors.rs`, `src/config/`
    - Result: turns shorten at the threshold and after `ContextTooLong`.
    - Tests: the threshold with and without provider counts; in the middle of
      a turn; a change to a smaller model; one retry only; no loop with a
      large newest exchange; `compact = false`.
 4. **Clients**
-   - Status: todo
+   - Status: done
    - Files: `src/tui/`, `src/command/chat/`, `src/text/`
    - Result: `/compact [HINT]`, the entry, the details view, the context row.
    - Tests: frame snapshots; chat and run output.
 5. **Measure and document**
-   - Status: todo
+   - Status: documented; the bench run is open (needs a key)
    - Files: the spec files above, `readme.md`, `bench/`, `CHANGELOG.md`,
      `todo.md`
    - Result: the specification says what is built. The bench tasks run with
@@ -251,7 +251,30 @@ hold a forged head, which is no more than a forged history can do today.
 - **Replace the saved history.** Smaller files, but undo, export and
   `full_output` would lose the original.
 
+## Changes after acceptance
+
+- The user asked that a session shows that it was shortened. The session
+  info has `compacted` (`times`, `messages` not sent, `at`), kept in
+  `session.json` and taken from the history on resume; the TUI's session
+  list marks the session with `✂`, the status box has a `shortened` row,
+  `sprcode ls` and `sprcode chat` (after an attach) say so. An undo before
+  the shortening takes it away.
+- The record `compacted` has `at` too, the time in seconds.
+- The TUI's rule marks where the `compacted` event came; the entries before
+  it are not dimmed, as the cut lies in the model's messages, not in the
+  entries of the screen.
+
 ## Open questions
+
+Answered before it was built:
+
+1. On by default: `compact = true`.
+2. The session's model writes the summary; there is no `compact_model`.
+3. `compact_at = 80`.
+4. The user's messages are kept word for word, up to 10 % of the window.
+5. A project file may not set `compact`: `[history]` is user file only.
+
+The original questions:
 
 1. On by default (proposed), or first only `/compact` and the retry after
    `ContextTooLong`?

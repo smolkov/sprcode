@@ -17,10 +17,10 @@ expression: "screen(&mut app, 80, 24)"
 ▶ /mcp                     Show the MCP servers; restart or stop one            
   /permissions             later version                                        
   /rename NAME             Rename the session                                   
+  /compact [HINT]          Shorten the conversation: a summary for the earlier …
   /theme [NAME]            Choose the colour theme, saved as the default        
   /commit [HINT]           later version                                        
   /image PATH              Add an image file to the message (or Ctrl-V)         
-  /image-gen PATH PROMPT   Make an image with the image model, without the chat…
 ────────────────────────────────────────────────────────────────────────────────
 > /m                                                                            
 ────────────────────────────────────────────────────────────────────────────────

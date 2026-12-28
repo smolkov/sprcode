@@ -29,6 +29,87 @@ pub enum Record {
     Rules {
         rules: Vec<String>,
     },
+    /// The conversation was shortened (RFC 0062); the last one counts.
+    Compacted(Compaction),
+}
+
+/// What the model gets in place of the messages before `first_kept`
+/// (RFC 0062): one head, then the kept messages.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Compaction {
+    /// The number of the first message sent after the head, from 0.
+    pub first_kept: usize,
+    /// The text of the head: the fixed line, the summary and the parts
+    /// made by `sprcode`.
+    pub head: String,
+    /// The message of the turn that ran, when it lies before the cut: its
+    /// blocks end the head.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keeps_message: Option<usize>,
+    /// Seconds since 1970; `0` when not known.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub at: u64,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
+impl Compaction {
+    /// How many messages of the history are no longer sent.
+    pub fn left_out(&self) -> usize {
+        self.first_kept
+            .saturating_sub(usize::from(self.keeps_message.is_some()))
+    }
+}
+
+/// Whether the history may be cut before message `at`: before an answer,
+/// or before a user message with text and without tool results, so that a
+/// tool call is never parted from its result.
+pub fn is_cut(messages: &[Message], at: usize) -> bool {
+    if at == 0 {
+        return false;
+    }
+    let Some(message) = messages.get(at) else {
+        return false;
+    };
+    message.role == Role::Assistant || is_user_text(message)
+}
+
+/// A message the user wrote: text, and no tool results.
+pub fn is_user_text(message: &Message) -> bool {
+    message.role == Role::User
+        && message
+            .content
+            .iter()
+            .any(|b| matches!(b, Block::Text { .. }))
+        && !message
+            .content
+            .iter()
+            .any(|b| matches!(b, Block::ToolResult { .. }))
+}
+
+/// Puts the head in front of `kept`: into its first message when that is
+/// a user message, else as a message of its own.
+pub fn with_head(mut kept: Vec<Message>, head: Vec<Block>) -> Vec<Message> {
+    if head.is_empty() {
+        return kept;
+    }
+    match kept.first_mut() {
+        Some(first) if first.role == Role::User => {
+            let rest = std::mem::take(&mut first.content);
+            first.content = head;
+            first.content.extend(rest);
+        }
+        _ => kept.insert(
+            0,
+            Message {
+                role: Role::User,
+                content: head,
+            },
+        ),
+    }
+    kept
 }
 
 /// Receives every change of the history as it happens.
@@ -40,6 +121,10 @@ pub type Journal = Arc<dyn Fn(Record) + Send + Sync>;
 pub struct History {
     messages: Vec<Message>,
     full: HashMap<String, String>,
+    /// The last compaction (RFC 0062); `None` sends the whole history.
+    compaction: Option<Compaction>,
+    /// How many compactions the history has had.
+    compactions: u32,
 }
 
 impl History {
@@ -64,6 +149,52 @@ impl History {
         })
     }
 
+    /// The compaction in use, if any.
+    pub fn compaction(&self) -> Option<&Compaction> {
+        self.compaction.as_ref()
+    }
+
+    /// How many compactions the history has had.
+    pub fn compactions(&self) -> u32 {
+        self.compactions
+    }
+
+    /// Takes a compaction; one whose numbers do not fit the history is
+    /// refused with the reason.
+    pub fn set_compaction(&mut self, compaction: Compaction) -> Result<(), String> {
+        let len = self.messages.len();
+        if !is_cut(&self.messages, compaction.first_kept) {
+            return Err(format!(
+                "message {} of {len} is no place to cut",
+                compaction.first_kept
+            ));
+        }
+        if let Some(k) = compaction.keeps_message {
+            let fits = k < compaction.first_kept && self.messages.get(k).is_some_and(is_user_text);
+            if !fits {
+                return Err(format!("message {k} is not a message of the user"));
+            }
+        }
+        self.compaction = Some(compaction);
+        self.compactions += 1;
+        Ok(())
+    }
+
+    /// The head that stands for the messages before the cut: its text, then
+    /// the blocks of the kept message of the turn.
+    pub fn head_blocks(&self) -> Vec<Block> {
+        let Some(c) = &self.compaction else {
+            return Vec::new();
+        };
+        let mut blocks = vec![Block::Text {
+            text: c.head.clone(),
+        }];
+        if let Some(message) = c.keeps_message.and_then(|k| self.messages.get(k)) {
+            blocks.extend(message.content.iter().cloned());
+        }
+        blocks
+    }
+
     pub fn push(&mut self, role: Role, content: Vec<Block>) {
         if !content.is_empty() {
             self.messages.push(Message { role, content });
@@ -80,14 +211,33 @@ impl History {
         true
     }
 
-    /// The messages as the next request sends them: old tool results
-    /// replaced with placeholders, in steps (RFC 0008, RFC 0028). The
-    /// history itself keeps every result.
+    /// The messages as the next request sends them: the head of the last
+    /// compaction in place of the messages before its cut (RFC 0062), and
+    /// old tool results replaced with placeholders, in steps (RFC 0008,
+    /// RFC 0028). The history itself keeps every message and result.
     pub fn for_request(&self, settings: &HistorySettings) -> Vec<Message> {
+        let mut messages = self.trimmed(settings);
+        let Some(c) = &self.compaction else {
+            return messages;
+        };
+        let kept = messages.split_off(c.first_kept.min(messages.len()));
+        with_head(kept, self.head_blocks())
+    }
+
+    /// The first message after the cut, or 0.
+    pub fn first_kept(&self) -> usize {
+        self.compaction.as_ref().map_or(0, |c| c.first_kept)
+    }
+
+    /// All messages with old tool results as placeholders, and pointers to
+    /// calls that are trimmed or before the cut rewritten; without the
+    /// head.
+    pub fn trimmed(&self, settings: &HistorySettings) -> Vec<Message> {
         let calls = Calls::of(&self.messages, settings);
         let line = calls.trim_line(settings);
+        let first_kept = self.first_kept();
         let mut messages = self.messages.clone();
-        if line == 0 {
+        if line == 0 && first_kept == 0 {
             return messages;
         }
         for message in &mut messages {
@@ -106,10 +256,9 @@ impl History {
                 if call.exchange < line && call.trimmable {
                     *content = placeholder(call, content, *is_error);
                 } else if let Some(earlier) = unchanged_target(content)
-                    && calls
-                        .by_id
-                        .get(earlier)
-                        .is_some_and(|e| e.exchange < line && e.trimmable)
+                    && calls.by_id.get(earlier).is_some_and(|e| {
+                        (e.exchange < line && e.trimmable) || e.message < first_kept
+                    })
                 {
                     *content = format!(
                         "[unchanged since your read_file call {earlier}, which was trimmed; \
@@ -133,6 +282,7 @@ impl History {
         let wanted = read_key(arguments)?;
         let calls = Calls::of(&self.messages, settings);
         let line = calls.trim_line(settings);
+        let first_kept = self.first_kept();
         let mut found = None;
         for block in self.messages.iter().flat_map(|m| &m.content) {
             let Block::ToolResult {
@@ -150,6 +300,7 @@ impl History {
                 && read_key(call.arguments) == Some(wanted.clone())
                 && content == text
                 && !(call.exchange < line && call.trimmable)
+                && call.message >= first_kept
             {
                 found = Some(call_id.clone());
             }
@@ -235,6 +386,8 @@ struct CallInfo<'a> {
     arguments: &'a Value,
     /// Which answer with tool calls it belongs to, counted from 0.
     exchange: usize,
+    /// The number of the message with the call.
+    message: usize,
     /// Its result is larger than `min_chars`.
     trimmable: bool,
     /// Characters of its result.
@@ -251,7 +404,7 @@ impl<'a> Calls<'a> {
     fn of(messages: &'a [Message], settings: &HistorySettings) -> Calls<'a> {
         let mut by_id = HashMap::new();
         let mut exchanges = 0;
-        for message in messages {
+        for (at, message) in messages.iter().enumerate() {
             let mut has_calls = false;
             for block in &message.content {
                 match block {
@@ -268,6 +421,7 @@ impl<'a> Calls<'a> {
                                 name,
                                 arguments,
                                 exchange: exchanges,
+                                message: at,
                                 trimmable: false,
                                 chars: 0,
                             },
@@ -412,6 +566,7 @@ mod tests {
             min_chars: 10,
             trim_after: after,
             fit_window: false,
+            ..HistorySettings::default()
         }
     }
 

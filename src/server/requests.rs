@@ -1112,6 +1112,14 @@ impl Conn {
                 )),
                 Err(e) => Err(e),
             },
+            Request::Compact { session, hint } => match shared.running(&session, None).await {
+                Ok(handle) => handle
+                    .compact(hint)
+                    .await
+                    .map(|()| Payload::done())
+                    .map_err(session::error),
+                Err(e) => Err(e),
+            },
             Request::GenerateImage {
                 session,
                 path,

@@ -21,6 +21,7 @@ pub(super) fn idle_session() -> App {
             "one\ntwo\nthree",
         )),
         SessionEvent::Usage {
+            purpose: None,
             input_tokens: 12_000,
             output_tokens: 300,
             cache_read_tokens: 0,
@@ -226,6 +227,7 @@ fn ten_thousand_lines_scroll_quickly() {
 
 pub(super) fn usage(input_tokens: u64, output_tokens: u64, context_tokens: u64) -> SessionEvent {
     SessionEvent::Usage {
+        purpose: None,
         input_tokens,
         output_tokens,
         cache_read_tokens: 0,

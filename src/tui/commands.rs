@@ -94,6 +94,13 @@ pub const COMMANDS: &[Command] = &[
         ),
         "[N]",
     ),
+    optional(
+        command(
+            "compact",
+            "Shorten the conversation: a summary for the earlier messages",
+        ),
+        "[HINT]",
+    ),
     command("lsp", "Show the language servers; restart or stop one"),
     command("mcp", "Show the MCP servers; restart or stop one"),
     optional(
@@ -272,6 +279,7 @@ mod tests {
                 "mcp",
                 "permissions",
                 "rename",
+                "compact",
                 "theme",
                 "commit",
                 "image",

@@ -24,6 +24,7 @@ mod agents;
 mod background;
 mod bridge;
 mod bridge_sessions;
+mod compact;
 mod connection;
 mod git;
 mod mcp;

@@ -65,7 +65,14 @@ async fn mcp_servers_start_with_a_session_or_a_turn() {
     assert_eq!(servers[0].workspace, None);
 
     new_session(&mut c, &fx.ws, Some("s")).await;
-    let eager = wait_state(&mut c, "eager", "ready").await;
+    let mut eager = wait_state(&mut c, "eager", "ready").await;
+    // The script writes its standard error after the tool list: the server
+    // may be ready before that line is read.
+    let until = std::time::Instant::now() + Duration::from_secs(5);
+    while eager.stderr.is_empty() && std::time::Instant::now() < until {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        eager = wait_state(&mut c, "eager", "ready").await;
+    }
     assert_eq!(eager.tools, ["env"]);
     assert_eq!(eager.sessions, ["s"]);
     // The server keeps the canonical path: on macOS /var is /private/var.

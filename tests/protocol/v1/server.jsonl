@@ -56,3 +56,8 @@
 {"id":49,"result":{"ok":{"changed_later":["src/lib.rs"],"commands":["cargo fmt"],"delete":["src/new.rs"],"id":"u2-1","kind":"undo_plan","lost":[{"path":"data.bin","why":"412.0 MB"}],"message":"Split the parser","move_back":["b.rs → a.rs"],"put_back":["src/lib.rs"],"stopped":["npm run dev"],"turns":2}},"type":"response"}
 {"event":{"context_tokens":1200,"event":"undone","first":3,"text":"Split the parser","turns":2},"session":1,"type":"event"}
 {"id":50,"result":{"ok":{"failed":[{"path":"src/lib.rs","why":"it changed meanwhile"}],"kind":"undone","text":"Split the parser"}},"type":"response"}
+{"id":51,"result":{"ok":{"kind":"done"}},"type":"response"}
+{"event":{"event":"compacting","reason":"user"},"session":1,"type":"event"}
+{"event":{"cache_read_tokens":150000,"context_tokens":161900,"event":"usage","input_tokens":161000,"model":"fake/one","output_tokens":900,"purpose":"compaction"},"session":1,"type":"event"}
+{"event":{"after_tokens":24000,"before_tokens":161000,"event":"compacted","messages":182,"reason":"user","summary":"1. Goal: split the parser."},"session":1,"type":"event"}
+{"id":52,"result":{"ok":{"kind":"sessions","sessions":[{"agent":"build","compacted":{"at":1797182400,"messages":182,"times":1},"created":1797182344,"id":1,"model":"fake/one","name":"s","path":"/home/u/ws","question":null,"queued":0,"state":"idle","turns":1,"updated":1797182344,"usage":{"cache_read_tokens":0,"input_tokens":0,"output_tokens":0},"workspace":"/home/u/ws"}]}},"type":"response"}

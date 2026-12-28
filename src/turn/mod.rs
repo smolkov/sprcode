@@ -7,6 +7,7 @@
 mod ask;
 mod asker;
 mod calls;
+mod compact;
 mod errors;
 mod handles;
 mod history;
@@ -33,10 +34,11 @@ use crate::tools::Env;
 use crate::tools::report::Reported;
 
 pub use asker::{Asker, PolicyAsker};
+pub use compact::FIXED_LINE as COMPACTED_LINE;
 pub use handles::{
     AgentHandle, CancelReason, InstructionsHandle, InstructionsState, ModelHandle, SkillsHandle,
 };
-pub use history::{History, INTERRUPTED, Journal, Record};
+pub use history::{Compaction, History, INTERRUPTED, Journal, Record};
 pub use input::UserInput;
 pub use prompt::{system_prompt, with_agent_and_skills, with_lsp, with_skills};
 
@@ -115,6 +117,11 @@ pub struct Runner {
     /// The section changed: the prompt is built again.
     instructions_dirty: bool,
     instructions_handle: InstructionsHandle,
+    /// The provider's count of the last request (RFC 0062); `None` after a
+    /// resume or a compaction.
+    counted: Option<compact::Counted>,
+    /// The number of the running turn's message in the history.
+    turn_message: Option<usize>,
 }
 
 impl Runner {
@@ -157,6 +164,8 @@ impl Runner {
             instructions_last: Vec::new(),
             instructions_section: String::new(),
             instructions_dirty: false,
+            counted: None,
+            turn_message: None,
         }
     }
 
@@ -190,6 +199,11 @@ impl Runner {
                         }
                     }
                 }
+                Record::Compacted(compaction) => {
+                    if let Err(e) = self.history.set_compaction(compaction) {
+                        problems.push(format!("a saved shortening is left out: {e}"));
+                    }
+                }
             }
         }
         if !rules.is_empty() {
@@ -206,6 +220,7 @@ impl Runner {
     /// turns stays. Returns what [`Runner::restore`] does.
     pub fn rewind(&mut self, records: Vec<Record>, home: Option<&std::path::Path>) -> Vec<String> {
         self.history = History::default();
+        self.counted = None;
         self.env.session = Arc::new(crate::permissions::SessionRules::default());
         self.restore(records, self.turns, home)
     }
@@ -476,7 +491,9 @@ impl Runner {
         let mut blocks = input.blocks();
         blocks.extend(self.open_tasks_note());
         self.push(Role::User, blocks);
+        self.turn_message = self.history.messages().len().checked_sub(1);
         let reason = self.turn(&mut budget, events, asker, &cancel).await;
+        self.turn_message = None;
         match reason {
             EndReason::Cancelled => match self.cancel_reason.take() {
                 Some(why) => events.notice(format!("turn cancelled: {why}")),

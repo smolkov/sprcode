@@ -184,9 +184,19 @@ impl Stats {
             SessionEvent::Undone { context_tokens, .. } => {
                 self.context_tokens = *context_tokens;
             }
-            SessionEvent::Usage { context_tokens, .. } => {
+            SessionEvent::Compacted { after_tokens, .. } => {
+                self.context_tokens = *after_tokens;
+            }
+            SessionEvent::Usage {
+                context_tokens,
+                purpose,
+                ..
+            } => {
                 self.tokens.count(event);
-                self.context_tokens = *context_tokens;
+                // A summary request's size is not the context's (RFC 0062).
+                if purpose.is_none() {
+                    self.context_tokens = *context_tokens;
+                }
                 self.requests += 1;
                 if let Some(turn) = &mut self.turn {
                     turn.requests += 1;
@@ -590,6 +600,7 @@ mod tests {
 
     fn usage(input: u64, output: u64) -> SessionEvent {
         SessionEvent::Usage {
+            purpose: None,
             input_tokens: input,
             output_tokens: output,
             cache_read_tokens: 0,

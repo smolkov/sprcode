@@ -152,3 +152,40 @@ fn chat_shows_a_task_list_change_as_one_line() {
     let out = c.event(&SessionEvent::TodoChanged { items: Vec::new() }, false);
     assert_eq!(out, "tasks cleared\n");
 }
+
+#[test]
+fn a_shortened_conversation() {
+    use crate::events::CompactReason;
+    let compacted = SessionEvent::Compacted {
+        reason: CompactReason::Size,
+        before_tokens: 161_000,
+        after_tokens: 24_500,
+        messages: 182,
+        summary: "the summary".into(),
+    };
+    let compacting = SessionEvent::Compacting {
+        reason: CompactReason::Size,
+    };
+    // `sprcode chat`: live, and from the log without the start.
+    let mut c = Conversation::new(true, false, None);
+    assert_eq!(
+        c.event(&compacting, false),
+        "sprcode: shortening the conversation\n"
+    );
+    assert_eq!(c.event(&compacting, true), "");
+    assert_eq!(
+        c.event(&compacted, true),
+        "sprcode: conversation shortened: 161k → 24k tokens\n"
+    );
+    // `sprcode run`, on standard error.
+    let mut r = super::events::Renderer::new(true);
+    assert_eq!(
+        r.event(&compacted),
+        "sprcode: conversation shortened: 161k → 24k tokens\n"
+    );
+    assert_eq!(r.event(&compacting), "");
+    assert_eq!(
+        crate::events::compacted_text(1_250_000, 950),
+        "conversation shortened: 1.2M → 950 tokens"
+    );
+}

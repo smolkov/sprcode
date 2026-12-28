@@ -359,7 +359,7 @@ also queued messages; the values stay in the server's memory only.
   | File | Content | Written |
   |------|---------|---------|
   | `session.json` | Format version, `sprcode` version, the session's `id`, name, workspace, `provider/model`, created and updated time, number of turns, queued messages, tokens used (`usage`), `seq_reserved`, the event numbers given out or reserved, and `labels` (RFC 0055, see [`protocol.md`](protocol.md), "Bridges"), `client_ids`, the last 64 `client_id`s of `send` (not exported; see [`protocol.md`](protocol.md), "Bridges"). | Replaced atomically (temporary file, then rename) on every change. |
-  | `history.jsonl` | What the model sees: each message (text, tool calls, tool results), full tool outputs that were cut for the model, and allow rules added by `always` answers (as text). | Appended as the agent adds them. |
+  | `history.jsonl` | What the model sees: each message (text, tool calls, tool results), full tool outputs that were cut for the model, allow rules added by `always` answers (as text), and the record `compacted` of each shortening (RFC 0062). | Appended as the agent adds them. |
   | `images/` | The images of the messages (RFC 0034), one file `<sha256>.<ext>` per image, mode `0600`; `history.jsonl`, `events.jsonl` and the queue name them by hash. A file that went missing makes the image a note for the model. | Written before the line that names it, once per hash. |
   | `snapshots/`, `undo.json` | What undo needs, and an undo being applied (see [Undo](#undo)). | Before each file change of a turn. |
   | `events.jsonl` | What clients see: the event log. Streamed text is kept as whole blocks (`text_done`), a command's live output only as the call's final result; `ended` is not kept. Each line has `at`, the time it was logged in milliseconds since 1970, and `seq`, its number (see "Ids and event numbers"). An event this `sprcode` does not know fails the load: it may hold rules. | Appended as events happen. |
@@ -388,6 +388,28 @@ also queued messages; the values stay in the server's memory only.
   [`context.md`](context.md), "The event"). A resumed session compares
   with them at its next turn, so unchanged files bring no new event; a log
   without one reads the files as new. The format stays `1`.
+
+  A shortened conversation (RFC 0062, [`context.md`](context.md),
+  "History size") adds one record to `history.jsonl` per shortening:
+
+  ```json
+  {"record":"compacted","first_kept":182,"head":"…","keeps_message":180,"at":1797182400}
+  ```
+
+  `first_kept` is the number of the first message sent after the head,
+  counted from 0 among the messages of the file; `keeps_message`, when
+  set, is the running turn's message, whose blocks end the head; `at` the
+  time in seconds. The last such record counts; the records before it and
+  every message stay, so `full_output`, export, statistics and the
+  conversation work as before, and a resumed session sends the same head.
+  A record whose numbers do not fit the history (a cut before a tool
+  result or past the end, a kept message that is not the user's) is left
+  out with the notice `a saved shortening is left out: …`. An older
+  `sprcode` refuses the session. Undo cuts `history.jsonl` back; a
+  shortening after that place goes with it. `session.json` keeps
+  `compacted` (how often, how many messages are not sent, when), for the
+  session list; on resume it is taken from the history. The format stays
+  `1`.
 
   The configuration is not saved: it is read again on resume. One JSON
   value per line; a last line cut by a crash is left out when loading. A

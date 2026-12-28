@@ -174,6 +174,37 @@ For it, `sprcode` keeps copies of changed files as they were, secrets
 included, in its state directory, readable only by you; they go with the
 session.
 
+## Long conversations
+
+When a conversation nears the model's context window, `sprcode` asks the
+model for a summary of the work so far and sends that from then on in place
+of the earlier messages, together with your own messages word for word, the
+files changed, the task list and the background commands that still run.
+It happens by itself at 80 % of the window, once more when the provider
+says a request is too long, and when you type `/compact` (with a hint, what
+the summary should keep: `/compact keep the plan for the parser`).
+
+- The conversation shows `── conversation shortened: 161k → 24k tokens ──`;
+  select it and press `o` to read the summary. The context in the status
+  row has a `~` until the next request.
+- The session list marks a shortened session with `✂`, the status box
+  says `shortened 2× · 182 messages not sent`, and `sprcode ls` and
+  `sprcode chat` say so too.
+- Nothing is deleted: the conversation on the screen, the saved session
+  and export keep every message. `/undo` to a turn before the shortening
+  takes it back.
+- The summary is written by the model and may miss details; the model is
+  told to read files again before it edits them.
+
+```toml
+[history]
+compact    = true   # false: only /compact shortens
+compact_at = 80     # percent of the window, 50–95
+```
+
+User file only. Details: [`spec/context.md`](../spec/context.md), "History
+size".
+
 ## Scratch directory
 
 Each session gets a private directory for temporary files, outside the

@@ -76,6 +76,9 @@ pub struct Meta {
     /// is `build`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub agent: String,
+    /// How the conversation was shortened (RFC 0062); `None` when not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compacted: Option<crate::protocol::CompactedInfo>,
 }
 
 impl Meta {
@@ -93,6 +96,7 @@ impl Meta {
             model,
             created: now,
             updated: now,
+            compacted: None,
             turns: 0,
             queued: Vec::new(),
             usage: TokenTotals::default(),
@@ -131,6 +135,7 @@ impl Meta {
             } else {
                 self.agent.clone()
             },
+            compacted: self.compacted,
         }
     }
 }
@@ -1196,6 +1201,7 @@ mod tests {
                 seq: None,
                 at: Some(3_000),
                 event: SessionEvent::Usage {
+                    purpose: None,
                     input_tokens: 5,
                     output_tokens: 1,
                     cache_read_tokens: 0,

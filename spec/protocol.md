@@ -8,7 +8,7 @@ How clients and the server talk (see [`architecture.md`](architecture.md),
 Clients and the server exchange JSON messages over the Unix socket, one
 message per line (at most 16 MiB). Every message is an object with a
 `type`. The first message in each direction is `hello` with the protocol
-version (now `22`, with the `undo_plan` and `undo_apply` requests, the `undone` event and `not_undone` in permission questions, RFC 0045; RFC 0038 made it `21` with the `instructions` event and request and the `instructions` field of `session_status`; RFC 0057 made it `20` with the `mcp_status`, `mcp_restart` and `mcp_stop` requests; RFC 0055 made it `19` with the bridge contract; RFC 0056 made it `18` with the `background` request; RFC 0036 made it `17` with the `agents` and `set_agent` requests and the `agent_changed` event; RFC 0046 made it `12` with the `todo_changed` event, `13` with the question details of `move_file` and `delete_file`, `14` with those of `fetch_url`, and `15` with `stop_command`; RFC 0047 made it `16` with the `images_made` event, the question details of `generate_image` and the `generate_image` request); a bridge sends its bridge version instead (see "Bridges"). On a mismatch the server sends `error` and closes the
+version (now `23`, with the `compact` request, the `compacting` and `compacted` events, `purpose` of `usage` and `compacted` of the session info, RFC 0062; RFC 0045 made it `22` with the `undo_plan` and `undo_apply` requests, the `undone` event and `not_undone` in permission questions; RFC 0038 made it `21` with the `instructions` event and request and the `instructions` field of `session_status`; RFC 0057 made it `20` with the `mcp_status`, `mcp_restart` and `mcp_stop` requests; RFC 0055 made it `19` with the bridge contract; RFC 0056 made it `18` with the `background` request; RFC 0036 made it `17` with the `agents` and `set_agent` requests and the `agent_changed` event; RFC 0046 made it `12` with the `todo_changed` event, `13` with the question details of `move_file` and `delete_file`, `14` with those of `fetch_url`, and `15` with `stop_command`; RFC 0047 made it `16` with the `images_made` event, the question details of `generate_image` and the `generate_image` request); a bridge sends its bridge version instead (see "Bridges"). On a mismatch the server sends `error` and closes the
 connection, and the message tells the user to restart the server with
 `sprcode server stop` (see [`sessions.md`](sessions.md), "Server").
 
@@ -17,7 +17,7 @@ Message kinds:
 | Direction | Kind | Content |
 |-----------|------|---------|
 | client → server | `hello` | Protocol version (a bridge may leave it out and send `bridge` instead); client kind (`tui`, `chat`, `cli`, `bridge`) and name (e.g. `tui pts/3`, `sprcode chat`), which is shown as who answered; whether it answers questions; optionally `auth`, a string that the Unix socket ignores and a later transport checks. |
-| client → server | `request` | An id and a command: `new`, `list`, `kill`, `rename`, `attach`, `detach`, `send` (message, with images in base64, RFC 0034, and optionally `client_id`, see below), `set_model`, `skills`, `set_skills`, `agents`, `set_agent`, `cancel`, `answer`, `export`, `import` (answered with the session and the session rules it left out, RFC 0035, and the names of the active skills and the number of queued messages it left out, RFC 0048; both optional on the wire, so the protocol version stays the same), `status`, `session_status`, `global_stats`, `models`, `lsp_status`, `lsp_restart`, `lsp_stop`, `mcp_status`, `mcp_restart`, `mcp_stop` (RFC 0057), `stop_command` (a session and the id of a background command, RFC 0046), `generate_image` (a session, a path and a prompt: `/image-gen`, RFC 0047), `instructions` (a session: the project instructions it sent, RFC 0038), `undo_plan` (a session and `turns`, by default 1) and `undo_apply` (a session and the `id` of the plan; RFC 0045, see below), `watch` (see "Watching all sessions"), `stop`. Each gets exactly one `response`. Sessions are named by their current name; `attach`, `send`, `set_model`, `set_skills` and `set_agent` resume a saved session. |
+| client → server | `request` | An id and a command: `new`, `list`, `kill`, `rename`, `attach`, `detach`, `send` (message, with images in base64, RFC 0034, and optionally `client_id`, see below), `set_model`, `skills`, `set_skills`, `agents`, `set_agent`, `cancel`, `answer`, `export`, `import` (answered with the session and the session rules it left out, RFC 0035, and the names of the active skills and the number of queued messages it left out, RFC 0048; both optional on the wire, so the protocol version stays the same), `status`, `session_status`, `global_stats`, `models`, `lsp_status`, `lsp_restart`, `lsp_stop`, `mcp_status`, `mcp_restart`, `mcp_stop` (RFC 0057), `stop_command` (a session and the id of a background command, RFC 0046), `generate_image` (a session, a path and a prompt: `/image-gen`, RFC 0047), `instructions` (a session: the project instructions it sent, RFC 0038), `undo_plan` (a session and `turns`, by default 1) and `undo_apply` (a session and the `id` of the plan; RFC 0045, see below), `compact` (a session and an optional `hint`: `/compact`, RFC 0062, see below), `watch` (see "Watching all sessions"), `stop`. Each gets exactly one `response`. Sessions are named by their current name; `attach`, `send`, `set_model`, `set_skills` and `set_agent` resume a saved session. |
 | server → client | `hello` | Protocol version, `bridges` (the bridge versions it speaks), `features` (see "Bridges"), `connection` (the number of this connection), the server's PID, and the OS user it runs as (`user`: `uid` and `name`, from `USER`, `LOGNAME` or the user database; optional, so an older server's `hello` still reads; RFC 0052). The TUI shows the name in the session row when the uid is not its own. |
 | server → client | `response` | The request's id and its `result`: `ok` with a payload (`done`, a session, the session list, the status, a session's status, the global statistics, the models; a session is its id, name, workspace, model, state, created and last updated time, turns, queued messages, open question, token totals, agent, and for a session in a turn what it does now and when the turn started, RFC 0036) or `error` with a message for people, a `code` for programs (see "Errors"), and `usage` when the request itself was wrong or the configuration is invalid (the command then exits `2`). |
 | server → client | `event` | Something that happened in an attached session, with the session's id (stable over restarts), its number `seq` in the session, and `replay` when it is part of the log sent on attach (see below and [`sessions.md`](sessions.md), "Ids and event numbers"). |
@@ -46,7 +46,9 @@ Session events, in the order they happen:
 | `text_delta`, `text_done` | Streamed model text. |
 | `tool_call` | A tool call and its state: `pending`, `waiting`, `running`, `done`, `error`, `denied`, `cancelled`; with output as it arrives, and once its `details` (as a permission question shows them: the diff of an edit, the command and its directory). |
 | `question`, `question_closed` | A question with all its details, and its answer with the client that gave it (see [`sessions.md`](sessions.md), "Questions"). |
-| `usage` | Tokens of a request, context size, and the request's `provider/model` (none in a log of an older `sprcode`). The session sums them; the session info has the totals as `usage`. |
+| `usage` | Tokens of a request, context size, and the request's `provider/model` (none in a log of an older `sprcode`). The session sums them; the session info has the totals as `usage`. `purpose: "compaction"` marks the summary request of a compaction (RFC 0062): its tokens count, but its size is not the context's. |
+| `compacting` | The conversation is being shortened (RFC 0062): `reason`, `size`, `too_long` or `user`. |
+| `compacted` | It was shortened: `reason`, `before_tokens` and `after_tokens` (estimates of the request before and after), `messages` (how many are no longer sent) and `summary`, the text the model wrote, secrets hidden (see [`context.md`](context.md), "History size"). The context size is `after_tokens` until the next `usage`. |
 | `images_made` | An image model made images (RFC 0047): its `provider/model`, `images`, and the `input_tokens` and `output_tokens` it reported (left out when `0`). Not a `usage`: it is no request of the chat model and does not change the context (see [`tools-images.md`](tools-images.md)). |
 | `error` | A provider or session error that ended a request or turn. |
 | `retry` | A model request failed and is tried again: the attempt (from 1), `max_retries` and the reason. |
@@ -94,6 +96,11 @@ server's log once, and again when it changes.
 
 The session info also counts the background commands that run now
 (`background_running`, absent at 0; RFC 0056).
+
+A session whose conversation was shortened (RFC 0062) has `compacted` in
+its info: `times`, `messages` (no longer sent) and `at`, the time of the
+last shortening in seconds; absent when it was not, or after an undo before
+it.
 
 The `background` request names a session, maybe one of its background
 commands (`id`), and whether all its output is wanted (`full`). It answers
@@ -213,6 +220,14 @@ of the first undone turn, and `failed`, the paths not put back. If something
 changed since the plan, it does nothing and answers with a new `undo_plan`
 that has `stale: true`. See [`sessions.md`](sessions.md#undo).
 
+`compact` (RFC 0062) answers with `done` once the session starts to
+shorten its conversation; `compacting`, then `compacted` or a notice
+follow. It is no turn: the state is `working`, then `idle`, without
+`turn_end`, and `cancel` stops it. Refused with `failed` while a turn runs
+(`a turn is running; cancel it first`) and when there is nothing to
+shorten (`nothing to shorten yet`). See [`context.md`](context.md),
+"History size".
+
 The session list has the state `saved` besides `idle`, `working` and
 `waiting`: a session on disk, not loaded. `status` reports the sessions,
 how many run, and how many are busy (`working` or `waiting`).
@@ -247,7 +262,8 @@ server gains them: `seq` (event numbers, stable session ids, `attach
 since`), `client_id` (safe retries of `send`), `watch` (see "Watching all
 sessions"), `labels`, `mcp` (the `mcp_*` requests, RFC 0057),
 `instructions` (the `instructions` request and event, RFC 0038),
-`undo` (`undo_plan`, `undo_apply` and `undone`, RFC 0045).
+`undo` (`undo_plan`, `undo_apply` and `undone`, RFC 0045), `compact`
+(the `compact` request, the `compacting` and `compacted` events, RFC 0062).
 
 `new` may carry `labels`: at most 8, each 1 to 32 characters of `a-z`,
 `0-9`, `.`, `_` and `-` (another is a `usage` error). They are saved with

@@ -96,6 +96,7 @@ async fn old_results_are_trimmed_in_requests_only() {
             min_chars: 100,
             trim_after: 6_000,
             fit_window: false,
+            ..crate::config::HistorySettings::default()
         });
     f.turn("read", &no_questions()).await;
     let requests = f.requests();

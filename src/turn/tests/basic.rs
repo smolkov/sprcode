@@ -27,6 +27,7 @@ async fn plain_answer() {
                 text: "Hello.".into()
             },
             SessionEvent::Usage {
+                purpose: None,
                 input_tokens: 100,
                 output_tokens: 10,
                 cache_read_tokens: 0,

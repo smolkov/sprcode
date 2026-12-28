@@ -403,6 +403,9 @@ pub struct App {
     pub server_user: Option<String>,
     /// Tokens of the last request.
     pub context_tokens: u64,
+    /// `context_tokens` is an estimate after a compaction, until the next
+    /// request (RFC 0062): shown with `~`.
+    pub context_estimated: bool,
     /// The session's active skills, by name, from its log.
     pub skills: Vec<String>,
     /// The model's task list, from the last `todo_changed` of the log.
@@ -518,6 +521,7 @@ impl App {
             place: None,
             server_user: None,
             context_tokens: 0,
+            context_estimated: false,
             skills: Vec::new(),
             tasks: Vec::new(),
             tasks_old: false,
@@ -1018,6 +1022,7 @@ impl App {
         (self.requests, self.tool_calls) = (0, 0);
         // Summed again from the log, so that a reconnect does not add to it.
         self.context_tokens = 0;
+        self.context_estimated = false;
         self.skills.clear();
         self.tasks.clear();
         self.tasks_old = false;
@@ -1281,10 +1286,33 @@ impl App {
             }
             SessionEvent::QuestionClosed { id, closed } => self.question_closed(&id, &closed),
             SessionEvent::Notice { text } => conversation.notice(text),
-            SessionEvent::Usage { context_tokens, .. } => {
-                self.context_tokens = context_tokens;
+            SessionEvent::Usage {
+                context_tokens,
+                purpose,
+                ..
+            } => {
+                // A summary request's size is not the context's (RFC 0062).
+                if purpose.is_none() {
+                    self.context_tokens = context_tokens;
+                    self.context_estimated = false;
+                }
                 self.usage.get_or_insert_default().count(&event);
                 self.requests += 1;
+            }
+            // The activity line says it (RFC 0062).
+            SessionEvent::Compacting { .. } => {}
+            SessionEvent::Compacted {
+                before_tokens,
+                after_tokens,
+                summary,
+                ..
+            } => {
+                conversation.compacted(
+                    crate::events::compacted_text(before_tokens, after_tokens),
+                    summary,
+                );
+                self.context_tokens = after_tokens;
+                self.context_estimated = true;
             }
             // Counted by the server's statistics (RFC 0047).
             SessionEvent::ImagesMade { .. } => {}
@@ -3004,6 +3032,12 @@ impl App {
                 self.conversation.notice("usage: /image PATH");
                 return Vec::new();
             }
+            // `/compact [HINT]` (RFC 0062): the server refuses it while a
+            // turn runs.
+            ("compact", hint) => vec![Effect::Request(Request::Compact {
+                session,
+                hint: (!hint.is_empty()).then(|| hint.to_owned()),
+            })],
             // `/image-gen PATH PROMPT…` (RFC 0047): the path first, so that
             // the prompt is the rest of the line.
             ("image-gen", argument) => {

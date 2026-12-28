@@ -113,6 +113,11 @@ enum Msg {
     Jobs {
         reply: oneshot::Sender<Background>,
     },
+    /// Shortens the conversation (RFC 0062); refused while a turn runs.
+    Compact {
+        hint: Option<String>,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
     /// What undoing the last turns would do (RFC 0045).
     UndoPlan {
         turns: u64,
@@ -383,6 +388,14 @@ impl SessionHandle {
         rx.await.ok()
     }
 
+    /// Starts shortening the conversation (RFC 0062); returns once it runs,
+    /// or why not.
+    pub async fn compact(&self, hint: Option<String>) -> Result<(), String> {
+        let (reply, rx) = oneshot::channel();
+        self.send(Msg::Compact { hint, reply })?;
+        rx.await.unwrap_or_else(|_| Err(GONE.to_owned()))
+    }
+
     /// What undoing the last `turns` turns would do (RFC 0045).
     pub async fn undo_plan(&self, turns: u64) -> Result<crate::protocol::UndoPlan, String> {
         let (reply, rx) = oneshot::channel();
@@ -607,6 +620,8 @@ impl Actor {
         if let Some(chosen) = &chosen {
             meta.agent.clone_from(&chosen.name);
         }
+        // The history is the truth for the shortening, too (RFC 0062).
+        meta.compacted = agent.compacted_info();
         Actor {
             id: spec.id,
             meta,
@@ -728,6 +743,9 @@ impl Actor {
                 } else {
                     return self.handle_undo(msg).await;
                 }
+            }
+            Msg::Compact { hint, reply } => {
+                let _ = reply.send(self.compact(hint));
             }
             Msg::Attach {
                 outbox,
@@ -1116,6 +1134,16 @@ impl Actor {
                 self.git.trigger(false);
             }
             SessionEvent::TurnEnd(_) => self.git.turn_ended(),
+            SessionEvent::Compacted { messages, .. } => {
+                let times = self.meta.compacted.map_or(0, |c| c.times);
+                self.meta.compacted = Some(crate::protocol::CompactedInfo {
+                    times: times + 1,
+                    messages: *messages,
+                    at: crate::clock::now_secs(),
+                });
+                self.save_meta();
+                self.notify_state();
+            }
             _ => {}
         }
         let seq = self.take_seq();
@@ -1273,6 +1301,30 @@ impl Actor {
         });
         self.turn = Some(Turn { join, cancel });
         true
+    }
+
+    /// Starts `/compact` as a task, as a turn would run (RFC 0062); no
+    /// turn is counted.
+    fn compact(&mut self, hint: Option<String>) -> Result<(), String> {
+        if self.turn.is_some() || self.state != State::Idle {
+            return Err("a turn is running; cancel it first".to_owned());
+        }
+        let Some(mut agent) = self.agent.take() else {
+            return Err("a turn is running; cancel it first".to_owned());
+        };
+        if !agent.can_compact() {
+            self.agent = Some(agent);
+            return Err("nothing to shorten yet".to_owned());
+        }
+        let cancel = CancellationToken::new();
+        let sink = self.sink.clone();
+        let token = cancel.clone();
+        let join = tokio::spawn(async move {
+            agent.compact_now(hint, &sink, token).await;
+            agent
+        });
+        self.turn = Some(Turn { join, cancel });
+        Ok(())
     }
 
     fn turn_done(&mut self, done: Result<Runner, JoinError>) -> Flow {

@@ -1685,7 +1685,8 @@ fn history_settings() {
     use crate::config::HistorySettings;
     assert_eq!(ok(BASE).history, HistorySettings::default());
     let config = ok(&with(
-        "[history]\ntrim_results = false\nkeep_results = 3\nmin_chars = 0\ntrim_after = 100000\n",
+        "[history]\ntrim_results = false\nkeep_results = 3\nmin_chars = 0\ntrim_after = 100000\n\
+         compact = false\ncompact_at = 90\n",
     ));
     assert_eq!(
         config.history,
@@ -1696,6 +1697,8 @@ fn history_settings() {
             min_chars: 0,
             trim_after: 100_000,
             fit_window: false,
+            compact: false,
+            compact_at: 90,
         }
     );
     // The default fits the window; a value that is set stays.
@@ -1716,10 +1719,10 @@ fn history_settings() {
     assert!(default.fit_results && !other.fit_results);
     assert_eq!(default.keep_results, 20);
     let e = errs(
-        &with("[history]\nkeep_results = 0\nmin_chars = 30001\ntrim_after = 10\n"),
+        &with("[history]\nkeep_results = 0\nmin_chars = 30001\ntrim_after = 10\ncompact_at = 49\n"),
         None,
     );
-    assert_eq!(e.len(), 3, "{e:?}");
+    assert_eq!(e.len(), 4, "{e:?}");
     assert!(
         e[0].contains("history.keep_results: 0 is not in 1–100"),
         "{e:?}"
@@ -1729,6 +1732,11 @@ fn history_settings() {
         "{e:?}"
     );
     assert!(e[2].contains("history.trim_after: 10 is not in"), "{e:?}");
+    assert!(
+        e[3].contains("history.compact_at: 49 is not in 50–95"),
+        "{e:?}"
+    );
+    assert!(default.compact && default.compact_at == 80);
 }
 
 #[test]

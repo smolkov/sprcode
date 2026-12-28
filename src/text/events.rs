@@ -66,6 +66,14 @@ impl Renderer {
                 out
             }
             SessionEvent::Notice { text } => format!("sprcode: {text}\n"),
+            SessionEvent::Compacted {
+                before_tokens,
+                after_tokens,
+                ..
+            } => format!(
+                "sprcode: {}\n",
+                crate::events::compacted_text(*before_tokens, *after_tokens)
+            ),
             SessionEvent::Instructions { files, removed } => {
                 crate::context::instructions::change_text(files, removed)
                     .lines()

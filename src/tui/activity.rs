@@ -81,6 +81,8 @@ pub enum Phase {
         max: u32,
         reason: String,
     },
+    /// The conversation is being shortened (RFC 0062), until it is done.
+    Compacting,
 }
 
 #[derive(Debug, Clone)]
@@ -154,6 +156,10 @@ impl Activity {
                 self.chars_since_usage = self.chars_since_usage.saturating_add(chars);
             }
             SessionEvent::ToolCall(_) => self.phase = Phase::Thinking,
+            // A summary's text is not streamed; its usage counts.
+            SessionEvent::Usage { output_tokens, .. } if self.phase == Phase::Compacting => {
+                self.tokens_counted = self.tokens_counted.saturating_add(*output_tokens);
+            }
             SessionEvent::Usage { output_tokens, .. } => {
                 self.tokens_counted = self.tokens_counted.saturating_add(*output_tokens);
                 self.chars_since_usage = 0;
@@ -172,6 +178,13 @@ impl Activity {
                     max: *max,
                     reason: reason.clone(),
                 };
+            }
+            SessionEvent::Compacting { .. } => self.phase = Phase::Compacting,
+            // Done, or failed with a notice.
+            SessionEvent::Compacted { .. } | SessionEvent::Notice { .. }
+                if self.phase == Phase::Compacting =>
+            {
+                self.phase = Phase::Thinking;
             }
             SessionEvent::Ended { .. } => self.working = false,
             _ => {}
@@ -273,6 +286,7 @@ mod tests {
 
     fn usage(output_tokens: u64) -> SessionEvent {
         SessionEvent::Usage {
+            purpose: None,
             input_tokens: 10,
             output_tokens,
             cache_read_tokens: 0,

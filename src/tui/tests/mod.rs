@@ -81,6 +81,7 @@ fn settings(unicode: bool, colour: bool) -> Settings {
 
 fn info() -> SessionInfo {
     SessionInfo {
+        compacted: None,
         labels: Vec::new(),
         id: 1,
         name: "project".to_owned(),
@@ -347,6 +348,7 @@ mod boxes;
 mod calls;
 mod clicks;
 mod commands;
+mod compact;
 mod events;
 mod frames;
 mod git;

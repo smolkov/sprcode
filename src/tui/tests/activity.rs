@@ -26,6 +26,7 @@ pub(super) fn thinking() -> App {
         text: "The test fails because `parse` drops the last line. Let me look.".into(),
     }));
     app.update(live(SessionEvent::Usage {
+        purpose: None,
         input_tokens: 4000,
         output_tokens: 1200,
         cache_read_tokens: 0,

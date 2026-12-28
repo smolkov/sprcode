@@ -331,6 +331,7 @@ mod last_session_tests {
 
     fn session(id: u64, path: &str, updated: u64) -> SessionInfo {
         SessionInfo {
+            compacted: None,
             labels: Vec::new(),
             id,
             name: format!("s{id}"),

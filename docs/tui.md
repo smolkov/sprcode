@@ -135,6 +135,7 @@ starts with `/` is written `//…`.
 |---------|--------|
 | `/diff` | The changes of the last turn. |
 | `/undo [N]` | Go back one turn, or N (see [Undo](sessions.md#undo)). |
+| `/compact [HINT]` | Shorten the conversation: a summary in place of the earlier messages (see [Long conversations](sessions.md#long-conversations)). |
 | `/copy [N\|code]` | Copy the last answer, the one N back, or its last code block. |
 | `/background` | The background commands and what they print. |
 | `/image-gen PATH PROMPT` | Make an image with the [image model](extending.md#images). |

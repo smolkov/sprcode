@@ -99,14 +99,21 @@ trim_results = true    # false: always send every result whole
 keep_results = 20      # results of the newest 20 answers stay whole
 min_chars    = 500     # results this size or smaller are never trimmed
 trim_after   = 600000  # trim once untrimmed results pass this many characters
+compact      = true    # shorten the conversation by itself near the window
+compact_at   = 80      # at this percent of the window, 50–95
 ```
 
 The default of `trim_after` is lowered for models with a window under
 375 000 tokens, to 1.6 characters per token, and that of `keep_results` when
 the results are large; a value you set is not.
 
+Near the window the conversation is shortened to a summary
+([Long conversations](sessions.md#long-conversations)); `compact = false`
+leaves that to `/compact`.
+
 User file only. Details: [`spec/agent-loop.md`](../spec/agent-loop.md),
-"Trimmed results". [`bench/`](../bench/readme.md) measures the effect on fixed
+"Trimmed results", and [`spec/context.md`](../spec/context.md), "History
+size". [`bench/`](../bench/readme.md) measures the effect on fixed
 tasks.
 
 ## Logging

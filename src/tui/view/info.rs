@@ -196,8 +196,9 @@ fn model_item(model: &str) -> Item {
 }
 
 /// `12.3k/200k 6%`, in `warning` from 80 % and in `error` from 95 %.
-fn context_item(used: u64, window: u64) -> Item {
+fn context_item(used: u64, window: u64, estimated: bool) -> Item {
     let percent = used.saturating_mul(100).checked_div(window).unwrap_or(0);
+    let about = if estimated { "~" } else { "" };
     let tone = match percent {
         95.. => Tone::Error,
         80.. => Tone::Warning,
@@ -205,7 +206,7 @@ fn context_item(used: u64, window: u64) -> Item {
     };
     Item::new(
         Part::Other,
-        format!("{}/{} {percent}%", tokens(used), tokens(window)),
+        format!("{about}{}/{} {percent}%", tokens(used), tokens(window)),
         tone,
     )
 }
@@ -240,12 +241,20 @@ fn parts(app: &App) -> Vec<Item> {
         parts.push(item);
     }
     match app.context_window() {
-        Some(window) => parts.push(context_item(app.context_tokens, window)),
+        Some(window) => parts.push(context_item(
+            app.context_tokens,
+            window,
+            app.context_estimated,
+        )),
         // A model the server does not list: the size without a limit.
         None if app.context_tokens > 0 => {
             parts.push(Item::new(
                 Part::Other,
-                tokens(app.context_tokens),
+                format!(
+                    "{}{}",
+                    if app.context_estimated { "~" } else { "" },
+                    tokens(app.context_tokens)
+                ),
                 Tone::Dim,
             ));
         }

@@ -93,6 +93,7 @@ impl App {
         self.details = None;
         self.clear_selection();
         self.context_tokens = *context_tokens;
+        self.context_estimated = false;
         (self.requests, self.tool_calls) = (0, 0);
         self.conversation.notice(crate::events::undone_text(*turns));
     }

@@ -44,6 +44,10 @@ pub fn table(sessions: &[SessionInfo], now: u64, unicode: bool) -> String {
         .into_iter()
         .zip(sessions)
     {
+        // The conversation was shortened (RFC 0062).
+        if let Some(c) = &session.compacted {
+            line.push_str(&format!("  {}", c.text()));
+        }
         if let Some(q) = &session.question {
             line.push_str(&format!("  ? {}", q.summary));
         }
@@ -128,6 +132,7 @@ mod tests {
 
     fn info(name: &str, state: State, created: u64) -> SessionInfo {
         SessionInfo {
+            compacted: None,
             labels: Vec::new(),
             id: 1,
             name: name.into(),
@@ -265,6 +270,18 @@ old       ~/ws/sprcode                  anthropic/sonnet  build  saved  2m
             table(&sessions, 1030, true),
             "sprcode  ~/ws/sprcode  anthropic/sonnet  build    working  30s\n\
              docs-2   ~/ws/sprcode  anthropic/sonnet  analyst  idle     10m\n"
+        );
+        // A shortened conversation says so (RFC 0062).
+        let mut short = info("short", State::Idle, 1000);
+        short.compacted = Some(crate::protocol::CompactedInfo {
+            times: 2,
+            messages: 182,
+            at: 0,
+        });
+        assert_eq!(
+            table(&[short], 1030, true),
+            "short  ~/ws/sprcode  anthropic/sonnet  build  idle  30s  \
+             shortened 2× (182 messages not sent)\n"
         );
     }
 }
