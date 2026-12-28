@@ -1,6 +1,6 @@
 # TUI: boxes
 
-The model picker, the language server box, the skills box and the agent box. Part of the [TUI](tui.md) specification.
+The model picker, the language server box, the skills box, the agent box and the permissions box. Part of the [TUI](tui.md) specification.
 
 ## Model picker
 
@@ -381,3 +381,62 @@ Enter attach ─ a agent… ─ Tab agents ─ Esc close
   turns, queued messages and how long its question has been open.
 - On a narrow terminal `TOKENS`, then `TURN` are left out.
 - There is no `COST` column: `sprcode` has no prices of models yet.
+
+## Permissions
+
+`/permissions` opens a box with the permission rules in effect for the
+session (RFC 0064), from the `permissions` request (see
+[`protocol.md`](protocol.md)). It opens with the answer; a request that
+fails shows the error in the conversation.
+
+```
+── Permissions for "project" ───────────────────────────────────────────────────
+Filter:
+
+deny
+▶ read(.env*) except .env.example   config.toml:12
+  edit(.git, .git/**)               built-in
+ask
+  run_command(git push)             agent plan
+allow
+  edit_file(src/**)                 session
+  run_command(cargo test)           saved (workspace)  2026-12-19
+  fetch_url(docs.rs)                saved (everywhere)  2026-12-20
+defaults
+  read_file                         allow
+  edit_file                         ask
+in ~/.config/sprcode/config.toml
+2 deny ─ 1 ask ─ 3 allow
+↑↓ select ─ Delete remove saved rule ─ Esc close
+```
+
+| Key | Action |
+|-----|--------|
+| `Up` / `Down` | Select the previous / next rule. |
+| `Delete` | On a saved rule: ask `Remove saved rule allow RULE for this workspace? y yes ─ other key no`; `y` removes it (`remove_saved_rule`) and the box shows the answer. On any other rule: say where it is changed (`not a saved rule; change it in ~/.config/sprcode/config.toml`, `a session rule; it ends with the session`, …). |
+| `Esc` | Close. |
+| other keys | Edit the filter: rule, source and action, any case. |
+
+- The rules come in the order they win: `deny`, `ask`, `allow`, each
+  under a heading and in the order of their sources (files and the agent,
+  built-in, scratch directory, session, saved), then `defaults`, one row
+  per tool with its action when no rule matches.
+- Each row has the rule, with `except` and its patterns, and its source:
+  file and line, `agent NAME`, `session`, `saved (workspace)` or
+  `saved (everywhere)` with its date, `built-in`. Saved rules are in the
+  accent colour, built-in rules and defaults dim. Rules are shown with
+  hidden characters made visible (`⟨U+202E⟩`).
+- The line under the list says where the selected rule is kept: its file,
+  or `permissions.toml` for a saved rule; it holds the question and the
+  answer of `Delete` instead while they are open.
+- The status line counts the rules of each action, defaults left out, and
+  says when saved rules are not used (`⚠ saved permission rules are not
+  used: …`), when some are left out (`⚠ N saved left out: …`, the first in
+  full), or when they are off (`saved rules off`).
+- `Delete` removes, not a letter: the letters go to the filter. A saved
+  rule removed elsewhere (`sprcode permissions remove`) is gone from the
+  box at the next `/permissions`.
+- The rules are those of the session's last turn: an agent changed since
+  counts from its next turn, as for the calls.
+- The box does not open while a question is open, and a question that
+  opens closes it, as for the skills box. The end of the session closes it.

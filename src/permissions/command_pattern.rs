@@ -1,5 +1,5 @@
-//! Command patterns of `run_command` (see `spec/config.md`, "Command
-//! patterns"): words matched from the start of a command.
+//! Command patterns of `run_command` (see `spec/config-permissions.md`,
+//! "Command patterns"): words matched from the start of a command.
 
 use std::fmt;
 

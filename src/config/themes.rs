@@ -1,4 +1,4 @@
-//! Themes besides the `[themes.NAME]` tables (see `spec/config.md`, "Themes"):
+//! Themes besides the `[themes.NAME]` tables (see `spec/config-tui.md`, "Themes"):
 //! the files of the `themes/` directory next to the user file, and the themes
 //! bundled with `sprcode`. A theme file has the keys of a table at its top level.
 

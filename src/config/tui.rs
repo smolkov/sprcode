@@ -238,7 +238,7 @@ pub const CODE_THEMES: [&str; 20] = [
     "Solarized (light)",
 ];
 
-/// Where a custom theme comes from (see `spec/config.md`, "Themes").
+/// Where a custom theme comes from (see `spec/config-tui.md`, "Themes").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ThemeSource {
     /// A `[themes.NAME]` table of the user file.

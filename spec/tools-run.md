@@ -45,7 +45,7 @@ Runs a shell command in the workspace and returns its output.
   they were written.
 - The permission question shows the command exactly as it will run, with the
   working directory. How commands with `;`, `&&`, pipes and the like are
-  matched against rules: [`config.md`](config.md), "Commands with several parts".
+  matched against rules: [`config-permissions.md`](config-permissions.md), "Commands with several parts".
 
 Result: the output, then a last line `exit code 0`. Output cut by the size
 limit keeps its start and end (see [Result size](tools.md#result-size)), which
@@ -73,7 +73,7 @@ keeps both the first error and the final summary of a build.
 Shown: the command; expanded: command, working directory and output.
 
 Permission: each part of the command line, and the targets of its
-redirections (see [Permissions](tools.md#permissions) and [`config.md`](config.md),
+redirections (see [Permissions](tools.md#permissions) and [`config-permissions.md`](config-permissions.md),
 "Commands with several parts"). A redirection target `$TMPDIR/…` or
 `$SPRCODE_TMP/…` (also `${…}`) is the path in the scratch directory, as
 long as the command line names the variable nowhere else (no

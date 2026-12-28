@@ -88,8 +88,8 @@ are to be described from the file list only.
 ### Protected files
 
 A file that `read_file` may not read (a built-in secret file such as
-`.env`, or a `deny` rule of `[permissions]`, see [`config.md`](config.md),
-"Permissions") is in the file list, but its diff is never sent:
+`.env`, or a `deny` rule of `[permissions]`, see
+[`config-permissions.md`](config-permissions.md)) is in the file list, but its diff is never sent:
 
 ```text
 .env: diff not sent (protected file)

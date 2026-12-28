@@ -41,7 +41,7 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::config::{Action, Permissions, Rule, Tool};
-use crate::permissions::{Checker, Decision, Proposal, SessionRules, Workspace};
+use crate::permissions::{Checker, Decision, Proposal, SavedRules, SessionRules, Workspace};
 use crate::provider::ToolSpec;
 
 pub use ask_user::{AskOption, AskQuestion, UserAnswer};
@@ -78,6 +78,11 @@ pub struct Env {
     pub images: Option<Arc<generate_image::ImageEnv>>,
     /// Keeps what the file tools change, for undo (RFC 0045).
     pub record: record::Recording,
+    /// The saved "always" answers of the workspace (RFC 0064), read again
+    /// before each call when the file changed.
+    pub saved: Arc<SavedRules>,
+    /// The saved rules as they were at the last reading.
+    pub saved_rules: Arc<Vec<Rule>>,
 }
 
 impl Env {
@@ -86,6 +91,7 @@ impl Env {
             permissions: &self.permissions,
             session: &self.session,
             workspace: &self.workspace,
+            saved: &self.saved_rules,
         }
     }
 }

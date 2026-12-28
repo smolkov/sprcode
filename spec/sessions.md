@@ -107,7 +107,7 @@ full output of a long command.
   the user). A failure is a `notice`; the turn goes on without it.
 - **Access:** an extra directory with `write` access, and a built-in
   `allow` rule for the `read` and `edit` groups in it, so the file tools do
-  not ask (see `spec/config.md`, "Built-in rules"). Redirections of
+  not ask (see `spec/config-permissions.md`, "Built-in rules"). Redirections of
   `run_command` into it, also as `$TMPDIR/…` and `$SPRCODE_TMP/…`, do
   not ask either; the command itself is checked as always. Commands get it
   as `TMPDIR` and `SPRCODE_TMP` (see `spec/tools-run.md`, "run_command"), and
@@ -135,7 +135,7 @@ decision is needed.
 
   | Decision | When | The session |
   |----------|------|-------------|
-  | Permission question | A tool call is `ask` (see [`config.md`](config.md), "Permissions"). | Stops at that call until a client answers. Tool calls after it in the same answer wait too; calls before it have already run. |
+  | Permission question | A tool call is `ask` (see [`config-permissions.md`](config-permissions.md)). | Stops at that call until a client answers. Tool calls after it in the same answer wait too; calls before it have already run. |
   | Limit question | The turn reached its limit of model requests or tool calls. | Stops before the next model request or tool call until a client answers "continue" or "stop". **Continue** starts a new budget of the same size; **stop** ends the turn with the notice "limit reached". |
 
   What a question contains and how it is answered: [Questions](#questions).
@@ -228,7 +228,7 @@ A permission question also has:
 |-------|---------|
 | `call` | Tool name, the call's id from the model, and its arguments exactly as the model sent them (JSON). |
 | `details` | What the tool will do, prepared by the tool: resolved paths, the diff or new content, the command with its parts and working directory. Per tool in [`tools.md`](tools.md), "Questions". |
-| `reason` | Why it asks: the deciding rule and its source (`config.toml:24`, `.sprcode/config.toml:3`) or `default for edit_file`, and the rule's `message` if it has one (see [`config.md`](config.md), "Checking order"). |
+| `reason` | Why it asks: the deciding rule and its source (`config.toml:24`, `.sprcode/config.toml:3`) or `default for edit_file`, and the rule's `message` if it has one (see [`config-permissions.md`](config-permissions.md), "Checking order"). |
 | `proposals` | Allow rules for "always", narrowest first (see [`tools.md`](tools.md), "Permissions"). |
 | `text` | The model's text in the same answer before the tool call, if any, so the user sees what the model said it was about to do. |
 
@@ -265,7 +265,7 @@ first and the whole on request. **(assumption)**
 | Choice | For | Effect |
 |--------|-----|--------|
 | `allow` | permission | Run this call once. |
-| `allow_always` | permission | Run this call and add allow rules to the session. The answer names the rules: one of `proposals` (each is a set of rules), or rules the user typed for this tool (for `run_command` also `write_file`/`read_file` rules for its redirections). Together they must allow this call; otherwise the answer is rejected and the question stays open. |
+| `allow_always` | permission | Run this call and add allow rules to the session. The answer names the rules: one of `proposals` (each is a set of rules), or rules the user typed for this tool (for `run_command` also `write_file`/`read_file` rules for its redirections). Together they must allow this call; otherwise the answer is rejected and the question stays open. With `save` (`workspace` or `everywhere`, RFC 0064) the rules are saved for later sessions instead (see [`config-permissions.md`](config-permissions.md), "Saved rules"); a rule too wide to save, a path rule for `everywhere`, or `saved = false` rejects the answer the same way. Left out: this session only. |
 | `deny` | permission | Do not run the call; the model gets `denied by the user`. |
 | `deny_message` | permission | As `deny`, with a text for the model: `denied by the user: <text>`. |
 | `cancel` | all | Deny, and cancel the turn. |

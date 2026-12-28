@@ -121,3 +121,89 @@ fn the_old_codeagent_directories_are_hidden_too() {
         assert!(out.contains(&home.join(rel)), "{rel}: {out:?}");
     }
 }
+
+#[test]
+fn a_hidden_place_in_a_writable_directory_stays_hidden() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("home");
+    let ssh = home.join(".ssh");
+    let runtime = tmp.path().join("run");
+    let scratch = runtime.join("scratch");
+    std::fs::create_dir_all(&ssh).unwrap();
+    std::fs::create_dir_all(&scratch).unwrap();
+    let writable = Writable {
+        dirs: vec![home.clone(), scratch.clone()],
+    };
+    let args = bwrap_args(
+        &sandbox(true, vec![runtime.clone(), ssh.clone()]),
+        &home,
+        &writable,
+    );
+    let at = |flag: &str, p: &Path| {
+        let p = p.to_string_lossy().into_owned();
+        args.windows(2)
+            .position(|w| w[0] == flag && w[1] == p)
+            .unwrap_or_else(|| panic!("{flag} {p}: {args:?}"))
+    };
+    // The home directory is bound before its .ssh is hidden; the runtime
+    // directory is hidden before the scratch directory in it is bound.
+    assert!(at("--bind", &home) < at("--tmpfs", &ssh));
+    assert!(at("--tmpfs", &runtime) < at("--bind", &scratch));
+}
+
+#[test]
+fn the_config_directory_in_use_is_hidden() {
+    let home = Path::new("/home/u");
+    assert_eq!(
+        config_places(Path::new("/srv/conf/sprcode/config.toml"), Some(home)),
+        [PathBuf::from("/srv/conf/sprcode")]
+    );
+    // In the home directory itself: only the two files.
+    assert_eq!(
+        config_places(Path::new("/home/u/sprcode.toml"), Some(home)),
+        [
+            PathBuf::from("/home/u/sprcode.toml"),
+            PathBuf::from("/home/u/permissions.toml"),
+        ]
+    );
+    assert!(config_places(Path::new("/config.toml"), Some(home)).is_empty());
+    assert!(config_places(Path::new("config.toml"), Some(home)).is_empty());
+}
+
+/// With `bwrap` and user namespaces: a command in a workspace that holds
+/// a hidden place neither sees nor writes it.
+#[test]
+fn bwrap_keeps_a_hidden_place_in_the_workspace_hidden() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ws = tmp.path().canonicalize().unwrap();
+    let hidden_dir = ws.join(".config/sprcode");
+    std::fs::create_dir_all(&hidden_dir).unwrap();
+    std::fs::write(hidden_dir.join("permissions.toml"), "secret").unwrap();
+    let writable = Writable {
+        dirs: vec![ws.clone()],
+    };
+    let mut args = bwrap_args(&sandbox(true, vec![hidden_dir.clone()]), &ws, &writable);
+    args.extend([
+        "--".into(),
+        "sh".into(),
+        "-c".into(),
+        "cat .config/sprcode/permissions.toml; echo x > .config/sprcode/permissions.toml".into(),
+    ]);
+    let out = match std::process::Command::new("bwrap").args(&args).output() {
+        Ok(out) => out,
+        Err(e) => {
+            eprintln!("skipped: bwrap not found: {e}");
+            return;
+        }
+    };
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    if stderr.contains("bwrap:") {
+        eprintln!("skipped: bwrap cannot run here: {stderr}");
+        return;
+    }
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("secret"));
+    assert_eq!(
+        std::fs::read_to_string(hidden_dir.join("permissions.toml")).unwrap(),
+        "secret"
+    );
+}

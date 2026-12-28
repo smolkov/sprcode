@@ -17,6 +17,7 @@ use crate::events::{
     PERMISSION_CHOICES, Permission, Question, QuestionKind, Reply, SessionEvent, SessionRef, State,
     ToolCallEvent, TurnInfo,
 };
+use crate::permissions::{Scope, saved};
 use crate::provider::Block;
 use crate::tools::{self, Prepared, PreparedCall, ToolOutput, ask_user};
 use crate::tools::{report, todo};
@@ -177,6 +178,7 @@ impl Runner {
         if call.name == tools::jobs::OUTPUT_NAME {
             return self.command_output_call(call, events, cancel).await;
         }
+        self.refresh_saved(events);
         let arguments = match self.restore_secrets(call) {
             Ok(arguments) => arguments,
             Err(text) => return (ToolOutput::error(text), CallState::Error, None),
@@ -351,7 +353,13 @@ impl Runner {
         );
         let validate = |answer: &Answer| -> Result<Option<Vec<Rule>>, String> {
             match answer {
-                Answer::AllowAlways { rules } => prepared.accept_rules(&self.env, rules).map(Some),
+                Answer::AllowAlways { rules, save } => {
+                    let rules = prepared.accept_rules(&self.env, rules)?;
+                    if let Some(scope) = save {
+                        may_save(&self.env, &rules, *scope)?;
+                    }
+                    Ok(Some(rules))
+                }
                 Answer::DenyMessage { text } if text.trim().is_empty() => {
                     Err("the message is empty".into())
                 }
@@ -367,6 +375,13 @@ impl Runner {
         };
         match answer {
             Answer::Allow => Decided::Run,
+            Answer::AllowAlways {
+                save: Some(scope), ..
+            } => {
+                let rules = rules.unwrap_or_default();
+                self.save_rules(rules, scope, events).await;
+                Decided::Run
+            }
             Answer::AllowAlways { .. } => {
                 let rules = rules.unwrap_or_default();
                 let texts: Vec<String> = rules.iter().map(ToString::to_string).collect();
@@ -376,6 +391,7 @@ impl Runner {
                 let mut session = (*self.env.session).clone();
                 session.add(rules);
                 self.env.session = Arc::new(session);
+                self.publish_rules();
                 events.notice(format!("rules added: {}", texts.join(", ")));
                 Decided::Run
             }
@@ -459,6 +475,67 @@ impl Runner {
                 )
             }
             _ => Decided::Stop(Stop::Cancelled),
+        }
+    }
+
+    /// Saves the rules of an "always" answer for later sessions (RFC
+    /// 0064). They are not added to the session's rules, so removing them
+    /// later really removes them; if the file cannot be written, they hold
+    /// for this session only.
+    async fn save_rules(&mut self, rules: Vec<Rule>, scope: Scope, events: &EventSink) {
+        let texts: Vec<String> = rules.iter().map(ToString::to_string).collect();
+        let notations: Vec<String> = rules.iter().map(Rule::notation).collect();
+        let saved = match self.env.saved.file() {
+            Some(file) => {
+                let file = file.to_path_buf();
+                let workspace = match scope {
+                    Scope::Workspace => Some(self.env.saved.workspace().to_path_buf()),
+                    Scope::Everywhere => None,
+                };
+                tokio::task::spawn_blocking(move || {
+                    saved::save(
+                        &file,
+                        &notations,
+                        workspace.as_deref(),
+                        &crate::clock::today(),
+                    )
+                })
+                .await
+                .unwrap_or_else(|e| Err(e.to_string()))
+            }
+            None => Err("saved rules are off (permissions.saved = false)".into()),
+        };
+        match saved {
+            Ok(()) => {
+                self.refresh_saved(events);
+                events.notice(format!("saved for {}: {}", scope.label(), texts.join(", ")));
+            }
+            Err(e) => {
+                self.journal(Record::Rules {
+                    rules: texts.clone(),
+                });
+                let mut session = (*self.env.session).clone();
+                session.add(rules);
+                self.env.session = Arc::new(session);
+                self.publish_rules();
+                events.notice(format!(
+                    "not saved: {e}; for this session only: {}",
+                    texts.join(", ")
+                ));
+            }
+        }
+    }
+
+    /// Reads the saved rules again if their file changed (RFC 0064), so
+    /// that a rule saved or removed elsewhere counts from this call on.
+    fn refresh_saved(&mut self, events: &EventSink) {
+        let (rules, notices) = self.env.saved.refresh();
+        if !Arc::ptr_eq(&rules, &self.env.saved_rules) {
+            self.env.saved_rules = rules;
+            self.publish_rules();
+        }
+        for notice in notices {
+            events.notice(notice);
         }
     }
 
@@ -585,4 +662,19 @@ pub(super) fn calls_of(answer: &Streamed) -> Vec<CallIn> {
         }
     }
     calls
+}
+
+/// Whether `rules` may be saved for `scope` (RFC 0064): each must be
+/// narrow enough, and saved rules must be on. The question stays open
+/// otherwise.
+fn may_save(env: &tools::Env, rules: &[Rule], scope: Scope) -> Result<(), String> {
+    if env.saved.file().is_none() {
+        return Err("saved rules are off (permissions.saved = false)".into());
+    }
+    for rule in rules {
+        if let Some(why) = saved::refusal(rule, scope) {
+            return Err(format!("{}: {why}", rule.notation()));
+        }
+    }
+    Ok(())
 }

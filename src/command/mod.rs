@@ -13,6 +13,7 @@ pub mod ls;
 pub mod mcp;
 pub mod models;
 pub mod new;
+pub mod permissions;
 pub mod run;
 pub mod send;
 pub mod server;

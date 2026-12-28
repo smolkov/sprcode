@@ -87,27 +87,47 @@ async fn line_answers() {
             text: "use b.txt".into()
         })
     );
-    let (reply, out) = answer(&q, "a\n\n").await;
+    // `Enter` takes the first rule, `Enter` again this session.
+    let (reply, out) = answer(&q, "a\n\n\n").await;
     assert_eq!(
         reply,
         answered(Answer::AllowAlways {
-            rules: vec!["write_file(./a.txt)".into()]
+            rules: vec!["write_file(./a.txt)".into()],
+            save: None,
         })
     );
     assert!(
         out.contains("  1  write_file(./a.txt)\n  2  edit(./**)\nrule [1]> "),
         "{out}"
     );
+    // A path rule may be saved for this workspace, not everywhere.
+    assert!(
+        out.contains(
+            "  1  this session\n  2  this workspace: later sessions in this workspace will not ask\nfor [1]> "
+        ),
+        "{out}"
+    );
+    let (reply, out) = answer(&q, "a\n\n3\n2\n").await;
     assert_eq!(
-        answer(&q, "a\n2\n").await.0,
+        reply,
         answered(Answer::AllowAlways {
-            rules: vec!["edit(./**)".into()]
+            rules: vec!["write_file(./a.txt)".into()],
+            save: Some(crate::permissions::Scope::Workspace),
+        })
+    );
+    assert!(out.contains("choose 1–2"), "{out}");
+    assert_eq!(
+        answer(&q, "a\n2\n1\n").await.0,
+        answered(Answer::AllowAlways {
+            rules: vec!["edit(./**)".into()],
+            save: None,
         })
     );
     assert_eq!(
-        answer(&q, "a\nwrite_file(*.txt)\n").await.0,
+        answer(&q, "a\nwrite_file(*.txt)\n\n").await.0,
         answered(Answer::AllowAlways {
-            rules: vec!["write_file(*.txt)".into()]
+            rules: vec!["write_file(*.txt)".into()],
+            save: None,
         })
     );
     // A wrong key, a wrong number, then an answer.

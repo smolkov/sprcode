@@ -21,6 +21,7 @@ use crate::config::Symbols;
 use crate::error::{Error, Result};
 use crate::events::{Answer, Question};
 use crate::output::{note, write_stdout};
+use crate::permissions::Scope;
 use crate::protocol::{Request, SessionInfo};
 use crate::runtime::current_thread;
 use crate::text::sessions::age;
@@ -78,6 +79,10 @@ pub struct Chat {
     /// Answer only if ID is still the open question.
     #[arg(long, value_name = "ID", conflicts_with = "list")]
     pub id: Option<String>,
+    /// With `always RULE`: keep the rule for later sessions of this
+    /// workspace, or of every workspace (RFC 0064).
+    #[arg(long, value_name = "SCOPE", value_enum, conflicts_with_all = ["list", "questions"])]
+    pub save: Option<Scope>,
     /// The session to chat with (default: a new one), DIR with --new,
     /// sessions with --questions or --list, or NAME CHOICE to answer once:
     /// allow, always RULE, deny [MESSAGE...], cancel, continue, stop,
@@ -176,9 +181,12 @@ impl Chat {
             [name, choice, rest @ ..] if !self.new && CHOICES.contains(&choice.as_str()) => {
                 Ok(Mode::Script {
                     name,
-                    answer: parse_choice(choice, rest)?,
+                    answer: parse_choice(choice, rest, self.save)?,
                 })
             }
+            _ if self.save.is_some() => Err(Error::Usage(
+                "--save is for always: sprcode chat NAME always --save workspace RULE".to_owned(),
+            )),
             _ if self.id.is_some() => Err(Error::Usage(
                 "--id needs a session and a choice: sprcode chat NAME CHOICE --id ID".to_owned(),
             )),
@@ -229,7 +237,13 @@ impl Chat {
 }
 
 /// `sprcode chat NAME CHOICE ...` as an answer.
-fn parse_choice(choice: &str, rest: &[String]) -> Result<Answer> {
+/// `save`: `--save`, only with `always`.
+fn parse_choice(choice: &str, rest: &[String], save: Option<Scope>) -> Result<Answer> {
+    if save.is_some() && choice != "always" {
+        return Err(Error::Usage(
+            "--save is for always: sprcode chat NAME always --save workspace RULE".to_owned(),
+        ));
+    }
     let text = rest.join(" ");
     let text = text.trim();
     let no_more = |answer: Answer| {
@@ -255,6 +269,7 @@ fn parse_choice(choice: &str, rest: &[String]) -> Result<Answer> {
         )),
         "always" => Ok(Answer::AllowAlways {
             rules: vec![text.to_owned()],
+            save,
         }),
         other => Err(Error::Usage(format!("unknown choice `{other}`"))),
     }
@@ -428,6 +443,7 @@ mod tests {
             list: false,
             json: false,
             id: id.map(str::to_owned),
+            save: None,
             words: words.iter().map(|w| (*w).to_owned()).collect(),
         }
     }
@@ -478,10 +494,28 @@ mod tests {
             Mode::Script {
                 name: "a",
                 answer: Answer::AllowAlways {
-                    rules: vec!["run_command(cargo test)".into()]
+                    rules: vec!["run_command(cargo test)".into()],
+                    save: None,
                 }
             }
         );
+        let mut c = chat(&["a", "always", "run_command(cargo", "test)"], None);
+        c.save = Some(Scope::Workspace);
+        assert_eq!(
+            c.mode().unwrap(),
+            Mode::Script {
+                name: "a",
+                answer: Answer::AllowAlways {
+                    rules: vec!["run_command(cargo test)".into()],
+                    save: Some(Scope::Workspace),
+                }
+            }
+        );
+        for words in [&["a", "allow"][..], &["a"][..]] {
+            let mut c = chat(words, None);
+            c.save = Some(Scope::Everywhere);
+            assert!(matches!(c.mode(), Err(Error::Usage(_))), "{words:?}");
+        }
         for (words, id) in [
             (&["a", "always"][..], None),
             (&["a", "allow", "x"][..], None),

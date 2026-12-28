@@ -33,6 +33,7 @@ use super::keys::{self, Action, Focus};
 use super::lsp::LspBox;
 use super::picker::{Picker, Purpose};
 use super::prompt::Prompt;
+use super::rules::RulesBox;
 use super::selection::Selection;
 use super::sessions::{ListAction, SessionList};
 use super::settings::{BoxAction, SettingsBox};
@@ -325,6 +326,10 @@ pub struct App {
     pub picker: Option<Picker>,
     /// A `models` request is on its way to open the picker for this.
     picker_wanted: Option<Purpose>,
+    /// The box of `/permissions` (RFC 0064).
+    pub rules_box: Option<RulesBox>,
+    /// A `permissions` request is on its way to open the box.
+    rules_wanted: bool,
     /// The box of `/skills` (RFC 0023).
     pub skills_box: Option<SkillsBox>,
     /// A `skills` request is on its way to open the box.
@@ -481,6 +486,8 @@ impl App {
             dialog: None,
             picker: None,
             picker_wanted: None,
+            rules_box: None,
+            rules_wanted: false,
             skills_box: None,
             skills_wanted: false,
             skills_info: None,
@@ -575,6 +582,8 @@ impl App {
             self.picker_wanted = None;
             self.skills_box = None;
             self.skills_wanted = false;
+            self.rules_box = None;
+            self.rules_wanted = false;
             self.agents_box = None;
             self.agents_wanted = false;
             self.session_list = None;
@@ -596,6 +605,8 @@ impl App {
             }
             self.skills_box = None;
             self.skills_wanted = false;
+            self.rules_box = None;
+            self.rules_wanted = false;
             self.agents_box = None;
             self.agents_wanted = false;
             self.command_list = None;
@@ -603,6 +614,7 @@ impl App {
         // The picker can open late, when the server answers.
         if self.picker.is_some()
             || self.skills_box.is_some()
+            || self.rules_box.is_some()
             || self.agents_box.is_some()
             || commands::search_text(&self.editor.text()).is_none()
         {
@@ -611,6 +623,7 @@ impl App {
 
         let boxed = self.picker.is_some()
             || self.skills_box.is_some()
+            || self.rules_box.is_some()
             || self.agents_box.is_some()
             || self.session_list.is_some()
             || self.settings_box.is_some()
@@ -1056,7 +1069,10 @@ impl App {
                 Some(prompt) if prompt.id() == q.id && !prompt.sending => Some(prompt),
                 _ => {
                     self.open_question(&q);
-                    Some(Prompt::new(q, self.settings.look.symbols.unicode))
+                    Some(
+                        Prompt::new(q, self.settings.look.symbols.unicode)
+                            .at(&self.session.workspace),
+                    )
                 }
             },
             None => None,
@@ -1281,7 +1297,10 @@ impl App {
             SessionEvent::Question(question) => {
                 self.open_question(&question);
                 if !replay && !question.choices.is_empty() {
-                    self.prompt = Some(Prompt::new(*question, self.settings.look.symbols.unicode));
+                    self.prompt = Some(
+                        Prompt::new(*question, self.settings.look.symbols.unicode)
+                            .at(&self.session.workspace),
+                    );
                 }
             }
             SessionEvent::QuestionClosed { id, closed } => self.question_closed(&id, &closed),
@@ -1446,6 +1465,9 @@ impl App {
             }
             (Request::Skills { .. } | Request::SetSkills { .. }, Ok(Payload::Skills(info))) => {
                 self.skills(*info);
+            }
+            (Request::Permissions { .. } | Request::RemoveSavedRule { .. }, result) => {
+                self.rules_answer(result, lost);
             }
             (Request::Skills { .. }, Err(message)) => {
                 self.skills_asked = false;
@@ -1747,6 +1769,72 @@ impl App {
         {
             self.skills_box = Some(SkillsBox::new(info));
         }
+    }
+
+    /// An answer to `permissions` or `remove_saved_rule` (RFC 0064): an
+    /// open box shows it, and the box opens if it was asked for.
+    fn rules_answer(&mut self, result: Result<Payload, String>, lost: bool) {
+        let wanted = std::mem::take(&mut self.rules_wanted);
+        match result {
+            Ok(Payload::Permissions(info)) => {
+                if let Some(open) = &mut self.rules_box {
+                    open.set(*info);
+                } else if wanted
+                    && !lost
+                    && self.prompt.is_none()
+                    && self.dialog.is_none()
+                    && self.session_list.is_none()
+                    && self.picker.is_none()
+                    && self.ended.is_none()
+                {
+                    self.rules_box = Some(RulesBox::new(*info));
+                }
+            }
+            Err(message) => match &mut self.rules_box {
+                Some(open) => {
+                    open.asking = false;
+                    open.notice = Some(message);
+                }
+                None if wanted && !lost => self.conversation.error(message),
+                None => {}
+            },
+            Ok(_) => {}
+        }
+    }
+
+    fn rules_key(&mut self, key: KeyEvent) -> Vec<Effect> {
+        let mut effects = vec![Effect::Redraw];
+        let session = self.session.name.clone();
+        let Some(open) = &mut self.rules_box else {
+            return effects;
+        };
+        // A removal waits for `y`; any other key keeps the rule.
+        if let Some(rule) = open.confirm.take() {
+            let yes = matches!(key.code, KeyCode::Char('y' | 'Y'))
+                && key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+            if yes && let Some(saved) = &rule.saved {
+                open.asking = true;
+                open.notice = Some(format!("removing allow {}", rule.rule));
+                effects.push(Effect::Request(Request::RemoveSavedRule {
+                    session,
+                    rule: rule.rule.clone(),
+                    scope: saved.scope,
+                }));
+            }
+            return effects;
+        }
+        match key.code {
+            KeyCode::Esc => self.rules_box = None,
+            KeyCode::Up => open.up(),
+            KeyCode::Down => open.down(),
+            KeyCode::Delete if !open.asking => open.remove(),
+            _ => {
+                if let Some(edit) = keys::edit(key) {
+                    open.edit(edit);
+                }
+            }
+        }
+        effects
     }
 
     fn skills_key(&mut self, key: KeyEvent) -> Vec<Effect> {
@@ -2269,6 +2357,9 @@ impl App {
         }
         if self.skills_box.is_some() {
             return self.skills_key(key);
+        }
+        if self.rules_box.is_some() {
+            return self.rules_key(key);
         }
         if self.agents_box.is_some() {
             return self.agents_key(key);
@@ -2836,6 +2927,8 @@ impl App {
             picker.paste(text);
         } else if let Some(skills) = &mut self.skills_box {
             skills.paste(text);
+        } else if let Some(rules) = &mut self.rules_box {
+            rules.paste(text);
         } else if let Some(agents) = &mut self.agents_box {
             agents.paste(text);
         } else if self.settings_box.is_some() {
@@ -2859,6 +2952,7 @@ impl App {
         let step = self.settings.scroll_lines;
         let boxed = self.picker.is_some()
             || self.skills_box.is_some()
+            || self.rules_box.is_some()
             || self.agents_box.is_some()
             || self.session_list.is_some()
             || self.settings_box.is_some()
@@ -3140,7 +3234,11 @@ impl App {
             }
             ("new", "") => self.new_session(None),
             ("new", name) => self.new_session(Some(name.to_owned())),
-            ("clear" | "permissions" | "commit", _) => {
+            ("permissions", _) => {
+                self.rules_wanted = true;
+                vec![Effect::Request(Request::Permissions { session })]
+            }
+            ("clear" | "commit", _) => {
                 self.conversation
                     .notice(format!("`/{name}` comes with a later version"));
                 Vec::new()

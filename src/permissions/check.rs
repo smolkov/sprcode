@@ -168,6 +168,8 @@ pub struct Checker<'a> {
     pub permissions: &'a Permissions,
     pub session: &'a SessionRules,
     pub workspace: &'a Workspace,
+    /// The saved "always" answers that hold in the workspace (RFC 0064).
+    pub saved: &'a [Rule],
 }
 
 /// Files a command may always redirect to or from.
@@ -189,6 +191,13 @@ impl Checker<'_> {
             .chain(&self.permissions.builtin)
             .chain(self.workspace.scratch_rule())
             .chain(self.session.rules())
+            .chain(self.saved)
+    }
+
+    /// Every rule checked, in the order of the sources: the files and
+    /// the agent, built-in, scratch, session, saved.
+    pub fn all_rules(&self) -> impl Iterator<Item = &Rule> {
+        self.rules()
     }
 
     fn default(&self, tool: Tool) -> Decision {

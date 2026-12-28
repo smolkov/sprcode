@@ -16,7 +16,7 @@ expression: text
 > /help                    Show keys and commands                               
   /clear                   later version                                        
   /model [PROVIDER/MODEL]  Change or choose the model; --default saves it       
-  /permissions             later version                                        
+  /permissions             Show the rules in effect; remove saved ones          
   /sessions                Open the session list                                
   /new [NAME]              Start a new session, choose its model                
   /attach [NAME]           Attach to another session; without one, choose it    

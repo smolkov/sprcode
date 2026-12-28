@@ -36,7 +36,8 @@ use crate::tools::report::Reported;
 pub use asker::{Asker, PolicyAsker};
 pub use compact::FIXED_LINE as COMPACTED_LINE;
 pub use handles::{
-    AgentHandle, CancelReason, InstructionsHandle, InstructionsState, ModelHandle, SkillsHandle,
+    AgentHandle, CancelReason, InstructionsHandle, InstructionsState, ModelHandle, RulesHandle,
+    SkillsHandle,
 };
 pub use history::{Compaction, History, INTERRUPTED, Journal, Record};
 pub use input::UserInput;
@@ -117,6 +118,8 @@ pub struct Runner {
     /// The section changed: the prompt is built again.
     instructions_dirty: bool,
     instructions_handle: InstructionsHandle,
+    /// The rules in effect, for `/permissions` (RFC 0064).
+    rules_handle: RulesHandle,
     /// The provider's count of the last request (RFC 0062); `None` after a
     /// resume or a compaction.
     counted: Option<compact::Counted>,
@@ -160,6 +163,7 @@ impl Runner {
             secrets: setup.secrets,
             refused_images: BTreeSet::new(),
             instructions_handle: InstructionsHandle::default(),
+            rules_handle: RulesHandle::default(),
             instructions_places: setup.instructions,
             instructions_last: Vec::new(),
             instructions_section: String::new(),
@@ -211,6 +215,7 @@ impl Runner {
             session.add(rules);
             self.env.session = Arc::new(session);
         }
+        self.publish_rules();
         self.turns = turns;
         problems
     }
@@ -282,6 +287,20 @@ impl Runner {
     /// What the last turn read of the project instructions (RFC 0038).
     pub fn instructions(&self) -> InstructionsHandle {
         self.instructions_handle.clone()
+    }
+
+    /// The rules in effect (RFC 0064); set now and after each change.
+    pub fn rules(&self) -> RulesHandle {
+        self.publish_rules();
+        self.rules_handle.clone()
+    }
+
+    /// Tells the [`RulesHandle`] the rules now in effect.
+    fn publish_rules(&self) {
+        self.rules_handle.set(crate::tools::Env {
+            record: crate::tools::record::Recording::default(),
+            ..self.env.clone()
+        });
     }
 
     /// The files of the session's last `instructions` event, from its log:
@@ -386,6 +405,7 @@ impl Runner {
             self.system = secrets.hide(&self.system);
         }
         self.env.workspace = workspace;
+        self.publish_rules();
     }
 
     /// The tools the agent of the running turn leaves out.

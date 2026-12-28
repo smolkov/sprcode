@@ -148,3 +148,19 @@ impl InstructionsHandle {
         *lock(&self.0) = state;
     }
 }
+
+/// The rules the session's calls are checked with now (RFC 0064): a copy
+/// of the runner's [`crate::tools::Env`], for `/permissions` while a turn
+/// runs.
+#[derive(Clone, Default)]
+pub struct RulesHandle(Arc<Mutex<Option<crate::tools::Env>>>);
+
+impl RulesHandle {
+    pub fn get(&self) -> Option<crate::tools::Env> {
+        lock(&self.0).clone()
+    }
+
+    pub(super) fn set(&self, env: crate::tools::Env) {
+        *lock(&self.0) = Some(env);
+    }
+}

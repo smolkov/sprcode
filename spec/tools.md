@@ -2,8 +2,8 @@
 
 Tools are the actions the model may ask `sprcode` to run: read, list and
 search files, change files, run commands, ask a language server. The model sends a tool call with
-JSON arguments; `sprcode` checks the permission (see [`config.md`](config.md),
-"Permissions"), runs the tool, and sends the result back to the model.
+JSON arguments; `sprcode` checks the permission (see
+[`config-permissions.md`](config-permissions.md)), runs the tool, and sends the result back to the model.
 
 | Tool | Does | Default permission |
 |------|------|--------------------|
@@ -62,11 +62,11 @@ The tools are specified in parts:
 - The resolved path must lie inside the workspace, one of the
   `extra_dirs` or the session's scratch directory (see
   [`sessions.md`](sessions.md), "Scratch directory"); otherwise the call is denied without asking, whatever the
-  rules say (see [`config.md`](config.md), "Checking order").
+  rules say (see [`config-permissions.md`](config-permissions.md), "Checking order").
 - Results show paths relative to the workspace when they are inside it,
   otherwise absolute.
 - Permission patterns of the file tools match the resolved path (see
-  [`config.md`](config.md), "Path patterns").
+  [`config-permissions.md`](config-permissions.md), "Path patterns").
 
 ### Text files
 
@@ -100,7 +100,7 @@ up to 1 MiB per call. **(assumption)**
 ### Permissions
 
 Before a tool runs, its call is checked as described in
-[`config.md`](config.md), "Permissions". This table says what each tool
+[`config-permissions.md`](config-permissions.md). This table says what each tool
 checks, and which rule `a` ("always") proposes in the TUI prompt.
 
 | Tool | Checked before it runs | Checked while it runs | `a` proposes, then wider |
@@ -128,8 +128,8 @@ proposes a bare tool rule (`run_command`); the user may type one.
 For `run_command`, one proposal is a set of rules added together: one for
 each part that asks, and a `write_file` or `read_file` rule for each
 redirection that asks. There is no proposal when an `ask` rule decided or a
-part cannot be checked (see [`config.md`](config.md), "Commands with
-several parts"), because no allow rule would change the answer.
+part cannot be checked (see [`config-permissions.md`](config-permissions.md),
+"Commands with several parts"), because no allow rule would change the answer.
 **(assumption)**
 
 Checks while a tool runs keep a listing or search from showing what reading
@@ -193,7 +193,7 @@ line range instead. **(assumption)**
 | Case | Result for the model (error) |
 |------|------------------------------|
 | Denied by a `deny` rule | `denied by permission rule: deny run_command(git push --force)`; with the rule's `message`: `denied by permission rule: deny read(.env*): Secrets are not shown …` |
-| Denied by a built-in rule (see [`config.md`](config.md), "Built-in rules") | `denied by permission rule: deny read(.env, .env.*): this file usually holds secrets and is not shown to the model. …` |
+| Denied by a built-in rule (see [`config-permissions.md`](config-permissions.md), "Built-in rules") | `denied by permission rule: deny read(.env, .env.*): this file usually holds secrets and is not shown to the model. …` |
 | Denied by a tool default | `denied: run_command is not allowed` |
 | One part of a command denied | `denied by permission rule: deny run_command(rm), for the part "rm -rf target"` |
 | Path outside the workspace | `denied: /etc/passwd is outside the workspace` |

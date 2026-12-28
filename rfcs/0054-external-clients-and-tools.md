@@ -5,7 +5,8 @@
 - Builds on: RFC 0057 (the MCP client, `done`: [`spec/tools-mcp.md`](../spec/tools-mcp.md));
   RFC 0055 (the stable client API, `done`: [`spec/protocol.md`](../spec/protocol.md))
 - Spec: [`spec/tools-mcp.md`](../spec/tools-mcp.md);
-  [`spec/config.md`](../spec/config.md), "Permissions", "MCP";
+  [`spec/config-permissions.md`](../spec/config-permissions.md);
+  [`spec/config.md`](../spec/config.md), "MCP";
   [`spec/tools.md`](../spec/tools.md), "Permissions", "Questions",
   "Result size"; [`spec/agents.md`](../spec/agents.md), "Built-in agents",
   "Permissions"; [`spec/agent-loop.md`](../spec/agent-loop.md), "Secrets";
@@ -221,7 +222,7 @@ match = { arg = "action", kind = "value" }
 
 - Project files, agent files of the workspace and imported sessions may
   name MCP tools only in `ask` and `deny` rules and stricter tool keys, as
-  for every tool (`config.md`, "Project files").
+  for every tool (`config-permissions.md`, "Project files").
 - "Always" in a question adds a session rule for an MCP tool as for any
   tool; it never reaches a file.
 
@@ -322,7 +323,7 @@ New accepted risks:
 
 - `spec/tools-mcp.md`: tools of a turn, names for the model, the
   definition budget, calls, results, secrets.
-- `spec/config.md`, "Permissions": MCP tool keys, `SERVER.*`, rules, no
+- `spec/config-permissions.md`: MCP tool keys, `SERVER.*`, rules, no
   groups, names at load time; "MCP": `[mcp.servers.NAME.tools.TOOL]`,
   `match`, server names start with a letter.
 - `spec/tools.md`, "Permissions": the MCP row and its proposals;

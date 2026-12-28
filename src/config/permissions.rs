@@ -1,5 +1,5 @@
 //! `[permissions]`: tool defaults, rules and extra directories (see
-//! `spec/config.md`, "Permissions").
+//! `spec/config-permissions.md`).
 //!
 //! Loading and merging live here; matching a call against the rules is in
 //! [`crate::permissions`].
@@ -217,6 +217,12 @@ pub enum Source {
         line: Option<usize>,
     },
     Session,
+    /// A saved "always" answer (RFC 0064): for the workspace, or for
+    /// `everywhere`; `added` is its date, `YYYY-MM-DD`.
+    Saved {
+        everywhere: bool,
+        added: String,
+    },
     /// The rules for secret files that `sprcode` ships (see [`builtin_rules`]).
     BuiltIn,
     /// The agent of the session (RFC 0036); `file` is `None` for a
@@ -233,6 +239,12 @@ impl fmt::Display for Source {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Source::Session => f.write_str("session"),
+            Source::Saved {
+                everywhere: false, ..
+            } => f.write_str("saved (workspace)"),
+            Source::Saved {
+                everywhere: true, ..
+            } => f.write_str("saved (everywhere)"),
             Source::BuiltIn => f.write_str("built-in"),
             Source::Agent { name, file, line } => {
                 write!(f, "agent {name}")?;
@@ -473,6 +485,9 @@ pub struct Permissions {
     pub ask_user_denied: bool,
     /// `todo = "deny"`: the model gets no task list (RFC 0046).
     pub todo_denied: bool,
+    /// `saved = false`: saved "always" answers are neither read nor
+    /// offered (RFC 0064).
+    pub saved_off: bool,
 }
 
 impl Permissions {
@@ -528,6 +543,13 @@ impl Permissions {
         self.builtin.extend(state_rule(state));
     }
 
+    /// Keeps the tools that write files away from the file of saved rules
+    /// (RFC 0064), for a workspace that contains it. `builtin_except` does
+    /// not lift it.
+    pub fn deny_saved_file(&mut self, file: &Path) {
+        self.builtin.extend(saved_file_rule(file));
+    }
+
     /// From the user file.
     pub(crate) fn from_user(
         ctx: FileCtx<'_>,
@@ -549,6 +571,7 @@ impl Permissions {
             switch_key(ctx, "ask_user", file.ask_user.as_ref(), errors) == Some(Action::Deny);
         perms.todo_denied =
             switch_key(ctx, "todo", file.todo.as_ref(), errors) == Some(Action::Deny);
+        perms.saved_off = file.saved.as_ref().is_some_and(|s| !*s.get_ref());
         let loader = Loader { ctx, home };
         for (action, table) in action_tables(&file) {
             perms.rules.extend(loader.table(action, table, errors));
@@ -630,6 +653,15 @@ impl Permissions {
                 None => {}
             }
         }
+        match &file.saved {
+            Some(saved) if *saved.get_ref() => errors.push(ctx.error(
+                Some(saved.span()),
+                Some("permissions.saved".into()),
+                "a project file may not set saved to true",
+            )),
+            Some(_) => self.saved_off = true,
+            None => {}
+        }
         if let Some(allow) = &file.allow {
             errors.push(ctx.error(
                 Some(allow.span()),
@@ -705,6 +737,10 @@ const GIT_MESSAGE: &str = "files in .git change how git runs; use git commands i
 const STATE_MESSAGE: &str = "sprcode keeps its saved sessions there; they are not for the \
      model.";
 
+/// The message of the built-in rule for the file of saved rules.
+const SAVED_MESSAGE: &str = "sprcode keeps the user's saved permission answers there; only \
+     the user changes them, with /permissions or sprcode permissions.";
+
 /// The message of the built-in asks for command options.
 const OPTION_MESSAGE: &str = "this option runs another command";
 
@@ -751,7 +787,7 @@ pub fn builtin_rules(extra: Vec<Pattern>) -> Vec<Rule> {
     builtin_rules_except(extra, &[])
 }
 
-/// The built-in rules (see `spec/config.md`, "Built-in rules"): `deny` for
+/// The built-in rules (see `spec/config-permissions.md`, "Built-in rules"): `deny` for
 /// well-known secret files and for writes into `.git`, with `extra` added
 /// to their exceptions, and `ask` for command options that run another
 /// command, without the patterns named in `lifted`.
@@ -821,6 +857,28 @@ fn state_rule(state: &Path) -> Option<Rule> {
         patterns: vec![Pattern::Path(pattern)],
         except: Vec::new(),
         message: Some(STATE_MESSAGE.to_owned()),
+        source: Source::BuiltIn,
+    })
+}
+
+/// The built-in `deny` rule for the file of saved rules (RFC 0064), for
+/// every tool that writes files. `None` only for a path that is no pattern.
+fn saved_file_rule(file: &Path) -> Option<Rule> {
+    let resolved = crate::permissions::resolve_path(file);
+    let text = crate::permissions::literal(&resolved, false);
+    let pattern = PathPattern::parse(&text, None).ok()?;
+    let tools: Vec<Tool> = tools_named("edit")
+        .unwrap_or_default()
+        .into_iter()
+        .chain([Tool::GenerateImage])
+        .collect();
+    Some(Rule {
+        action: Action::Deny,
+        tools,
+        label: "edit".to_owned(),
+        patterns: vec![Pattern::Path(pattern)],
+        except: Vec::new(),
+        message: Some(SAVED_MESSAGE.to_owned()),
         source: Source::BuiltIn,
     })
 }

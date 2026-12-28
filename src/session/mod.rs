@@ -113,6 +113,10 @@ enum Msg {
     Jobs {
         reply: oneshot::Sender<Background>,
     },
+    /// The rules in effect (RFC 0064).
+    Rules {
+        reply: oneshot::Sender<crate::tools::Env>,
+    },
     /// Shortens the conversation (RFC 0062); refused while a turn runs.
     Compact {
         hint: Option<String>,
@@ -388,6 +392,13 @@ impl SessionHandle {
         rx.await.ok()
     }
 
+    /// What the session's calls are checked with now (RFC 0064).
+    pub async fn rules(&self) -> Option<crate::tools::Env> {
+        let (reply, rx) = oneshot::channel();
+        self.send(Msg::Rules { reply }).ok()?;
+        rx.await.ok()
+    }
+
     /// Starts shortening the conversation (RFC 0062); returns once it runs,
     /// or why not.
     pub async fn compact(&self, hint: Option<String>) -> Result<(), String> {
@@ -525,6 +536,8 @@ struct Actor {
     agent_handle: AgentHandle,
     /// What the last turn read of the project instructions (RFC 0038).
     instructions: crate::turn::InstructionsHandle,
+    /// The rules in effect (RFC 0064).
+    rules: crate::turn::RulesHandle,
     /// The agent as set; `None` is `build`.
     chosen: Option<crate::agents::Chosen>,
     /// Active skills, in the order turned on.
@@ -581,6 +594,7 @@ impl Actor {
         // notice after a restart (RFC 0038).
         agent.set_instructions_seen(crate::events::last_instructions(&spec.log));
         let instructions = agent.instructions();
+        let rules = agent.rules();
         let jobs = agent.env().jobs.clone();
         let tools_env = crate::tools::Env {
             // `/image-gen` is not a part of a turn.
@@ -635,6 +649,7 @@ impl Actor {
             skills_handle,
             agent_handle,
             instructions,
+            rules,
             chosen,
             skills,
             cancel_reason: agent.cancel_reason(),
@@ -880,6 +895,10 @@ impl Actor {
             ),
             Msg::Info { reply } => {
                 let _ = reply.send(self.info());
+            }
+            Msg::Rules { reply } => {
+                let env = self.rules.get().unwrap_or_else(|| self.tools_env.clone());
+                let _ = reply.send(env);
             }
             Msg::Jobs { reply } => {
                 let _ = reply.send(Background {

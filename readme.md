@@ -102,7 +102,9 @@ In a session:
 | `/` | List all commands. |
 | `Ctrl-D` | Leave; the session keeps running. |
 
-When `sprcode` asks for permission, answer `y` yes, `n` no, or `a` always.
+When `sprcode` asks for permission, answer `y` yes, `n` no, or `a` always:
+for this session, or [saved](docs/security.md#saved-answers) for the
+workspace or everywhere. `/permissions` shows the rules in effect.
 
 ## Documentation
 

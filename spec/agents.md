@@ -142,7 +142,7 @@ them depends on where its file was found:
 
 - The user's own directories are trusted as the user file is: the user put
   the file there. A file in the workspace comes with the repository, so it
-  follows the rule of project files (`config.md`, "Project files"): only
+  follows the rule of project files (`config-permissions.md`, "Project files"): only
   stricter.
 - Trust follows the real path. A file found in a `config` or `user`
   directory whose path, after links are resolved, lies inside the workspace
@@ -176,7 +176,7 @@ run_command comes first`.
 ### `sprcode` keys
 
 `sprcode.permissions` has the syntax of `[permissions]` in the config
-file (`config.md`, "Permissions"): tool defaults, and the tables `allow`,
+file (`config-permissions.md`): tool defaults, and the tables `allow`,
 `ask` and `deny` with a tool or a group as key and a list of patterns (or
 one pattern) as value. OpenCode ignores the key.
 
@@ -218,7 +218,7 @@ The rules have the source `agent NAME` with the file and line, e.g.
 ### How the rules combine
 
 - The agent's rules are checked with the others, in the usual order
-  (`config.md`, "Checking order"): a `deny` before an `ask` before an
+  (`config-permissions.md`, "Checking order"): a `deny` before an `ask` before an
   `allow`. So an agent's `allow` never overrides a `deny` or `ask` of the
   user file, the project file, the built-in rules or the agent itself, and
   its `deny` and `ask` win over every `allow`, session rules from "always"

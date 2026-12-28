@@ -45,7 +45,7 @@ const fn row(key: &'static str, description: &'static str, help: &'static str, k
     }
 }
 
-/// The keys of `[tui]`, in the order of `spec/config.md`, "TUI".
+/// The keys of `[tui]`, in the order of `spec/config-tui.md`.
 pub fn rows() -> [Row; 13] {
     [
         row(

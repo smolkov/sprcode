@@ -12,6 +12,7 @@
 | `sprcode skills` | List the skills found for the current directory. |
 | `sprcode agents` | List the agents found for the current directory (`-C DIR` for another). |
 | `sprcode mcp` | List the MCP servers of the user file (`--json`); `mcp restart NAME`, `mcp stop NAME`; `mcp add NAME -- PROGRAM [ARGS...]`, `mcp remove NAME`. |
+| `sprcode permissions` | List the [saved answers](security.md#saved-answers) of this directory (`--all`: every one, `--json`); `permissions remove RULE [--everywhere]`. |
 | `sprcode commit` | Print a commit message for the staged changes (`-a`: all changes of tracked files): `sprcode commit -a \| git commit -a -F -`. |
 | `sprcode export`, `sprcode import` | Write a session to a file, add one from a file. |
 | `sprcode server` | Run, start, stop or check the background server; `server socket` prints its socket. |
@@ -123,7 +124,7 @@ line:
 
 | Question | Answers |
 |----------|---------|
-| Permission | `y` allow, `a` always (then a rule), `n` deny, `e` deny with a message, `c` cancel the turn. |
+| Permission | `y` allow, `a` always (then a rule and how long it holds), `n` deny, `e` deny with a message, `c` cancel the turn. |
 | Limit | `y` continue, `n` stop. |
 | From the model | An option's number (`1,3: text` for several, with a text), your own text, `s` skip or `c` cancel. |
 

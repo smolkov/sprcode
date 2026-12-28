@@ -212,6 +212,7 @@ async fn rules_tasks_and_commands() {
     let q = question(&mut c).await;
     let always = Answer::AllowAlways {
         rules: vec!["write_file(f.txt)".into()],
+        save: None,
     };
     answer(&mut c, "ws", &q.id, always).await.unwrap();
     turn_end(&mut c).await;
@@ -303,6 +304,7 @@ async fn a_resume_finishes_it() {
         permissions: &permissions,
         session: &rules,
         workspace: &workspace,
+        saved: &[],
     };
     // Written once the session no longer writes: at the stop.
     let snapshots = crate::session::snapshot::Snapshots::new(store.dir(), None);

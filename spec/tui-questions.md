@@ -28,10 +28,29 @@ The TUI:
 | Key   | Action |
 |-------|--------|
 | `y`   | Allow this call once. |
-| `a`   | Allow this call and add an allow rule for the session. The prompt bar shows the proposed rule (this command, this file); `Tab` widens it step by step (e.g. `cargo test`, `src/**`), `Enter` confirms, `Esc` goes back. See [`config.md`](config.md), "Session rules". |
+| `a`   | Allow this call and add an allow rule. The prompt bar shows the proposed rule (this command, this file); `Tab` widens it step by step (e.g. `cargo test`, `src/**`), `←` / `→` choose for how long it holds (see below), `Enter` confirms, `Esc` goes back. See [`config-permissions.md`](config-permissions.md), "Session rules" and "Saved rules". |
 | `n`   | Deny; the model is told the call was denied. |
 | `e`   | Deny and type a short message to the model explaining why or what to do instead. |
 | `Esc` | Deny and cancel the turn. |
+
+After `a`, a second line chooses the scope of the rule (RFC 0064). It
+starts at "this session" every time; `←` and `→` move it:
+
+```
+Always allow: run_command(cargo test)
+For: ‹this session›  this workspace   everywhere
+(2/3)  [Tab] wider  [←/→] change  [Enter] confirm  [Esc] back
+```
+
+With a saved scope chosen, a line in the warning colour says what it
+means: `later sessions in ~/ws/rust/sprcode will not ask`, or `later
+sessions in every workspace will not ask`. Scopes the rule cannot have
+are left out: `everywhere` for a rule with paths, and the whole line for a
+rule too wide to save (see [`config-permissions.md`](config-permissions.md), "Saved rules");
+`Tab` to such a rule moves the scope back to the widest it may have. In
+ASCII mode the marks are `<` `>` and the keys `[Left/Right]`. A rule the
+server refuses to save leaves the question open with `not accepted:
+REASON`, as any rejected answer.
 
 Edits are shown as a unified diff with added lines green and removed lines
 red. Commands are shown exactly as they will run, with the working directory.

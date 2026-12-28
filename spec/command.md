@@ -22,6 +22,7 @@ Statements marked **(assumption)** need a decision from the user.
 | [`sprcode skills`](#sprcode-skills) | List the skills the current directory finds. | [`skills.md`](skills.md) |
 | [`sprcode agents`](#sprcode-agents) | List the agents a workspace finds. | [`agents.md`](agents.md) |
 | [`sprcode mcp`](#sprcode-mcp) | List, restart or stop the MCP servers of the user file; add or remove one. | [`tools-mcp.md`](tools-mcp.md) |
+| [`sprcode permissions`](#sprcode-permissions) | List the saved "always" answers of a workspace, or all; remove one. | [`config-permissions.md`](config-permissions.md), "Saved rules" |
 | [`sprcode commit`](#sprcode-commit) | Print a commit message for the staged changes of a repository, or with `-a` all changes of tracked files. | [`commit.md`](commit.md) |
 | [`sprcode export`](#sprcode-export), [`sprcode import`](#sprcode-import) | Write a session to a file, add one from a file. | [`sessions.md`](sessions.md), "Persistence" |
 | [`sprcode server`](#sprcode-server) | Run, stop or check the background server. | [`sessions.md`](sessions.md) |
@@ -224,8 +225,8 @@ Runs one task without the TUI and exits when it is done.
   denied and the model is told so, and a limit question stops the turn with
   "limit reached" on standard error and exit code `1`.
 - `--yes` allows tool calls that would ask, without asking; `deny` rules and
-  the workspace boundary still apply (see [`config.md`](config.md),
-  "Permissions"). It does not answer limit questions.
+  the workspace boundary still apply (see
+  [`config-permissions.md`](config-permissions.md)). It does not answer limit questions.
 - `--no-ask` never asks, even on a terminal: `ask` is denied as above.
 - Language servers (see [`tools-lsp.md`](tools-lsp.md), "lsp"): the start question
   is asked like other questions, with `y`, `n`, `e` or `c`; `--yes` starts
@@ -662,6 +663,48 @@ file", says.
   new text does not load.
 - They refuse, with `2`, when `SPRCODE_TMP` is set: `not from a command of
   a session; run it in your own shell` (see [`security.md`](security.md)).
+
+## sprcode permissions
+
+```sh
+sprcode permissions [DIR] [--json]          # saved rules that hold in DIR (default: .)
+sprcode permissions --all [--json]          # every saved rule, of every workspace
+sprcode permissions remove RULE [DIR]       # also: rm; the rule saved for DIR
+sprcode permissions remove RULE --everywhere  # the rule saved for every workspace
+```
+
+Lists and removes the saved "always" answers (RFC 0064; see
+[`config-permissions.md`](config-permissions.md), "Saved rules"). It reads and writes
+`permissions.toml` next to the user file (`--config FILE` if given) and
+does not talk to the sprcode server; running sessions see a change at
+their next tool call. `DIR` is resolved as a session's workspace; a `DIR`
+that no longer exists is taken as written, so that its rules can still be
+removed.
+
+The list has a head row, then one row per rule: the rule, its scope
+(`workspace` or `everywhere`) and the date it was saved; with `--all` also
+the workspace (`~/…` in the home directory, `-` for every workspace, and
+` (gone)` after one that no longer exists). An entry without `allow` is
+shown as `(no allow: left out)`. Rules are shown with hidden characters
+made visible (`<U+202E>`). Without rules it prints `no saved rules for
+DIR` on standard error and exits `0`.
+
+```
+RULE                     SCOPE       ADDED       WORKSPACE
+run_command(cargo test)  workspace   2026-12-19  ~/ws/rust/sprcode
+fetch_url(docs.rs)       everywhere  2026-12-20  -
+run_command(make)        workspace   2026-11-02  ~/ws/old (gone)
+```
+
+`--json` prints an array, one object per rule: `rule`, `scope`,
+`workspace` (absolute, or `null`), `added` and `exists`.
+
+`remove` names the rule as listed (`allow ` before it is taken too) and
+prints `removed allow RULE for DIR` or `… for every workspace`. A rule not
+saved for that scope exits `2`; a file that cannot be read exits `1` and
+is not written. There is no `add`: a model that follows a README's line
+could call it. `remove` only makes permissions stricter, so a command of a
+session may call it.
 
 ## sprcode commit
 

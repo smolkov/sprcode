@@ -1,6 +1,6 @@
 //! A small shell parser for permission checks: splits a command line into
-//! the commands it runs (see `spec/config.md`, "Commands with several
-//! parts"). It does not run or expand anything. What it cannot read safely
+//! the commands it runs (see `spec/config-permissions.md`,
+//! "Commands with several parts"). It does not run or expand anything. What it cannot read safely
 //! is an error, and the call then asks.
 
 /// The commands of a command line, also those inside substitutions.

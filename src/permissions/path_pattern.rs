@@ -1,4 +1,4 @@
-//! Path patterns of the file tools (see `spec/config.md`, "Path patterns").
+//! Path patterns of the file tools (see `spec/config-permissions.md`, "Path patterns").
 
 use std::fmt;
 use std::path::{Component, Path};

@@ -98,7 +98,7 @@ allowing it. It says so: `The whole URL goes to HOST; check that it carries
 nothing private.`
 
 Permission: the host with the `fetch_url` rules (see
-[`config.md`](config.md), "Host patterns"); `fetch_url` is in the `web`
+[`config-permissions.md`](config-permissions.md), "Host patterns"); `fetch_url` is in the `web`
 group. `a` proposes `fetch_url(HOST)`. The page is data, like any tool
 output, and the system prompt says so (see
 [`agent-loop.md`](agent-loop.md), "System prompt").

@@ -26,7 +26,7 @@ use crate::events::{Answer, Question, SessionEvent, State};
 /// The protocol version; a new message or event kind needs a new one.
 /// Programs released apart from `sprcode` speak a bridge version instead
 /// (RFC 0055).
-pub const VERSION: u32 = 23;
+pub const VERSION: u32 = 24;
 
 /// The bridge versions this server speaks (RFC 0055).
 pub const BRIDGES: &[u32] = &[1];
@@ -42,6 +42,7 @@ pub const FEATURES: &[&str] = &[
     "instructions",
     "undo",
     "compact",
+    "saved_rules",
 ];
 
 /// The longest message accepted, in bytes.
@@ -330,6 +331,18 @@ pub enum Request {
     Instructions {
         session: String,
     },
+    /// The permission rules in effect for a session, in the order they win
+    /// (RFC 0064). Answered with `permissions`; a saved session is resumed.
+    Permissions {
+        session: String,
+    },
+    /// Removes a saved rule of the session's workspace, or the one for
+    /// every workspace (RFC 0064). Answered like `permissions`.
+    RemoveSavedRule {
+        session: String,
+        rule: String,
+        scope: crate::permissions::Scope,
+    },
     /// Shortens the conversation of an idle session (RFC 0062): the model
     /// gets a summary in place of the earlier messages. Answered with
     /// `done` once it starts; `compacted` or a notice follows.
@@ -586,6 +599,8 @@ pub enum Payload {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         files: Vec<crate::context::instructions::FileInfo>,
     },
+    /// After `permissions` and `remove_saved_rule` (RFC 0064).
+    Permissions(Box<PermissionsInfo>),
     /// After `undo_plan`, and after an `undo_apply` that came too late.
     UndoPlan(Box<UndoPlan>),
     /// After `undo_apply`: the message of the first undone turn.
@@ -1318,9 +1333,56 @@ pub const COMMANDS: &[&str] = &[
     "compact",
     "background",
     "instructions",
+    "permissions",
+    "remove_saved_rule",
     "watch",
     "stop",
 ];
+
+/// The permission rules in effect for a session (RFC 0064).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PermissionsInfo {
+    /// The session's workspace.
+    pub workspace: PathBuf,
+    /// `deny`, `ask`, `allow`, then the tool defaults.
+    pub rules: Vec<RuleInfo>,
+    /// The file of saved rules; `None` with `saved = false`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved_file: Option<PathBuf>,
+    /// Why no saved rule is used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved_error: Option<String>,
+    /// Why single saved rules are left out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_out: Vec<String>,
+}
+
+/// One rule in effect, or a tool's default.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuleInfo {
+    pub action: crate::config::Action,
+    /// `run_command(cargo test)`; for a default, the tool's name.
+    pub rule: String,
+    /// `config.toml:31`, `agent plan`, `session`, `saved (workspace)`,
+    /// `built-in`, `default`.
+    pub source: String,
+    /// The file to change for a rule of a file or an agent file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<PathBuf>,
+    /// Patterns it does not hold for.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub except: Vec<String>,
+    /// For a saved rule: its scope and date.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved: Option<SavedRuleInfo>,
+}
+
+/// A saved rule's scope and the date it was saved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedRuleInfo {
+    pub scope: crate::permissions::Scope,
+    pub added: String,
+}
 
 /// What the server makes of a message from a client after its `hello`
 /// (RFC 0055, "Skipping the unknown").

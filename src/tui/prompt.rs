@@ -4,6 +4,7 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::events::{Answer, Choice, Question, QuestionKind};
+use crate::permissions::{Scope, saved};
 
 use super::ask::Ask;
 use super::editor::{Edit, Editor};
@@ -12,8 +13,10 @@ use super::editor::{Edit, Editor};
 pub enum Mode {
     /// The choices are shown.
     Choices,
-    /// `a`: a proposed rule set is shown; `Tab` steps to the next, wider one.
-    Always { proposal: usize },
+    /// `a`: a proposed rule set is shown; `Tab` steps to the next, wider
+    /// one, `←` / `→` choose for how long it holds (an index in
+    /// [`Prompt::scopes`], RFC 0064).
+    Always { proposal: usize, scope: usize },
     /// `e`: a message to the model is typed.
     Explain(Editor),
 }
@@ -33,6 +36,9 @@ pub struct Prompt {
     pub sending: bool,
     /// The box of a question from the model.
     pub ask: Option<Ask>,
+    /// The session's workspace as shown (`~/ws/project`), for the line
+    /// that says what a saved rule means.
+    pub place: String,
 }
 
 impl Prompt {
@@ -51,6 +57,23 @@ impl Prompt {
             error: None,
             sending: false,
             ask,
+            place: String::new(),
+        }
+    }
+
+    /// The prompt with the session's workspace as shown.
+    pub fn at(mut self, place: &str) -> Prompt {
+        place.clone_into(&mut self.place);
+        self
+    }
+
+    /// For how long the rules of a proposal may hold: this session, and the
+    /// saved scopes they are narrow enough for (RFC 0064). `None` is this
+    /// session.
+    pub fn scopes(&self, proposal: usize) -> Vec<Option<Scope>> {
+        match self.proposals().get(proposal) {
+            Some(rules) => saved::scopes_for(rules),
+            None => vec![None],
         }
     }
 
@@ -114,7 +137,7 @@ impl Prompt {
         let answer = match (self.mode.clone(), &mut self.ask, &self.question.kind) {
             (_, Some(ask), QuestionKind::AskUser(a)) => ask.key(a, key),
             (Mode::Choices, ..) => self.choices_key(key),
-            (Mode::Always { proposal }, ..) => self.always_key(key, proposal),
+            (Mode::Always { proposal, scope }, ..) => self.always_key(key, proposal, scope),
             (Mode::Explain(_), ..) => self.explain_key(key),
         };
         if answer.is_some() {
@@ -151,7 +174,10 @@ impl Prompt {
             'n' if self.offers(Choice::Stop) => Some(Answer::Stop),
             'n' if self.offers(Choice::Deny) => Some(Answer::Deny),
             'a' if self.can_always() => {
-                self.mode = Mode::Always { proposal: 0 };
+                self.mode = Mode::Always {
+                    proposal: 0,
+                    scope: 0,
+                };
                 None
             }
             'e' if self.offers(Choice::DenyMessage) => {
@@ -162,19 +188,38 @@ impl Prompt {
         }
     }
 
-    fn always_key(&mut self, key: KeyEvent, proposal: usize) -> Option<Answer> {
+    fn always_key(&mut self, key: KeyEvent, proposal: usize, scope: usize) -> Option<Answer> {
         match key.code {
             KeyCode::Esc => self.mode = Mode::Choices,
             KeyCode::Char('c') if Self::is_interrupt(key) => self.mode = Mode::Choices,
             KeyCode::Tab => {
                 let count = self.proposals().len().max(1);
+                let proposal = (proposal + 1) % count;
+                // A wider rule may not be saved: back to the widest scope
+                // it may have.
+                let last = self.scopes(proposal).len().saturating_sub(1);
                 self.mode = Mode::Always {
-                    proposal: (proposal + 1) % count,
+                    proposal,
+                    scope: scope.min(last),
+                };
+            }
+            KeyCode::Left => {
+                self.mode = Mode::Always {
+                    proposal,
+                    scope: scope.saturating_sub(1),
+                };
+            }
+            KeyCode::Right => {
+                let last = self.scopes(proposal).len().saturating_sub(1);
+                self.mode = Mode::Always {
+                    proposal,
+                    scope: (scope + 1).min(last),
                 };
             }
             KeyCode::Enter => {
                 let rules = self.proposals().get(proposal)?.clone();
-                return Some(Answer::AllowAlways { rules });
+                let save = self.scopes(proposal).get(scope).copied().flatten();
+                return Some(Answer::AllowAlways { rules, save });
             }
             _ => {}
         }

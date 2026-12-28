@@ -23,7 +23,7 @@ The input editor, the command list and the commit dialog. Part of the [TUI](tui.
 | `/help`    | Show keys and commands. |
 | `/clear`   | Start a new conversation in the same session. |
 | `/model [PROVIDER/MODEL]` | Change the session's provider and model; without an argument, open the model picker. With `--default` (before or after the model), also save it as `default_model`; `/model --default` saves the session's model without changing it. |
-| `/permissions` | Show the permission rules in effect: configuration, project file and session rules, with their source. |
+| `/permissions` | Open the permissions box: the rules in effect (configuration, project file, agent, session, saved and built-in rules, and the tool defaults) with their source; remove saved rules. See [Permissions](tui-boxes.md#permissions). |
 | `/sessions` | Open the session list. |
 | `/new [NAME]` | Start a new session in the same workspace and attach to it; the model picker opens on `default_model` first. |
 | `/attach [NAME]` | Attach to another session; without a name, open the session list. A name that is not in the list stays in the input with a notice. |
@@ -56,7 +56,7 @@ list above the input. Pasted text and a message from the history do not open it.
 ```
 ──────────────────────────────────────────────────────────────────────────────
 ▶ /model [PROVIDER/MODEL]  Change the model; without one, choose it
-  /permissions             later version
+  /permissions             Show the rules in effect; remove saved ones
   /rename NAME             Rename the session
   /commit [HINT]           later version
 ──────────────────────────────────────────────────────────────────────────────

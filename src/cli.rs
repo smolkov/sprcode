@@ -21,6 +21,7 @@ use crate::command::ls::Ls;
 use crate::command::mcp::Mcp;
 use crate::command::models::Models;
 use crate::command::new::New;
+use crate::command::permissions::Permissions;
 #[cfg(test)]
 use crate::command::run::ReportFormat;
 use crate::command::run::Run;
@@ -132,6 +133,8 @@ pub enum Command {
     Agents(Agents),
     /// List, restart or stop the MCP servers of the user file.
     Mcp(Mcp),
+    /// List or remove saved permission answers.
+    Permissions(Permissions),
     /// Print a commit message for the changes in a directory.
     Commit(Commit),
     /// Run, stop or check the background server.
@@ -157,6 +160,7 @@ impl Command {
             Command::Skills(c) => c,
             Command::Agents(c) => c,
             Command::Mcp(c) => c,
+            Command::Permissions(c) => c,
             Command::Commit(c) => c,
             Command::Server(c) => c,
             Command::Completion(c) => c,

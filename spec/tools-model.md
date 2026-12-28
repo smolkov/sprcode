@@ -49,7 +49,7 @@ option it recommends first.
 answer: in a session on the server (clients may attach later), and in
 `sprcode run` when standard input is a terminal and neither `--yes` nor
 `--no-ask` is given. `ask_user = "deny"` in `[permissions]` leaves it out
-too (see [`config.md`](config.md), "Permissions"). A call where it is not
+too (see [`config-permissions.md`](config-permissions.md)). A call where it is not
 offered (e.g. from history), or a question no one can answer, gives the
 error `ask_user is not available: no one can answer; decide yourself and
 say what you chose in your answer`, with the call shown as denied.
@@ -126,8 +126,8 @@ the list belongs to the session and is shown to the user.
   `todo` call in the history that worked. There is no note when the tool is
   not offered.
 - Offered in every request, also in `sprcode run`, unless `todo =
-  "deny"` in `[permissions]` (see [`config.md`](config.md), "Tool
-  defaults"). A call then, e.g. from history, is denied with `todo is not
+  "deny"` in `[permissions]` (see
+  [`config-permissions.md`](config-permissions.md), "Tool defaults"). A call then, e.g. from history, is denied with `todo is not
   available; keep track of the steps yourself`.
 
 Shown: `todo` with the count, `todo 2/5 done` (`todo cleared` for an
