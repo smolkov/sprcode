@@ -10,6 +10,8 @@ The tool is offered only when the user file names an image model with
 `[tools] image_model` ([`config.md`](config.md), "Tools"). The image model
 is not the chat model: an `openai-compatible` provider (OpenAI's image API
 and servers that speak it) or a `gemini` one; `anthropic` makes no images.
+With `generate_image` in `[tools] disabled` the model does not get the tool,
+and `/image-gen` still works.
 
 ```json
 {

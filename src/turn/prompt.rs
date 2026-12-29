@@ -133,12 +133,35 @@ fn extra_dirs(workspace: &Workspace) -> String {
     }
 }
 
+/// Bullets of the fixed text that are about tools: how one starts, and the
+/// tools it needs.
+const TOOL_BULLETS: [(&str, &[&str]); 2] = [
+    ("- Read a file with read_file ", &["read_file", "edit_file"]),
+    ("- If you have the ask_user tool, ", &["ask_user"]),
+];
+
+/// The fixed text without the bullets about tools that are `off` in the
+/// configuration (RFC 0067).
+pub fn without_tools(system: String, off: &impl Fn(&str) -> bool) -> String {
+    let dropped = |line: &str| {
+        TOOL_BULLETS
+            .iter()
+            .any(|(start, tools)| line.starts_with(start) && tools.iter().any(|t| off(t)))
+    };
+    system
+        .split_inclusive('\n')
+        .filter(|line| !dropped(line))
+        .collect()
+}
+
 /// The prompt with the bullet for the `lsp` tool, for the files of
 /// `languages` (`.rs and .go`), before the bullet about focused changes.
-pub fn with_lsp(system: &str, languages: &str) -> String {
+/// `search`: the model has `search_files`, too.
+pub fn with_lsp(system: &str, languages: &str, search: bool) -> String {
+    let before = if search { " before search_files" } else { "" };
     let bullet = format!(
         "- For definitions, references, types and callers of a symbol in {languages} files, \
-         use lsp before search_files. After an edit, errors the language server reports are \
+         use lsp{before}. After an edit, errors the language server reports are \
          added to the result; fix them before you go on.\n"
     );
     match system.find("- Keep changes focused") {
@@ -213,7 +236,7 @@ mod tests {
         std::fs::create_dir_all(skills_dir.join("a")).unwrap();
         std::fs::write(skills_dir.join("a/SKILL.md"), "# A\n").unwrap();
         let ws = Workspace::new(&ws_dir, &[], None).unwrap();
-        let base = with_lsp(&system_prompt(&ws, "x"), ".rs");
+        let base = with_lsp(&system_prompt(&ws, "x"), ".rs", true);
         assert_eq!(with_skills(&base, &ws, &[]), base);
         let skills = [
             Active {
@@ -254,11 +277,41 @@ mod tests {
         let ws = Workspace::new(tmp.path(), &[], None).unwrap();
         let plain = system_prompt(&ws, "x");
         assert!(!plain.contains("lsp"));
-        let with = with_lsp(&plain, ".rs and .go");
+        let with = with_lsp(&plain, ".rs and .go", true);
         let bullet = with
             .find("- For definitions, references, types and callers of a symbol in .rs and .go files, use lsp before search_files.")
             .unwrap();
         assert!(bullet < with.find("- Keep changes focused").unwrap());
         assert!(with.contains("fix them before you go on.\n- Keep changes focused"));
+        // Without search_files the bullet does not name it (RFC 0067).
+        let alone = with_lsp(&plain, ".rs", false);
+        assert!(
+            alone.contains(".rs files, use lsp. After an edit"),
+            "{alone}"
+        );
+    }
+
+    #[test]
+    fn bullets_about_tools_that_are_off_go() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ws = Workspace::new(tmp.path(), &[], None).unwrap();
+        let plain = system_prompt(&ws, "x");
+        // The bullets are still in the text, one line each.
+        for (start, _) in TOOL_BULLETS {
+            assert_eq!(plain.lines().filter(|l| l.starts_with(start)).count(), 1);
+        }
+        let without = |names: &[&str]| without_tools(plain.clone(), &|n| names.contains(&n));
+        assert_eq!(without(&[]), plain);
+        assert_eq!(without(&["fetch_url", "todo"]), plain);
+        let lines = plain.lines().count();
+        for (off, gone) in [
+            ("read_file", "read_file"),
+            ("edit_file", "edit_file"),
+            ("ask_user", "ask_user"),
+        ] {
+            let text = without(&[off]);
+            assert!(!text.contains(gone), "{text}");
+            assert_eq!(text.lines().count(), lines - 1, "{off}");
+        }
     }
 }

@@ -116,6 +116,7 @@ impl Fixture {
             images: None,
             saved: Arc::default(),
             saved_rules: Arc::default(),
+            tools_off: Arc::default(),
         };
         Fixture {
             _tmp: tmp,

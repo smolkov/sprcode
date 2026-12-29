@@ -37,6 +37,29 @@ fn answer_on_stdout() {
     assert_eq!(requests[0]["tools"].as_array().unwrap().len(), 11);
 }
 
+/// `[tools] disabled` (RFC 0067): neither the tools nor the prompt name them.
+#[test]
+fn disabled_tools_are_not_sent() {
+    let server = Server::start(vec![say("ok")]);
+    let extra = "[tools]\ndisabled = [\"run_command\", \"edit_file\", \"lsp\"]\n";
+    let env = Env::new("tools-off", &server, extra);
+    let out = env.run(&["say", "ok"]);
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let request = &server.requests()[0];
+    let names: Vec<&str> = request["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["function"]["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names.len(), 8, "{names:?}");
+    for off in ["run_command", "command_output", "edit_file", "lsp"] {
+        assert!(!names.contains(&off), "{names:?}");
+    }
+    let system = request["messages"][0]["content"].as_str().unwrap();
+    assert!(!system.contains("edit_file"), "{system}");
+}
+
 #[test]
 fn tool_round_trip() {
     let server = Server::start(vec![

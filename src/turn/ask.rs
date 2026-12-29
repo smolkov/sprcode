@@ -45,9 +45,10 @@ impl Runner {
         if self.offers_report {
             specs.push(report::spec());
         }
-        // Tools the agent leaves out (RFC 0036).
+        // Tools the configuration (RFC 0067) or the agent (RFC 0036)
+        // leaves out.
         let off = self.tools_off();
-        specs.retain(|s| !off.contains(&s.name));
+        specs.retain(|s| !self.env.is_off(&s.name) && !off.contains(&s.name));
         specs
     }
 

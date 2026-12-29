@@ -444,6 +444,9 @@ kind = "image"
 # The image model of generate_image and /image-gen (RFC 0047). Unset: the
 # tool is not offered.
 image_model = "openai/image"
+
+# Tools the model does not get, in any session (RFC 0067). Default: none.
+disabled = ["fetch_url", "todo", "lsp"]
 ```
 
 - `image_model` names a model with `kind = "image"`, as a model reference
@@ -451,6 +454,16 @@ image_model = "openai/image"
   is a load error (`unknown image model`), and so is a chat model (`is a
   chat model; set kind = "image" on an image model`).
 - See [`tools-images.md`](tools-images.md).
+- `disabled` names tools of the table in [`tools.md`](tools.md); no groups.
+  Their definitions are not sent and the system prompt does not name them,
+  so each request is smaller (see [`tools.md`](tools.md), "Tools turned
+  off"). A name given twice counts once; an unknown name is a load error.
+  - `run_command` leaves out `command_output` too; `command_output` on its
+    own is a load error, as nobody could read or stop background commands.
+  - `lsp` is the same as `[lsp] enabled = false`.
+  - `generate_image`: the model does not get it; `/image-gen` still works.
+  - `report` is a load error: only `sprcode run --report` offers it.
+- A change of `disabled` applies to sessions started after it.
 
 ## TUI
 
@@ -587,6 +600,7 @@ It is an error when:
 - a provider or model name is empty or contains `/`;
 - a model has an unknown `kind`, or `kind = "image"` on an `anthropic`
   provider; `tools.image_model` names no image model;
+- `tools.disabled` has an unknown name, `report` or `command_output`;
 - a chat model has no `context_window`, a model no `id`, or a number is out of range:
   `context_window` and `max_output_tokens` at least 1, `timeout_s` 1–86400,
   `max_retries` 0–100, `temperature` 0–2, `tui.max_fps` 1–120, `tui.group_tools_min` 2–100,

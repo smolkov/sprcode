@@ -154,7 +154,18 @@ impl Runner {
         asker: &dyn Asker,
         cancel: &CancellationToken,
     ) -> (ToolOutput, CallState, Option<Stop>) {
-        // Not offered, but called anyway: the agent leaves it out.
+        // Not offered, but called anyway: turned off (RFC 0067), or the
+        // agent leaves it out.
+        if self.env.is_off(&call.name) {
+            return (
+                ToolOutput::error(format!(
+                    "{} is not available: turned off in the configuration",
+                    call.name
+                )),
+                CallState::Denied,
+                None,
+            );
+        }
         if self.tools_off().contains(&call.name) {
             let agent = self.agent.as_deref().map_or("", |a| a.chosen.name.as_str());
             return (

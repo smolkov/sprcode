@@ -41,6 +41,9 @@ pub struct UserFile {
 #[serde(deny_unknown_fields)]
 pub struct ToolsFile {
     pub image_model: Option<Spanned<String>>,
+    /// Tools the model does not get (RFC 0067).
+    #[serde(default)]
+    pub disabled: Vec<Spanned<String>>,
 }
 
 #[derive(Debug, Default, Deserialize)]

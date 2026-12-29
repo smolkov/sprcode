@@ -53,6 +53,20 @@ The tools are specified in parts:
   model sent them (see [`agent-loop.md`](agent-loop.md), "Tool calls").
   **(assumption)**
 
+### Tools turned off
+
+`[tools] disabled` in the user file names tools the model does not get
+(RFC 0067; see [`config.md`](config.md), "Tools"). It saves input tokens;
+it is not a permission: with `edit_file` off, `run_command` can still
+change files.
+
+- The tool is left out of every request. A call to one anyway, e.g.
+  because the history has such calls, does not run and asks nothing; it is
+  `denied` with `fetch_url is not available: turned off in the
+  configuration`.
+- The error for an unknown tool name does not list disabled tools.
+- The definitions of other tools may still name a disabled one.
+
 ### Paths
 
 - A path is relative to the workspace, or absolute. `~` is not expanded.

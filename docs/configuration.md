@@ -111,6 +111,19 @@ Near the window the conversation is shortened to a summary
 ([Long conversations](sessions.md#long-conversations)); `compact = false`
 leaves that to `/compact`.
 
+Each request also carries the definitions of the tools, about 9 600
+characters in all. Turn off those you do not use:
+
+```toml
+[tools]
+disabled = ["fetch_url", "todo", "lsp"]    # 2 600 characters less per request
+```
+
+The names are those of [`spec/tools.md`](../spec/tools.md). `run_command`
+takes `command_output` along. It applies to new sessions. This only saves
+tokens: to forbid something, use `[permissions]` ([Security](security.md)),
+as a model without `edit_file` can still change files with `run_command`.
+
 User file only. Details: [`spec/agent-loop.md`](../spec/agent-loop.md),
 "Trimmed results", and [`spec/context.md`](../spec/context.md), "History
 size". [`bench/`](../bench/readme.md) measures the effect on fixed

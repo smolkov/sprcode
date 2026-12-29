@@ -41,7 +41,7 @@ pub use handles::{
 };
 pub use history::{Compaction, History, INTERRUPTED, Journal, Record};
 pub use input::UserInput;
-pub use prompt::{system_prompt, with_agent_and_skills, with_lsp, with_skills};
+pub use prompt::{system_prompt, with_agent_and_skills, with_lsp, with_skills, without_tools};
 
 use errors::has_images;
 use run::Budget;
@@ -129,9 +129,12 @@ pub struct Runner {
 
 impl Runner {
     pub fn new(setup: Setup) -> Runner {
-        let system = match setup.env.lsp.as_deref().filter(|l| l.offered()) {
-            Some(lsp) => with_lsp(&setup.system, &lsp.languages()),
-            None => setup.system,
+        let off = |name: &str| setup.env.is_off(name);
+        let system = without_tools(setup.system, &off);
+        let lsp = setup.env.lsp.as_deref();
+        let system = match lsp.filter(|l| l.offered() && !off("lsp")) {
+            Some(lsp) => with_lsp(&system, &lsp.languages(), !off("search_files")),
+            None => system,
         };
         let system = match &setup.secrets {
             Some(secrets) => with_secrets(&secrets.hide(&system)),

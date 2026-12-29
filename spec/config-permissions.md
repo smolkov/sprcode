@@ -101,6 +101,12 @@ saved "always" answers are neither read nor offered (see
 `ask`, because each image costs money; rules name it by its paths. It is in
 no group.
 
+`deny` for the other tools refuses the calls, but the model still gets the
+tool, because `allow` rules may allow some calls. To leave a tool out of
+every request, use `[tools] disabled` (RFC 0067; see
+[`config.md`](config.md), "Tools"). Keys and rules for a disabled tool stay
+valid and do nothing.
+
 ## Tool groups
 
 A rule may name a group instead of a tool; it then applies to every tool of

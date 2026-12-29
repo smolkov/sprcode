@@ -271,6 +271,9 @@ Act as a forensic code analyst …
   ([`agent-loop.md`](agent-loop.md), "Limits").
 - Tools the agent leaves out are not offered. A call to one anyway gets
   the error `edit_file is not available: the agent plan does not use it`.
+- An agent cannot turn on a tool that `[tools] disabled` turns off
+  ([`config.md`](config.md), "Tools"); the error then names the
+  configuration.
 
 ## Switching
 

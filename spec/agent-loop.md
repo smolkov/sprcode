@@ -302,6 +302,11 @@ the file types of the servers in use:
   server reports are added to the result; fix them before you go on.
 ```
 
+Bullets about tools the configuration turns off (`[tools] disabled`,
+RFC 0067) are left out: the one about `read_file` before `edit_file` when
+either is off, the one about `ask_user` when that is. The `lsp` bullet
+loses "before search_files" when `search_files` is off.
+
 When the workspace or the user has project instructions (`AGENTS.md`),
 they follow the fixed text in a section of their own (see
 [`context.md`](context.md), "Project instructions").
