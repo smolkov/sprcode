@@ -454,6 +454,9 @@ pub struct Config {
     /// `[tools] image_model`: the model of `generate_image`; without one
     /// the tool is not offered (RFC 0047).
     pub image_model: Option<ModelRef>,
+    /// `[tools] disabled`: the tools no session offers, by name (RFC 0067).
+    /// With `run_command` also `command_output`.
+    pub tools_off: Vec<String>,
     /// Warnings that do not stop loading, one line each: an `api_key` in a
     /// file others can read (RFC 0035).
     pub warnings: Vec<String>,
@@ -565,6 +568,33 @@ impl Config {
     pub fn image(&self) -> Option<(&Provider, &Model)> {
         self.model(self.image_model.as_ref()?)
     }
+}
+
+/// The tools an entry of `[tools] disabled` leaves out (RFC 0067).
+fn disabled_tool(name: &str) -> Result<Vec<String>, String> {
+    use crate::tools::{ask_user, jobs, report, todo};
+    if name == jobs::OUTPUT_NAME {
+        return Err(format!(
+            "`{name}` cannot be disabled on its own; disable `run_command`, which leaves out both"
+        ));
+    }
+    if name == report::NAME {
+        return Err(format!(
+            "`{name}` cannot be disabled; only `sprcode run --report` offers it"
+        ));
+    }
+    if name == Tool::RunCommand.name() {
+        return Ok(vec![name.to_owned(), jobs::OUTPUT_NAME.to_owned()]);
+    }
+    if Tool::from_name(name).is_some() || name == ask_user::NAME || name == todo::NAME {
+        return Ok(vec![name.to_owned()]);
+    }
+    let mut names = Tool::ALL.map(Tool::name).to_vec();
+    names.extend([ask_user::NAME, todo::NAME]);
+    Err(format!(
+        "unknown tool `{name}`; tools are {}",
+        names.join(", ")
+    ))
 }
 
 /// `[context]` of a project file: only `instructions = false`, which takes
@@ -1180,6 +1210,21 @@ fn build(
             )),
         }
     }
+    let mut tools_off = Vec::new();
+    for value in user_file.tools.iter().flat_map(|t| &t.disabled) {
+        match disabled_tool(value.get_ref()) {
+            Ok(names) => {
+                for name in names {
+                    if !tools_off.contains(&name) {
+                        tools_off.push(name);
+                    }
+                }
+            }
+            Err(message) => {
+                errors.push(user.error(Some(value.span()), Some("tools.disabled".into()), message))
+            }
+        }
+    }
     let mut commit = Commit::default();
     if let Some(file) = user_file.commit {
         if let Some(value) = &file.model {
@@ -1246,6 +1291,11 @@ fn build(
         }
     }
 
+    // Without its tool no language server is of use (RFC 0067).
+    if tools_off.iter().any(|name| name == Tool::Lsp.name()) {
+        lsp.enabled = false;
+    }
+
     if let Some(text) = &env.model {
         default_given = true;
         match resolve(&declared, text) {
@@ -1291,6 +1341,7 @@ fn build(
             keep_env,
             sandbox,
             image_model,
+            tools_off,
             warnings: Vec::new(),
         }),
         _ => Err(ConfigErrors(errors)),

@@ -83,6 +83,10 @@ pub struct Env {
     pub saved: Arc<SavedRules>,
     /// The saved rules as they were at the last reading.
     pub saved_rules: Arc<Vec<Rule>>,
+    /// Tools the model does not get, by name: `[tools] disabled`
+    /// (RFC 0067). The turn leaves them out and refuses their calls;
+    /// `/image-gen` does not look at it.
+    pub tools_off: Arc<Vec<String>>,
 }
 
 impl Env {
@@ -93,6 +97,11 @@ impl Env {
             workspace: &self.workspace,
             saved: &self.saved_rules,
         }
+    }
+
+    /// Whether `[tools] disabled` leaves the tool out.
+    pub fn is_off(&self, name: &str) -> bool {
+        self.tools_off.iter().any(|off| off == name)
     }
 }
 
@@ -299,7 +308,12 @@ pub fn prepare(env: &Env, name: &str, arguments: &Value) -> Prepared {
     let Some(tool) = Tool::from_name(name) else {
         return Prepared::Failed(ToolOutput::error(format!(
             "unknown tool `{name}`; tools are {}",
-            Tool::ALL.map(Tool::name).join(", ")
+            Tool::ALL
+                .map(Tool::name)
+                .into_iter()
+                .filter(|name| !env.is_off(name))
+                .collect::<Vec<_>>()
+                .join(", ")
         )));
     };
     let result = match tool {

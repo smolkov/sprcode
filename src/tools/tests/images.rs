@@ -45,6 +45,16 @@ fn without_an_image_model_it_is_not_available() {
     assert!(e.contains("no [tools] image_model"), "{e}");
 }
 
+/// `/image-gen` checks its call with the session's `Env`: turning the
+/// model's tool off does not stop it (RFC 0067).
+#[test]
+fn disabled_for_the_model_it_still_works_for_the_user() {
+    let (mut f, _) = openai(FakeImages::default());
+    f.env.tools_off = Arc::new(vec!["generate_image".into()]);
+    let call = f.ready("generate_image", json!({"prompt": "x", "path": "a.png"}));
+    assert_eq!(call.action(), Action::Ask);
+}
+
 #[test]
 fn it_asks_by_default_and_shows_the_prompt_model_and_files() {
     let (f, _) = openai(FakeImages::default());

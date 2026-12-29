@@ -17,6 +17,7 @@ mod requests;
 mod saved;
 mod secrets;
 mod todo;
+mod tools_off;
 mod undo;
 
 use std::collections::VecDeque;
@@ -218,6 +219,7 @@ impl Fixture {
                 images: None,
                 saved: Arc::default(),
                 saved_rules: Arc::default(),
+                tools_off: Arc::default(),
             },
             system,
             instructions: None,

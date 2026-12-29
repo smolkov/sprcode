@@ -399,6 +399,7 @@ impl Shared {
                 workspace: Arc::new(ws),
                 saved,
                 saved_rules: Arc::default(),
+                tools_off: Arc::new(config.tools_off.clone()),
                 lsp: Some(Arc::new(LspEnv::new(
                     self.lsp.clone(),
                     &config.lsp,

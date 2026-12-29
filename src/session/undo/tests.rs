@@ -39,6 +39,7 @@ impl Fx {
             images: None,
             saved: Arc::default(),
             saved_rules: Arc::default(),
+            tools_off: Arc::default(),
             record: Recording::new(store.clone()),
         };
         Fx {

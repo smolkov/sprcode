@@ -42,3 +42,5 @@ max_output_tokens = 65536
 #
 # [tools]
 # image_model = "gemini/draw"
+# Tools the model does not get, for fewer input tokens (RFC 0067).
+# disabled = ["fetch_url", "todo"]

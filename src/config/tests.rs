@@ -2,6 +2,7 @@ use super::*;
 
 mod mcp_file;
 mod saved_key;
+mod tools_off;
 
 const BASE: &str = r#"
 default_model = "anthropic/sonnet"

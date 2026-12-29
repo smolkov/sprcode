@@ -318,6 +318,7 @@ impl Run {
                     workspace: Arc::new(workspace),
                     saved,
                     saved_rules: Arc::default(),
+                    tools_off: Arc::new(config.tools_off.clone()),
                     lsp: Some(Arc::new(LspEnv::new(
                         Pool::new(),
                         &config.lsp,

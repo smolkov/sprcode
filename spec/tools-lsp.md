@@ -152,7 +152,8 @@ command: rust-analyzer  It may run build scripts and macros of the project.
   `sprcode run`. With `"deny"`, or where no one can answer and starting is not
   allowed, the tool is not offered.
 
-**When it is offered.** The tool is in the request when `[lsp]` is on, at
+**When it is offered.** The tool is in the request when `[lsp]` is on
+(`lsp` in `[tools] disabled` turns it off, too), at
 least one server is in use (configured, or built in and found on `PATH`),
 `start` is not `deny`, and starting is allowed or someone can answer (see
 [`ask_user`](tools-model.md#ask_user)). The system prompt then has a bullet for it (see
