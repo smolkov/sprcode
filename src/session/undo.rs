@@ -7,16 +7,21 @@ use std::fs;
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Action, Tool};
 use crate::events::{CallState, SessionEvent};
+use crate::git::Until;
 use crate::permissions::{Checker, resolve_path};
-use crate::protocol::{UndoFailure, UndoPlan};
+use crate::protocol::{UndoByCommand, UndoFailure, UndoPlan};
 use crate::tools::todo::Task;
 use crate::turn::UserInput;
+
+use super::commands::Command;
+use super::worktree::{Difference, ObjectKind, Touched, Worktree};
 
 use super::snapshot::{Kind, Old, Saved, Snapshot, Snapshots, State, rebase, write_private};
 
@@ -28,6 +33,9 @@ const CHANGED: &str = "it changed meanwhile";
 const DIR_THERE: &str = "a directory is there now";
 const LINK_THERE: &str = "a link is there now";
 const SOMETHING_THERE: &str = "something else is there now";
+/// The most time for reading what commands changed.
+const READING: Duration = Duration::from_secs(60);
+const GONE: &str = "its saved files are gone";
 const ELSEWHERE: &str = "its directory was replaced";
 
 /// One thing to do. `seen` is what must be there for it.
@@ -45,6 +53,12 @@ enum Step {
         there: State,
         /// What is at `from` once the whole change is undone.
         after: Option<State>,
+    },
+    /// Whether a file is executable; `seen` is its content.
+    Executable {
+        path: String,
+        executable: bool,
+        seen: State,
     },
     /// The mode of a directory, after its entries.
     Mode { path: String, mode: u32 },
@@ -182,12 +196,23 @@ pub fn plan(
         return Err("there is no turn to undo".into());
     };
     let mut builder = Builder::new(checker);
+    // What to say of each command of each turn, in order.
+    let mut said: Vec<Vec<(&Command, Said)>> = Vec::new();
     for snapshot in undone.iter().rev() {
+        let mut of_turn = Vec::new();
         for change in snapshot.changes.iter().rev() {
-            builder.change(change);
+            if let Kind::Command(command) = &change.kind {
+                of_turn.push((&**command, builder.command(command, store.tree())));
+            } else {
+                builder.change(change);
+            }
         }
+        of_turn.reverse();
+        said.push(of_turn);
     }
-    let (commands, jobs) = commands(log, live.get(live.len() - wanted..).unwrap_or_default());
+    said.reverse();
+    let ranges = live.get(live.len() - wanted..).unwrap_or_default();
+    let (commands, jobs) = commands(log, ranges, &said);
     let stopped: Vec<&(String, String)> =
         running.iter().filter(|(id, _)| jobs.contains(id)).collect();
     let mut view = UndoPlan {
@@ -196,18 +221,36 @@ pub fn plan(
         message: first.message.text.clone(),
         commands,
         stopped: stopped.iter().map(|(_, c)| c.clone()).collect(),
-        changed_later: builder.changed.into_iter().collect(),
-        lost: builder.lost,
-        move_back: builder.moved,
+        changed_later: std::mem::take(&mut builder.changed).into_iter().collect(),
+        lost: std::mem::take(&mut builder.lost),
+        move_back: std::mem::take(&mut builder.moved),
         ..UndoPlan::default()
     };
-    for (path, delete) in builder.effects {
-        if delete {
+    let mut groups: IndexMap<usize, UndoByCommand> = IndexMap::new();
+    for (path, delete) in std::mem::take(&mut builder.effects) {
+        if let Some((number, command)) = builder.by_command.get(&path) {
+            // Made by one command and removed by a later one.
+            if builder.is_there_already(&path) {
+                continue;
+            }
+            let group = groups.entry(*number).or_insert_with(|| UndoByCommand {
+                command: command.clone(),
+                ..UndoByCommand::default()
+            });
+            if delete {
+                group.delete.push(path);
+            } else {
+                group.put_back.push(path);
+            }
+        } else if delete {
             view.delete.push(path);
         } else {
             view.put_back.push(path);
         }
     }
+    // The oldest command first, as they ran.
+    groups.sort_by(|a, _, b, _| b.cmp(a));
+    view.by_commands = groups.into_values().collect();
     Ok(Plan {
         pending: Pending {
             format: FORMAT,
@@ -227,12 +270,31 @@ pub fn plan(
     })
 }
 
-/// The commands that ran in `turns` of the log, and the ids of those that
-/// were started in the background.
-fn commands(log: &[SessionEvent], turns: &[std::ops::Range<usize>]) -> (Vec<String>, Vec<String>) {
+/// What the plan says of a recorded command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Said {
+    /// Its changes are undone, or named as lost.
+    Undone,
+    /// It changed nothing in the workspace.
+    Nothing,
+    /// Its changes stay, with the reason.
+    Stays(String),
+}
+
+/// The commands that ran in `turns` of the log and whose effects stay, and
+/// the ids of those that were started in the background. `said` has the
+/// recorded ones of each turn.
+fn commands(
+    log: &[SessionEvent],
+    turns: &[std::ops::Range<usize>],
+    said: &[Vec<(&Command, Said)>],
+) -> (Vec<String>, Vec<String>) {
     let mut ran = Vec::new();
     let mut jobs = Vec::new();
-    for range in turns {
+    for (turn, range) in turns.iter().enumerate() {
+        let mut recorded = said.get(turn).map(Vec::as_slice).unwrap_or_default();
+        // Calls that run: some providers use an id again in a later answer.
+        let mut open: HashSet<&str> = HashSet::new();
         for event in log.get(range.clone()).unwrap_or_default() {
             let SessionEvent::ToolCall(call) = event else {
                 continue;
@@ -241,25 +303,39 @@ fn commands(log: &[SessionEvent], turns: &[std::ops::Range<usize>]) -> (Vec<Stri
                 continue;
             }
             if call.state == CallState::Running {
-                if let Some(command) = call.arguments.get("command").and_then(|c| c.as_str()) {
-                    ran.push((call.id.clone(), command.to_owned()));
+                if !open.insert(&call.id) {
+                    continue;
                 }
-            } else if let Some(job) = call
-                .result
-                .as_ref()
-                .and_then(|r| crate::tools::jobs::started_id(&r.text))
-            {
-                jobs.push(job);
+                let Some(command) = call.arguments.get("command").and_then(|c| c.as_str()) else {
+                    continue;
+                };
+                // They were recorded in the order they ran.
+                let found = recorded
+                    .iter()
+                    .position(|(c, _)| c.call == call.id && c.command == command);
+                let what = found.and_then(|at| {
+                    let what = recorded.get(at).map(|(_, said)| said);
+                    recorded = recorded.get(at + 1..).unwrap_or_default();
+                    what
+                });
+                match what {
+                    Some(Said::Undone) => {}
+                    Some(Said::Stays(why)) => ran.push(format!("{command} ({why})")),
+                    Some(Said::Nothing) | None => ran.push(command.to_owned()),
+                }
+            } else {
+                open.remove(call.id.as_str());
+                if let Some(job) = call
+                    .result
+                    .as_ref()
+                    .and_then(|r| crate::tools::jobs::started_id(&r.text))
+                {
+                    jobs.push(job);
+                }
             }
         }
     }
-    let mut seen = HashSet::new();
-    let commands = ran
-        .into_iter()
-        .filter(|(id, _)| seen.insert(id.clone()))
-        .map(|(_, command)| command)
-        .collect();
-    (commands, jobs)
+    (ran, jobs)
 }
 
 /// Makes the steps, newest change first.
@@ -280,6 +356,15 @@ struct Builder<'a> {
     /// Paths whose newer change cannot be undone: what is there is that
     /// change's, not one made later.
     stuck: HashSet<String>,
+    /// How many commands there are, to number them.
+    commands: usize,
+    /// The newest command that changed a path, by the shown path, while no
+    /// file tool did.
+    by_command: HashMap<String, (usize, String)>,
+    /// The shown paths that file tools changed.
+    by_tools: HashSet<String>,
+    /// The paths whose newest put is for a command.
+    recorded: HashSet<String>,
 }
 
 impl<'a> Builder<'a> {
@@ -295,6 +380,10 @@ impl<'a> Builder<'a> {
             changed: indexmap::IndexSet::new(),
             lost: Vec::new(),
             stuck: HashSet::new(),
+            commands: 0,
+            by_command: HashMap::new(),
+            by_tools: HashSet::new(),
+            recorded: HashSet::new(),
         }
     }
 
@@ -326,7 +415,7 @@ impl<'a> Builder<'a> {
             Step::Back { from, to, .. } => {
                 self.backs.push((self.count, from.into(), to.into()));
             }
-            Step::Mode { .. } | Step::RemoveDir { .. } => {}
+            Step::Executable { .. } | Step::Mode { .. } | Step::RemoveDir { .. } => {}
         }
         steps.push(step);
     }
@@ -359,6 +448,11 @@ impl<'a> Builder<'a> {
         if let Some((_, state)) = self.last_put(&path, before) {
             return (state.clone(), false);
         }
+        // Below something that is removed: a link in the place of a
+        // directory must not be looked through.
+        if self.removed_above(&path).is_some() {
+            return (State::Missing, false);
+        }
         let stuck = path.to_str().is_some_and(|p| self.stuck.contains(p));
         (State::of(&path), !stuck)
     }
@@ -381,7 +475,7 @@ impl<'a> Builder<'a> {
         if Some(&seen) == old.state().as_ref() {
             return false;
         }
-        if let Err(why) = allowed(self.checker, tool, path) {
+        if let Err(why) = self.allowed(tool, path) {
             self.lose(path, why);
             return false;
         }
@@ -389,17 +483,32 @@ impl<'a> Builder<'a> {
             (State::Dir, _) => Some(DIR_THERE),
             (State::Missing, _) => None,
             (_, Old::Dir { .. }) => Some(SOMETHING_THERE),
-            (State::Link { .. }, Old::File { .. } | Old::Missing) if on_disk => Some(LINK_THERE),
+            // One that a command left is known; the link itself goes.
+            (State::Link { .. }, Old::Object { .. } | Old::Missing)
+                if on_disk
+                    && known.contains(&&seen)
+                    && matches!((tool, old), (Tool::DeleteFile, _) | (_, Old::Object { .. })) =>
+            {
+                None
+            }
+            (State::Link { .. }, Old::File { .. } | Old::Object { .. } | Old::Missing)
+                if on_disk =>
+            {
+                Some(LINK_THERE)
+            }
             _ => None,
         };
         if let Some(why) = blocked {
             self.lose(path, why);
             return false;
         }
-        if on_disk && !known.contains(&&seen) {
+        // The state before a recorded command says what was there, too.
+        let told = on_disk || self.recorded.contains(path);
+        if told && !known.contains(&&seen) {
             let shown = self.shown(path);
             self.changed.insert(shown);
         }
+        self.recorded.remove(path);
         self.push(
             steps,
             Step::Put {
@@ -413,7 +522,194 @@ impl<'a> Builder<'a> {
 
     fn effect(&mut self, path: &str, delete: bool) {
         let shown = self.shown(path);
+        self.by_command.remove(&shown);
+        self.by_tools.insert(shown.clone());
         self.effects.insert(shown, delete);
+    }
+
+    /// The highest directory above `path` that a step removes.
+    fn removed_above(&self, path: &Path) -> Option<PathBuf> {
+        let mut above: Vec<&Path> = path.ancestors().skip(1).collect();
+        above.reverse();
+        above
+            .into_iter()
+            .find(|dir| {
+                self.last_put(dir, usize::MAX)
+                    .is_some_and(|(_, state)| *state == State::Missing)
+            })
+            .map(Path::to_path_buf)
+    }
+
+    /// As [`allowed`], for the time when the steps so far are done.
+    fn allowed(&self, tool: Tool, path: &str) -> Result<(), String> {
+        match self.removed_above(Path::new(path)) {
+            // Its directories are made anew there.
+            Some(above) => allowed_at(self.checker, tool, path, &above),
+            None => allowed(self.checker, tool, path),
+        }
+    }
+
+    /// Whether a path is already as the steps would leave it.
+    fn is_there_already(&self, shown: &str) -> bool {
+        let path = self.checker.workspace.root().join(shown);
+        // Its executable bit may be all that differs.
+        let bit = |s: &Step| matches!(s, Step::Executable { path: p, .. } if Path::new(p) == path);
+        if self.out.iter().flat_map(|c| &c.steps).any(bit) {
+            return false;
+        }
+        self.last_put(&path, usize::MAX)
+            .is_some_and(|(_, state)| *state == State::of(&path))
+    }
+
+    /// Plans to undo what a command changed.
+    fn command(&mut self, command: &Command, tree: Option<&Worktree>) -> Said {
+        self.commands += 1;
+        if let Some(why) = &command.why {
+            return Said::Stays(why.clone());
+        }
+        let (Some(before), Some(after)) = (&command.before, &command.after) else {
+            return Said::Stays("the server stopped while it ran".into());
+        };
+        for (path, touched) in &command.touched {
+            let what = match touched {
+                Touched::Created => "created",
+                Touched::Changed => "changed",
+                Touched::Deleted => "deleted",
+            };
+            let path = self.in_workspace(path);
+            if let Some(path) = path {
+                self.lose(&path, format!("{what} by {}", command.command));
+            }
+        }
+        if before == after {
+            return if command.touched.is_empty() {
+                Said::Nothing
+            } else {
+                Said::Undone
+            };
+        }
+        if command.moved_head {
+            return Said::Stays("it moved HEAD, so its files stay".into());
+        }
+        let until = Until {
+            deadline: Instant::now() + READING,
+            cancel: tokio_util::sync::CancellationToken::new(),
+        };
+        let read = tree.ok_or(()).and_then(|tree| {
+            let diff = tree.compare(before, after, &until).map_err(|e| {
+                tracing::warn!("comparing what a command changed: {e:?}");
+            })?;
+            let contents = Contents::read(tree, &diff, &until)?;
+            Ok((diff, contents))
+        });
+        let Ok((diff, contents)) = read else {
+            return Said::Stays(GONE.into());
+        };
+        self.undo_command(command, &diff, &contents);
+        Said::Undone
+    }
+
+    /// An entry of a tree as an absolute path; `None` when it would lead
+    /// out of the workspace.
+    fn in_workspace(&self, path: &str) -> Option<String> {
+        let plain = |c| matches!(c, std::path::Component::Normal(_));
+        if path.is_empty() || !Path::new(path).components().all(plain) {
+            return None;
+        }
+        let path = self.checker.workspace.root().join(path);
+        path.to_str().map(str::to_owned)
+    }
+
+    fn undo_command(&mut self, command: &Command, diff: &[Difference], contents: &Contents) {
+        let older: HashSet<&str> = command.older.iter().map(String::as_str).collect();
+        let (mut deletes, mut puts) = (Vec::new(), Vec::new());
+        let mut done = Vec::new();
+        // What it created goes first: it may be in the way.
+        for d in diff.iter().filter(|d| d.old.is_none()) {
+            let Some(path) = self.in_workspace(&d.path) else {
+                continue;
+            };
+            if older.contains(d.path.as_str()) {
+                self.lose(&path, format!("may be older than {}", command.command));
+                continue;
+            }
+            let new = contents.state(d.new.as_ref());
+            let known: Vec<&State> = new.iter().collect();
+            if self.put(&mut deletes, Tool::DeleteFile, &path, &Old::Missing, &known) {
+                done.push((path, true));
+            }
+        }
+        // A directory where a file was: only when nothing else is in it.
+        let files: HashSet<&str> = diff
+            .iter()
+            .filter(|d| d.old.is_some())
+            .map(|d| d.path.as_str())
+            .collect();
+        let mut dirs: Vec<&Path> = diff
+            .iter()
+            .filter(|d| d.old.is_none())
+            .flat_map(|d| Path::new(&d.path).ancestors().skip(1))
+            .filter(|dir| {
+                dir.ancestors()
+                    .any(|a| a.to_str().is_some_and(|a| files.contains(a)))
+            })
+            .collect();
+        dirs.sort_by_key(|dir| (std::cmp::Reverse(dir.components().count()), *dir));
+        dirs.dedup();
+        for dir in dirs {
+            let Some(path) = dir.to_str().and_then(|d| self.in_workspace(d)) else {
+                continue;
+            };
+            if State::of(Path::new(&path)) != State::Dir {
+                continue;
+            }
+            self.count += 1;
+            let removed = self.puts.entry(path.clone()).or_default();
+            removed.push((self.count, State::Missing));
+            deletes.push(Step::RemoveDir { path });
+        }
+        for d in diff.iter().filter(|d| d.old.is_some()) {
+            let Some(path) = self.in_workspace(&d.path) else {
+                continue;
+            };
+            let old = contents.old(d, command.modes.get(&d.path).copied());
+            let new = contents.state(d.new.as_ref());
+            let known: Vec<&State> = match (&new, &d.new) {
+                (Some(state), _) => vec![state],
+                (None, None) => vec![&State::Missing],
+                (None, Some(_)) => Vec::new(),
+            };
+            let mut changed = self.put(&mut puts, Tool::WriteFile, &path, &old, &known);
+            if let (Some(executable), Old::Object { hash, .. }) = (changed_bit(d), &old)
+                && !changed
+                && !self.stuck.contains(&path)
+            {
+                let seen = State::File { hash: hash.clone() };
+                puts.push(Step::Executable {
+                    path: path.clone(),
+                    executable,
+                    seen,
+                });
+                changed = true;
+            }
+            if changed {
+                done.push((path, false));
+            }
+        }
+        for (path, delete) in done {
+            let shown = self.shown(&path);
+            self.recorded.insert(path);
+            if !self.by_tools.contains(&shown) {
+                let by = (self.commands, command.command.clone());
+                self.by_command.entry(shown.clone()).or_insert(by);
+            }
+            self.effects.insert(shown, delete);
+        }
+        for (tool, steps) in [(Tool::DeleteFile, deletes), (Tool::WriteFile, puts)] {
+            if !steps.is_empty() {
+                self.out.push(Steps { tool, steps });
+            }
+        }
     }
 
     fn change(&mut self, change: &Saved) {
@@ -434,6 +730,8 @@ impl<'a> Builder<'a> {
             Kind::Move { from, to, replaced } => {
                 self.moved(&mut steps, change, from, to, replaced);
             }
+            // Planned by `Builder::command`.
+            Kind::Command(_) => return,
             Kind::Delete { entries } => {
                 let mut put = 0;
                 for entry in entries {
@@ -539,6 +837,98 @@ impl<'a> Builder<'a> {
     }
 }
 
+/// The contents of what a command changed: their hashes, as undo compares
+/// files, and the targets of links.
+#[derive(Default)]
+struct Contents {
+    hashes: HashMap<String, String>,
+    targets: HashMap<String, String>,
+}
+
+impl Contents {
+    fn read(tree: &Worktree, diff: &[Difference], until: &Until) -> Result<Contents, ()> {
+        let mut out = Contents::default();
+        let mut links = HashSet::new();
+        let mut ids: Vec<String> = Vec::new();
+        for object in diff.iter().flat_map(|d| [&d.old, &d.new]).flatten() {
+            ids.push(object.id.clone());
+            if object.kind == ObjectKind::Link {
+                links.insert(object.id.clone());
+            }
+        }
+        ids.sort();
+        ids.dedup();
+        tree.contents(&ids, until, |id, content| {
+            let Ok(bytes) = content else { return };
+            out.hashes
+                .insert(id.to_owned(), super::snapshot::hash(&bytes));
+            if links.contains(id)
+                && let Ok(target) = String::from_utf8(bytes)
+            {
+                out.targets.insert(id.to_owned(), target);
+            }
+        })
+        .map_err(|e| tracing::warn!("reading what a command changed: {e:?}"))?;
+        Ok(out)
+    }
+
+    fn state(&self, object: Option<&super::worktree::Object>) -> Option<State> {
+        let object = object?;
+        Some(match object.kind {
+            ObjectKind::Link => State::Link {
+                target: self.targets.get(&object.id)?.clone(),
+            },
+            ObjectKind::File { .. } => State::File {
+                hash: self.hashes.get(&object.id)?.clone(),
+            },
+        })
+    }
+
+    /// What was at the path of `d`; `mode` is that of its file, when a tree
+    /// does not hold it.
+    fn old(&self, d: &Difference, mode: Option<u32>) -> Old {
+        let lost = || Old::Lost {
+            why: "the saved content is gone or was changed".into(),
+        };
+        let Some(object) = &d.old else {
+            return Old::Missing;
+        };
+        match (object.kind, self.state(Some(object))) {
+            (ObjectKind::Link, Some(State::Link { target })) => Old::Link { target },
+            (ObjectKind::File { executable }, Some(State::File { hash })) => Old::Object {
+                id: object.id.clone(),
+                hash,
+                // A file that is still there keeps its mode.
+                mode: match d.new.as_ref().map(|n| n.kind) {
+                    Some(ObjectKind::File { .. }) => None,
+                    _ => mode,
+                },
+                executable,
+            },
+            _ => lost(),
+        }
+    }
+}
+
+/// The executable bit a file had, when the command changed it.
+fn changed_bit(d: &Difference) -> Option<bool> {
+    match (d.old.as_ref()?.kind, d.new.as_ref()?.kind) {
+        (ObjectKind::File { executable: old }, ObjectKind::File { executable: new }) => {
+            (old != new).then_some(old)
+        }
+        _ => None,
+    }
+}
+
+/// `mode` with or without the right to execute, for whoever may read.
+fn with_bit(mode: u32, executable: bool) -> u32 {
+    if executable {
+        mode | ((mode & 0o444) >> 2)
+    } else {
+        mode & !0o111
+    }
+}
+
 /// The tools whose changes are recorded.
 const TOOLS: &[Tool] = &[
     Tool::EditFile,
@@ -552,12 +942,17 @@ const TOOLS: &[Tool] = &[
 /// rule for the tool that changed it, and its directory still the same
 /// place.
 fn allowed(checker: &Checker<'_>, tool: Tool, path: &str) -> Result<(), String> {
+    allowed_at(checker, tool, path, Path::new(path))
+}
+
+/// [`allowed`], when `at`, which is `path` or above it, is gone by then.
+fn allowed_at(checker: &Checker<'_>, tool: Tool, path: &str, at: &Path) -> Result<(), String> {
     // The name comes from a file: another tool has weaker rules.
     if !TOOLS.contains(&tool) {
         return Err(format!("{} changes no files", tool.name()));
     }
     let path = Path::new(path);
-    let Some(parent) = path.parent() else {
+    let Some(parent) = at.parent() else {
         return Err(ELSEWHERE.into());
     };
     if !path.is_absolute() || resolve_path(parent) != parent {
@@ -699,6 +1094,23 @@ impl Step {
                     .and_then(|()| fs::rename(from, to))
                     .map_err(|e| fail(e.to_string()))
             }
+            Step::Executable {
+                path,
+                executable,
+                seen,
+            } => {
+                let fail = |why: String| (path.as_str(), why);
+                allowed(checker, tool, path).map_err(fail)?;
+                // A regular file: a link has another state.
+                if State::of(Path::new(path)) != *seen {
+                    return Err(fail(CHANGED.into()));
+                }
+                let mode = fs::symlink_metadata(path)
+                    .map_err(|e| fail(e.to_string()))?
+                    .permissions()
+                    .mode();
+                set_mode(path, with_bit(mode, *executable)).map_err(|e| fail(e.to_string()))
+            }
             Step::Mode { path, mode } => {
                 let is_dir = State::of(Path::new(path)) == State::Dir;
                 if is_dir && allowed(checker, tool, path).is_ok() {
@@ -740,6 +1152,26 @@ fn put(
             let bytes = store.blob(hash)?;
             make_parent(path).map_err(text)?;
             let mode = fs::Permissions::from_mode(*mode & 0o7777);
+            crate::tools::write_atomic(Path::new(path), &bytes, Some(mode)).map_err(text)
+        }
+        Old::Object {
+            id,
+            mode,
+            executable,
+            hash,
+        } => {
+            let bytes = store.object(id)?;
+            // Both names come from a file.
+            if super::snapshot::hash(&bytes) != *hash {
+                return Err("the saved content was changed".into());
+            }
+            make_parent(path).map_err(text)?;
+            let there = fs::symlink_metadata(path)
+                .ok()
+                .filter(fs::Metadata::is_file);
+            let there = there.map(|m| m.permissions().mode() & 0o7777);
+            let mode = with_bit(mode.or(there).unwrap_or(0o644) & 0o7777, *executable);
+            let mode = fs::Permissions::from_mode(mode);
             crate::tools::write_atomic(Path::new(path), &bytes, Some(mode)).map_err(text)
         }
         Old::Link { target } => {

@@ -163,17 +163,33 @@ and a digit stops one.
 ## Undo
 
 `/undo` goes back one turn, `/undo 3` three: the conversation, and the files
-that the model changed with its file tools. It first shows what it would put
-back, delete and move, and warns about files that were changed since. `Enter`
+that the model changed, with its file tools or with commands (`sed -i`,
+`cargo fmt`, a script). It first shows what it would put back, delete and move, and warns about files that were changed since. `Enter`
 does it, and your message is back in the input to change and send again.
 
-- What commands did (`run_command`) stays.
+- For commands, undo needs `git` 2.29 or later; your own `.git` is never
+  touched. It covers the files of the workspace that are not ignored, up to
+  50 000. Other effects stay: a commit, an installed package, a file
+  elsewhere, and what background commands did.
+- An edit you make while a command runs counts as the command's. The plan
+  lists every file, so look before you press `Enter`.
+- After a command that switched the branch (`git checkout`, `git pull`), its
+  files stay as they are; the plan says so. The same goes for a file that
+  may be older than the command, such as one it moved into the workspace.
 - The last 20 turns can be undone, for 30 days, with files of at most 8 MiB.
 - There is no redo, and undo replaces neither Git commits nor backups.
 
-For it, `sprcode` keeps copies of changed files as they were, secrets
-included, in its state directory, readable only by you; they go with the
-session.
+For it, `sprcode` keeps copies of changed files as they were, and for
+commands a copy of the whole workspace without ignored files (at most 1 GiB),
+secrets included, in its state directory, readable only by you; they go with
+the session. Files the model may not read, such as `.env`, are not in the
+copy of the workspace. To undo only what the file tools changed, and keep no
+such copy:
+
+```toml
+[session]
+undo_commands = false
+```
 
 ## Long conversations
 

@@ -26,7 +26,7 @@ mod search_files;
 mod text;
 pub mod todo;
 mod tree;
-mod walk;
+pub(crate) mod walk;
 mod write_file;
 
 #[cfg(test)]
@@ -213,6 +213,14 @@ impl PreparedCall {
             _ => return None,
         };
         env.record.refuses(change)
+    }
+
+    /// The command of a `run_command` call that runs to its end.
+    pub fn foreground_command(&self) -> Option<String> {
+        match &self.op {
+            Op::Run(op) => op.foreground().map(str::to_owned),
+            _ => None,
+        }
     }
 
     /// For an `lsp` call: whether its server may be used, or what to ask

@@ -72,11 +72,12 @@ pub struct SecretsFile {
     pub allow: Option<Spanned<Vec<String>>>,
 }
 
-/// `[session]` (RFC 0029).
+/// `[session]` (RFC 0029, RFC 0066).
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SessionFile {
     pub scratch: Option<bool>,
+    pub undo_commands: Option<bool>,
 }
 
 /// `[context]` (RFC 0038).

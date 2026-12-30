@@ -7,6 +7,14 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- `/undo` also puts back the files that commands changed (`sed -i`,
+  `cargo fmt`, a script), listed by command. For it, `sprcode` keeps a private
+  copy of the workspace, without ignored files and those the model may not
+  read, in a Git repository of its own in the state directory (at most 1 GiB
+  per workspace; needs `git` 2.29 or later). Your `.git` is never written.
+  After a command that switched the branch, its files stay. `[session]
+  undo_commands = false` turns it off and keeps no copy. Protocol version 25,
+  feature `undo_commands`.
 - An "always" answer can be saved: after `a`, `←` / `→` choose this session
   (the default), this workspace or everywhere, and later sessions there do
   not ask. Rules that would allow any command or program are not saved;

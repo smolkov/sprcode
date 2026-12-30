@@ -388,3 +388,99 @@ async fn images_come_back_and_export_has_no_snapshots() {
     assert!(history(&fx).is_empty());
     fx.stop().await;
 }
+
+fn command_call(id: &str, command: &str) -> Step {
+    Step::Events(vec![
+        Ok(Event::ToolCallStart {
+            id: id.into(),
+            name: "run_command".into(),
+        }),
+        Ok(Event::ToolCallEnd {
+            id: id.into(),
+            arguments: json!({"command": command}),
+            signature: None,
+        }),
+        Ok(Event::Done {
+            stop_reason: StopReason::ToolUse,
+        }),
+    ])
+}
+
+/// The repositories of workspaces (RFC 0066).
+fn workspaces(fx: &Fixture) -> usize {
+    let state = fx.sessions_dir().parent().unwrap().to_path_buf();
+    fs::read_dir(state.join("workspaces")).map_or(0, Iterator::count)
+}
+
+#[tokio::test]
+async fn what_a_command_changed_is_undone_also_after_a_restart() {
+    let first = Script::new(vec![
+        // The same id in two answers, as some providers give them.
+        command_call("call_1", "echo new > a.txt"),
+        command_call("call_1", "echo made > b.txt"),
+        say("ok"),
+    ]);
+    let mut fx = fixture(vec![first, Script::new(Vec::new())]).await;
+    fs::write(fx.ws.join("a.txt"), "old\n").unwrap();
+    let mut c = fx.client("tui", true).await;
+    new_session(&mut c, &fx.ws, None).await;
+    attach(&mut c, "ws").await;
+    send(&mut c, "ws", "go").await;
+    turn_end(&mut c).await;
+    assert_eq!(fs::read_to_string(fx.ws.join("a.txt")).unwrap(), "new\n");
+    fx.restart().await;
+    let mut c = fx.client("tui", true).await;
+    attach(&mut c, "ws").await;
+    let shown = plan(&mut c, 1).await.unwrap();
+    assert!(shown.commands.is_empty(), "{shown:?}");
+    let by = &shown.by_commands;
+    assert_eq!(by.len(), 2, "{shown:?}");
+    assert_eq!(by[0].command, "echo new > a.txt");
+    assert_eq!(
+        (&by[0].put_back[..], &by[1].delete[..]),
+        (&["a.txt".into()][..], &["b.txt".into()][..])
+    );
+    let Payload::Undone { failed, .. } = apply(&mut c, &shown.id).await.unwrap() else {
+        panic!();
+    };
+    assert!(failed.is_empty(), "{failed:?}");
+    assert_eq!(fs::read_to_string(fx.ws.join("a.txt")).unwrap(), "old\n");
+    assert!(!fx.ws.join("b.txt").exists());
+    // The copy of the workspace goes with its last session.
+    assert_eq!(workspaces(&fx), 1);
+    c.request(Request::Kill {
+        session: "ws".into(),
+    })
+    .await
+    .unwrap();
+    tokio::time::timeout(WAIT, async {
+        while workspaces(&fx) > 0 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    fx.stop().await;
+}
+
+#[tokio::test]
+async fn nothing_is_kept_with_undo_commands_off() {
+    let script = Script::new(vec![command_call("c1", "echo new > a.txt"), say("ok")]);
+    let fx = fixture(vec![script]).await;
+    let config = fs::read_to_string(&fx.config).unwrap();
+    fs::write(
+        &fx.config,
+        format!("{config}\n[session]\nundo_commands = false\n"),
+    )
+    .unwrap();
+    let mut c = fx.client("tui", true).await;
+    new_session(&mut c, &fx.ws, None).await;
+    attach(&mut c, "ws").await;
+    send(&mut c, "ws", "go").await;
+    turn_end(&mut c).await;
+    let shown = plan(&mut c, 1).await.unwrap();
+    assert_eq!(shown.commands, ["echo new > a.txt"]);
+    assert!(shown.by_commands.is_empty());
+    assert_eq!(workspaces(&fx), 0);
+    fx.stop().await;
+}

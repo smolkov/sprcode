@@ -158,6 +158,10 @@ pub(super) struct Started {
 }
 
 impl Op {
+    pub fn foreground(&self) -> Option<&str> {
+        (!self.background).then_some(self.command.as_str())
+    }
+
     /// Starts the command: `sh -c` in its own process group, without
     /// provider keys, maybe in the sandbox, with standard output and error
     /// in one pipe.

@@ -185,14 +185,19 @@ always shown, as there is no redo:
 ── Undo 1 turn: "Split the parser into modules" ──────────────────────────────
   put back      src/parse.rs, src/lib.rs
   delete        src/parse/mod.rs
+  by commands   cargo fmt: src/main.rs, src/cli.rs
+                ./gen.sh: src/table.rs, delete src/new.rs
 ! changed later src/lib.rs — what changed since the turn is lost
-  stays         cargo fmt, git commit -m "Split parser"
+  stays         git commit -m "Split parser"
 [Enter] undo  [Esc] back
 ```
 
 - Rows without anything are left out. The others are `move back`, `not put
   back` with the reason, and `stops` for background commands. Without any:
   "No file changes; only the conversation goes back."
+- `by commands` has the files that only commands changed (RFC 0066), one
+  command after the other. A command is cut at 48 cells; its files are all
+  named, those undo removes with `delete`.
 - Hidden characters in paths, commands and the message are shown visibly.
 - `Enter` undoes, `Esc`, `q` and `Ctrl-C` close the box. `Up` and `Down`
   scroll a plan that is longer than the box.

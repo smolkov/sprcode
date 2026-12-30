@@ -204,7 +204,10 @@ impl Actor {
     /// edit; nobody waits for what they say.
     fn tell_language_servers(&self, view: &UndoPlan) {
         let env = self.tools_env.clone();
-        let paths = view.put_back.clone();
+        let mut paths = view.put_back.clone();
+        for by in &view.by_commands {
+            paths.extend(by.put_back.iter().cloned());
+        }
         tokio::spawn(async move {
             for path in &paths {
                 let path = env.workspace.resolve(path);

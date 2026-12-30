@@ -18,13 +18,17 @@ pub struct UndoPlan {
     /// `new → old`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub move_back: Vec<String>,
+    /// Files that only commands changed (RFC 0066), by command.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub by_commands: Vec<UndoByCommand>,
     /// Someone changed these since; undoing loses that.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changed_later: Vec<String>,
     /// These cannot be put back.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lost: Vec<UndoFailure>,
-    /// Commands that ran; what they did stays.
+    /// Commands that ran and whose effects stay, some with the reason in
+    /// parentheses.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub commands: Vec<String>,
     /// Background commands that are stopped.
@@ -34,6 +38,17 @@ pub struct UndoPlan {
     /// named, nothing was done, and this is the new one.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stale: bool,
+}
+
+/// What undo does to the files a command changed.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UndoByCommand {
+    pub command: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub put_back: Vec<String>,
+    /// Files the command created.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub delete: Vec<String>,
 }
 
 /// A path that was not put back, and why.

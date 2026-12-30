@@ -266,11 +266,13 @@ pub async fn serve(options: Options) -> Result<()> {
 async fn expire_snapshots(shared: Arc<Shared>) {
     loop {
         let dir = shared.sessions_dir.clone();
+        let swept = shared.clone();
         let work = tokio::task::spawn_blocking(move || {
             let now = crate::clock::now_ms();
             for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
                 crate::session::snapshot::expire(&entry.path(), now);
             }
+            sweep_states(&swept);
         });
         if let Err(e) = work.await {
             tracing::error!("removing old snapshots: {e}");
@@ -280,6 +282,20 @@ async fn expire_snapshots(shared: Arc<Shared>) {
             () = tokio::time::sleep(Duration::from_secs(24 * 60 * 60)) => {}
         }
     }
+}
+
+/// Removes what commands changed (RFC 0066) of sessions that are gone or
+/// have no snapshots any more. Blocks.
+fn sweep_states(shared: &Shared) {
+    let sessions = &shared.sessions_dir;
+    let Some(state) = sessions.parent() else {
+        return;
+    };
+    let mut remove_env = shared.git_variables();
+    remove_env.extend(crate::child::PROVIDER_KEYS.iter().map(|s| (*s).to_owned()));
+    crate::session::worktree::sweep(state, &remove_env, &shared.stop, |_, session| {
+        crate::session::snapshot::has_any(&sessions.join(session))
+    });
 }
 
 /// Removes the scratch directories of sessions that no longer exist: not

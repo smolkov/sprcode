@@ -13,7 +13,7 @@ pub use stats::{
     SessionStatus, Stats, ToolCounts, TurnCounts,
 };
 
-pub use undo::{UndoFailure, UndoPlan};
+pub use undo::{UndoByCommand, UndoFailure, UndoPlan};
 
 use std::path::PathBuf;
 
@@ -26,7 +26,7 @@ use crate::events::{Answer, Question, SessionEvent, State};
 /// The protocol version; a new message or event kind needs a new one.
 /// Programs released apart from `sprcode` speak a bridge version instead
 /// (RFC 0055).
-pub const VERSION: u32 = 24;
+pub const VERSION: u32 = 25;
 
 /// The bridge versions this server speaks (RFC 0055).
 pub const BRIDGES: &[u32] = &[1];
@@ -43,6 +43,7 @@ pub const FEATURES: &[&str] = &[
     "undo",
     "compact",
     "saved_rules",
+    "undo_commands",
 ];
 
 /// The longest message accepted, in bytes.

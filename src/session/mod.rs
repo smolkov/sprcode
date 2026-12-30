@@ -4,6 +4,7 @@
 //! client.
 
 mod activity;
+pub mod commands;
 pub mod git;
 pub mod global;
 mod outbox;
@@ -12,6 +13,7 @@ pub mod snapshot;
 pub mod store;
 pub mod undo;
 mod undoing;
+pub mod worktree;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;

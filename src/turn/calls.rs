@@ -260,6 +260,13 @@ impl Runner {
         self.emit_call(events, call, CallState::Running, summary, None, details);
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let env = self.env.clone();
+        // What it changes can be undone (RFC 0066).
+        let foreground = prepared.foreground_command();
+        if let Some(command) = &foreground {
+            env.record
+                .command_starts(&env, &call.id, command, cancel)
+                .await;
+        }
         let run = prepared.run_with_progress(&env, cancel.clone(), Some(tx));
         let forward = async {
             // Whole lines only, so a secret is not split between two parts.
@@ -288,6 +295,9 @@ impl Runner {
             }
         };
         let (mut output, ()) = tokio::join!(run, forward);
+        if foreground.is_some() {
+            env.record.command_ended(&env).await;
+        }
         if let Some(problem) = env.record.take_problem() {
             events.notice(problem);
         }

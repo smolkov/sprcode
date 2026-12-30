@@ -1780,6 +1780,17 @@ fn session_scratch_setting() {
 }
 
 #[test]
+fn session_undo_commands_setting() {
+    assert!(ok(BASE).undo_commands);
+    assert!(!ok(&with("[session]\nundo_commands = false\n")).undo_commands);
+    let e = errs(BASE, Some("[session]\nundo_commands = true\n"));
+    assert!(
+        e[0].starts_with("project.toml:1: session: only allowed in the user file"),
+        "{e:?}"
+    );
+}
+
+#[test]
 fn context_instructions_setting() {
     assert!(ok(BASE).instructions);
     assert!(!ok(&with("[context]\ninstructions = false\n")).instructions);
