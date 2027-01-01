@@ -63,7 +63,9 @@ Everything in this section is a **(proposal)**.
 | `lock` | Held while something works on the repository |
 
 - The sessions of a workspace share the contents, so a second session does
-  not store it again. Its index starts as a copy of the newest one.
+  not store it again. Its index starts as a copy of the newest one,
+  with its time: Git would miss a change made in the second it was written
+  if the copy were newer.
 - Each recorded state is a tree, kept by a ref
   `refs/sprcode/<session>/<turn>/<n>-before` or `-after`; `n` counts the
   commands of the turn, as some providers use a call id twice. There are no

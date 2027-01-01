@@ -119,7 +119,7 @@ async fn files_links_and_modes_come_back() {
     fx.write("was file", "f");
     fx.write("dir/x", "x");
     symlink("a", fx.path("link")).unwrap();
-    let command = "sed -i s/one/two/ a; rm -r gone private; echo z > kept; chmod +x run; \
+    let command = "echo two > a; rm -r gone private; echo z > kept; chmod +x run; \
                    rm 'was file'; mkdir 'was file'; echo i > 'was file/in'; \
                    rm -r dir; mkdir other; ln -s other dir; ln -sf kept link; echo n > new; \
                    ln -s a made";
@@ -179,7 +179,7 @@ async fn edits_and_commands_go_back_in_order() {
     fx.write("b", "0\n");
     fx.begin("go");
     fx.call("write_file", &write("a", "1\n").1).await;
-    fx.sh("sed -i s/1/2/ a; sed -i s/0/9/ b").await;
+    fx.sh("echo 2 > a; echo 9 > b").await;
     fx.call("write_file", &write("a", "3\n").1).await;
     // The same id again, as some providers do.
     fx.sh("echo 4 >> a; echo c > c").await;

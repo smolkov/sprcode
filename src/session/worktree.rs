@@ -432,7 +432,7 @@ impl Worktree {
         if !index.is_file()
             && let Some(newest) = self.newest_index()
         {
-            fs::copy(&newest, &index).map_err(failed(&index))?;
+            copy_index(&newest, &index).map_err(failed(&index))?;
         }
         let at = Some(index.as_path());
         // What is gone leaves first: Git stops at a path below something
@@ -844,6 +844,21 @@ pub fn touched(before: &Recorded, after: &Recorded, diff: &[Difference]) -> Vec<
     }
     found.sort_by(|a, b| a.0.cmp(&b.0));
     found
+}
+
+/// Copies an index with its time: Git reads a file again that changed in the
+/// second the index was written, and a newer copy would hide such a change.
+fn copy_index(from: &Path, to: &Path) -> io::Result<()> {
+    let modified = fs::metadata(from)?.modified()?;
+    // Under the name of Git's lock, so that a stopped call leaves no index
+    // with a wrong time.
+    let part = with_end(to, ".lock");
+    fs::copy(from, &part)?;
+    fs::OpenOptions::new()
+        .write(true)
+        .open(&part)?
+        .set_modified(modified)?;
+    fs::rename(&part, to)
 }
 
 fn with_end(path: &Path, end: &str) -> PathBuf {

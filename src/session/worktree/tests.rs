@@ -174,6 +174,31 @@ fn a_change_of_the_same_size_right_after_a_state_is_seen() {
     }
 }
 
+/// The copy of an index must be as old as the index: Git trusts the times of
+/// files that are older than it.
+#[test]
+fn a_new_session_sees_a_change_right_after_the_state_it_starts_from() {
+    let fx = Fx::new();
+    // The state and both contents within one second, as Git compares those.
+    let now = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap();
+    let rest = Duration::from_secs(1) - Duration::from_nanos(now.subsec_nanos().into());
+    // File times lag behind by a tick of the kernel.
+    std::thread::sleep(rest + Duration::from_millis(50));
+    fx.write("a", "one");
+    fx.record();
+    fx.write("a", "two");
+    std::thread::sleep(Duration::from_millis(1100));
+    let other = Fx::session(&fx.tmp, &fx.env, "two");
+    let first = other.record(&fx.env, None, &until()).unwrap();
+    fx.write("a", "three");
+    let second = other.record(&fx.env, None, &until()).unwrap();
+    let diff = fx.diff(&first, &second);
+    let old = diff[0].old.as_ref().unwrap();
+    assert_eq!(fx.content(&old.id).unwrap(), b"two");
+}
+
 #[test]
 fn attributes_of_the_workspace_do_not_count() {
     let fx = Fx::new();
