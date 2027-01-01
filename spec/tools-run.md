@@ -80,8 +80,11 @@ long as the command line names the variable nowhere else (no
 `TMPDIR=…`, no `export`); otherwise it is only known when the command
 runs, and asks.
 
-Undo does not take back what a command did; its plan names the commands that
-ran (see [`sessions.md`](sessions.md#undo)).
+Undo puts back the files of the workspace that a foreground command changed
+(RFC 0066), except ignored and unreadable ones. Its other effects stay: a
+commit, an installed package, a file elsewhere. The workspace is recorded
+before and after the command, which waits for that at most 2 s each time (see
+[`sessions.md`](sessions.md#what-commands-changed)).
 
 ## Background commands
 

@@ -30,7 +30,8 @@ commands, ask a language server), and shows you every change and command.
   Ollama or vLLM.
 - **Secrets are redacted.** API keys, tokens and passwords that `sprcode`
   detects are replaced before anything goes to the model.
-- **Undo.** `/undo` takes back a turn, with the file edits the model made.
+- **Undo.** `/undo` takes back a turn, with the files that the model's edits
+  and commands changed.
 - **Long tasks fit.** Near the model's context window the conversation is
   shortened to a summary by itself, or with `/compact`; nothing is deleted.
 - **Fits your setup.** It reads `AGENTS.md`, and the skills and agents you

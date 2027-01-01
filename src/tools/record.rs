@@ -6,7 +6,11 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use tokio_util::sync::CancellationToken;
+
 use crate::config::Tool;
+
+use super::Env;
 
 /// A change a tool is about to make, with resolved paths.
 #[derive(Debug, Clone, Copy)]
@@ -39,6 +43,14 @@ pub trait Recorder: Send + Sync {
     /// Why `change` could not be put back, for the permission question:
     /// `412.0 MB`.
     fn refuses(&self, change: Change<'_>) -> Option<String>;
+    /// A turn starts: a command may come (RFC 0066).
+    fn turn_started(&self, _env: &Env) {}
+    /// A foreground command is about to run. Returns once the state of the
+    /// workspace before it is on disk, or after a short time without.
+    fn command_starts(&self, _env: &Env, _call: &str, _command: &str, _cancel: &CancellationToken) {
+    }
+    /// The command ended, however it did.
+    fn command_ended(&self, _env: &Env) {}
     /// The turn ended, however it did.
     fn turn_ended(&self);
     /// A problem to tell the user, once.
@@ -84,6 +96,42 @@ impl Recording {
 
     pub fn take_problem(&self) -> Option<String> {
         self.0.as_ref()?.take_problem()
+    }
+
+    pub fn turn_started(&self, env: &Env) {
+        if let Some(recorder) = &self.0 {
+            recorder.turn_started(env);
+        }
+    }
+
+    /// Off the async threads: it reads the workspace.
+    pub async fn command_starts(
+        &self,
+        env: &Env,
+        call: &str,
+        command: &str,
+        cancel: &CancellationToken,
+    ) {
+        let Some(recorder) = self.0.clone() else {
+            return;
+        };
+        let (env, cancel) = (env.clone(), cancel.clone());
+        let (call, command) = (call.to_owned(), command.to_owned());
+        let work = move || recorder.command_starts(&env, &call, &command, &cancel);
+        if let Err(e) = tokio::task::spawn_blocking(work).await {
+            tracing::error!("the start of a command was not recorded: {e}");
+        }
+    }
+
+    pub async fn command_ended(&self, env: &Env) {
+        let Some(recorder) = self.0.clone() else {
+            return;
+        };
+        let env = env.clone();
+        let work = move || recorder.command_ended(&env);
+        if let Err(e) = tokio::task::spawn_blocking(work).await {
+            tracing::error!("the end of a command was not recorded: {e}");
+        }
     }
 
     /// Tells the recorder that the turn ended, off the async threads: it

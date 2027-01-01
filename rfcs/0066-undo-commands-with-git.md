@@ -1,7 +1,7 @@
 # Undo what commands changed: snapshots with Git
 
 - RFC: 0066
-- Status: draft
+- Status: accepted
 - Milestone: `todo.md`, "Next milestones", "Undo for commands"
 - Spec: [`sessions.md`](../spec/sessions.md), "Undo";
   [`tools-run.md`](../spec/tools-run.md), "run_command";
@@ -60,12 +60,20 @@ Everything in this section is a **(proposal)**.
 | `path` | The workspace, for the check when it is opened |
 | `git/` | A bare repository with SHA-256 objects |
 | `index/<session>` | One Git index per session |
+| `lock` | Held while something works on the repository |
 
 - The sessions of a workspace share the contents, so a second session does
-  not store it again. Its index starts as a copy of the newest one.
+  not store it again. Its index starts as a copy of the newest one,
+  with its time: Git would miss a change made in the second it was written
+  if the copy were newer.
 - Each recorded state is a tree, kept by a ref
-  `refs/sprcode/<session>/<turn>/<call>-before` or `-after`. There are no
+  `refs/sprcode/<session>/<turn>/<n>-before` or `-after`; `n` counts the
+  commands of the turn, as some providers use a call id twice. There are no
   commits, so no name or address of the user.
+- `refs/sprcode/<session>/last` is on the newest state of the session.
+  Without it `git prune` would remove contents that only the session's index
+  names, and each later state of the session would fail. It goes with the
+  snapshots of the session.
 - The object names are SHA-256, so the server can check contents that it
   puts back without a new crate.
 - The server writes `config` and `info/attributes` again each time it opens
@@ -76,8 +84,11 @@ Everything in this section is a **(proposal)**.
 1. Walk the workspace as `list_files` does: ignored files and `.git` left
    out, links not followed. Leave out files that `read_file` may not read
    (`.env`, a `deny` rule), files over 8 MiB, what is not a regular file or
-   a link, and what cannot be opened. These are noted as **not saved**.
-2. Give the paths of the walk and those of the index to
+   a link, what cannot be opened, and names Git does not take (`.GIT/x`, a
+   link `.gitmodules`). These are noted as **not saved**.
+2. Remove the paths of the index that the walk did not find with
+   `git update-index --force-remove -z --stdin`: Git stops at a path below a
+   directory that is a link now. Then give the paths of the walk to
    `git update-index --add --remove --replace -z --stdin`. Git reads only
    files whose size, time or inode changed.
 3. `git write-tree`, and `git update-ref` for the result.
@@ -100,7 +111,9 @@ missing.
 `git` runs without a shell, with fixed arguments, at low priority and off
 the async threads. Its environment has no `GIT_*` variable of the user and
 no provider keys. `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL=/dev/null`
-leave out the user's settings. Hooks and `core.fsmonitor` are off.
+leave out the user's settings; as Git before 2.32 does not know the second
+one, `HOME` and `XDG_CONFIG_HOME` lead nowhere too. Hooks (`update-ref` has
+one) and `core.fsmonitor` are off.
 `info/attributes` has `* -text -eol -filter -ident -working-tree-encoding`,
 which wins over a `.gitattributes` of the workspace: no filter runs and
 files are stored byte for byte.
@@ -123,8 +136,21 @@ memory and no `fsync`, on files that may have been cached:
 
 These are the times of Git alone, with SHA-1 objects. A walk comes on top,
 about 0.3 s for 70,000 files, and each command needs two states: about 1 s
-per command with 50,000 files. Step 1 measures the whole, with SHA-256 and
-the store on a disk.
+per command with 50,000 files.
+
+The whole, as built in step 1: SHA-256 objects, the walk with the rules, the
+store on a disk (ext4) with `fsync` in batches, measured twice on 2026-12-29
+with 50,000 made-up files:
+
+| | Time |
+|---|---|
+| First state | 13.1 s, 13.5 s |
+| A later one, nothing changed | 0.46–0.65 s |
+| A later one, 100 files changed | 0.59 s, 0.80 s |
+| The walk alone | 0.38 s, 0.40 s |
+| `git prune` | 0.11 s |
+
+A later state stays below 1 s, so the limit for files is 50,000.
 
 ### Limits
 
@@ -155,7 +181,7 @@ edit the user made while it ran:
 ```
 Undo 1 turn: "Split the parser into modules"
   put back      src/parse.rs, src/lib.rs
-  by commands   cargo fmt: src/main.rs, src/cli.rs, 3 more files
+  by commands   cargo fmt: src/main.rs, src/cli.rs, delete src/new.rs
 ! changed later src/lib.rs — your change since the turn is lost
   stays         git commit -m "Split parser"
 [Enter] undo  [Esc] back
@@ -166,6 +192,8 @@ Undo 1 turn: "Split the parser into modules"
   before it left.
 - **stays** names commands that were not recorded, with the reason, and
   those that changed nothing in the workspace, as today.
+- Every path is listed; the box scrolls. A file that undo deletes says so:
+  `cargo fmt: src/main.rs, delete src/new.rs`.
 - **cannot be put back** names a file not saved that is different after the
   command, by size, time or inode: `.env — changed by ./setup.sh`.
 
@@ -176,8 +204,10 @@ Two cases are only named and not put back, as it could do harm:
   large edit. `git commit` moves `HEAD` too, but changes no files.
 - **A file seems new, but may be older than the command:** it was among
   the files not saved before, or the command changed an ignore file
-  (`.gitignore`, `.ignore`), so ignored files came into view. Undo would
-  delete a file of the user.
+  (`.gitignore`, `.ignore`), so ignored files came into view, or it was made
+  before the command started (its birth time, else its change time) and no
+  file of the state before had its content: `mv ~/x.csv data/`. Undo would
+  delete a file of the user, maybe the only copy.
 
 ### Applying
 
@@ -185,6 +215,10 @@ The steps and checks of RFC 0045 stay: each path is checked just before it is
 changed, the plan goes stale when something changed, and a resume finishes an
 `undo.json`. For commands:
 
+- Git's object names are not the SHA-256 of a content, which undo compares.
+  The plan reads the contents, one at a time, checks each against its object
+  name and notes its hash.
+- Directories a command made stay, maybe empty.
 - The changed paths come from `git diff-tree -r -z --no-renames`, the old
   contents from `git cat-file`. The server checks each content against its
   object name and writes it as any other file of undo. Git itself never
@@ -260,7 +294,7 @@ No new crate. `git` 2.29 or later at run time, optional.
 ## Implementation plan
 
 1. **The repository**
-   - Status: todo
+   - Status: done
    - Files: `src/session/worktree.rs` (new), `src/git.rs`
    - Result: a state is recorded, two are compared, contents are read back,
      old ones are removed.
@@ -274,15 +308,16 @@ No new crate. `git` 2.29 or later at run time, optional.
      hand, written here. **If a later state takes over 1 s there, the limit
      for files goes down before the next step.**
 2. **Recording around commands**
-   - Status: todo
-   - Files: `src/turn/calls.rs`, `src/session/snapshot.rs`, `src/config/`
+   - Status: done
+   - Files: `src/session/commands.rs` (new), `src/turn/calls.rs`,
+     `src/tools/record.rs`, `src/session/snapshot.rs`, `src/config/`
    - Result: each foreground command has its two states.
    - Tests: with the scripted provider: `sed -i`, a failed, a timed out and
      a cancelled command; a command before the first state is ready; no
      `git`, an old one, one that hangs; the setting; a crash during the
      command.
 3. **Undo**
-   - Status: todo
+   - Status: done
    - Files: `src/session/undo.rs`, `src/session/undoing.rs`,
      `src/protocol/`
    - Result: plan and apply with commands.
@@ -293,13 +328,13 @@ No new crate. `git` 2.29 or later at run time, optional.
      `.git/hooks`; a changed object and ref; a crash after each step; old
      snapshots load.
 4. **TUI**
-   - Status: todo
+   - Status: done
    - Files: `src/tui/view/undo.rs`
    - Result: the group in the box.
    - Tests: frame snapshots with one and several commands, long lists.
 5. **Docs and security review**
-   - Status: todo
-   - Files: the spec files above, `readme.md`, `CHANGELOG.md`, `todo.md`
+   - Status: done
+   - Files: the spec files above, `docs/sessions.md`, `readme.md`, `CHANGELOG.md`, `todo.md`
    - Result: the specification says what is built; the change is checked
      with the `security-engineer` skill.
    - Tests: none.
@@ -322,6 +357,15 @@ No new crate. `git` 2.29 or later at run time, optional.
   the index, compression and the comparison would have to be built again.
 - **A snapshot of the file system** (Btrfs, ZFS, `overlayfs`). Fast and
   complete, but only on some systems and mostly not without root.
+
+## Changed when accepted
+
+On 2026-12-29, after tests with Git 2.47: the `last` ref, `n` in place of the
+call id, removing paths first, names Git does not take, `HOME`, the hashes in
+the plan, files made before the command, every path in the box, `delete` in
+the group, and that directories stay. `HEAD` of a repository inside the
+workspace (a submodule) is not looked at: a checkout there is undone as
+plain files.
 
 ## Decided
 

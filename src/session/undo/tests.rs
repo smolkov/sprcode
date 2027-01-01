@@ -520,7 +520,7 @@ fn commands_that_ran_stay() {
     ];
     let live = live_turns(&log);
     assert_eq!(live, [0..3, 3..7]);
-    let (ran, jobs) = commands(&log, &live[1..]);
+    let (ran, jobs) = commands(&log, &live[1..], &[]);
     assert_eq!(ran, ["cmd b"]);
     assert_eq!(jobs, ["bg3"]);
 }
@@ -591,3 +591,5 @@ async fn many_entries_are_planned_quickly() {
     assert_eq!(plan.view.put_back.len(), 20);
     assert!(took < std::time::Duration::from_secs(5), "{took:?}");
 }
+
+mod commands;

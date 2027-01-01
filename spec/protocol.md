@@ -8,7 +8,7 @@ How clients and the server talk (see [`architecture.md`](architecture.md),
 Clients and the server exchange JSON messages over the Unix socket, one
 message per line (at most 16 MiB). Every message is an object with a
 `type`. The first message in each direction is `hello` with the protocol
-version (now `24`, with the `permissions` and `remove_saved_rule` requests and `save` in an `allow_always` answer, RFC 0064; RFC 0062 made it `23` with the `compact` request, the `compacting` and `compacted` events, `purpose` of `usage` and `compacted` of the session info; RFC 0045 made it `22` with the `undo_plan` and `undo_apply` requests, the `undone` event and `not_undone` in permission questions; RFC 0038 made it `21` with the `instructions` event and request and the `instructions` field of `session_status`; RFC 0057 made it `20` with the `mcp_status`, `mcp_restart` and `mcp_stop` requests; RFC 0055 made it `19` with the bridge contract; RFC 0056 made it `18` with the `background` request; RFC 0036 made it `17` with the `agents` and `set_agent` requests and the `agent_changed` event; RFC 0046 made it `12` with the `todo_changed` event, `13` with the question details of `move_file` and `delete_file`, `14` with those of `fetch_url`, and `15` with `stop_command`; RFC 0047 made it `16` with the `images_made` event, the question details of `generate_image` and the `generate_image` request); a bridge sends its bridge version instead (see "Bridges"). On a mismatch the server sends `error` and closes the
+version (now `25`, with `by_commands` in the `undo_plan` answer, RFC 0066; RFC 0064 made it `24` with the `permissions` and `remove_saved_rule` requests and `save` in an `allow_always` answer; RFC 0062 made it `23` with the `compact` request, the `compacting` and `compacted` events, `purpose` of `usage` and `compacted` of the session info; RFC 0045 made it `22` with the `undo_plan` and `undo_apply` requests, the `undone` event and `not_undone` in permission questions; RFC 0038 made it `21` with the `instructions` event and request and the `instructions` field of `session_status`; RFC 0057 made it `20` with the `mcp_status`, `mcp_restart` and `mcp_stop` requests; RFC 0055 made it `19` with the bridge contract; RFC 0056 made it `18` with the `background` request; RFC 0036 made it `17` with the `agents` and `set_agent` requests and the `agent_changed` event; RFC 0046 made it `12` with the `todo_changed` event, `13` with the question details of `move_file` and `delete_file`, `14` with those of `fetch_url`, and `15` with `stop_command`; RFC 0047 made it `16` with the `images_made` event, the question details of `generate_image` and the `generate_image` request); a bridge sends its bridge version instead (see "Bridges"). On a mismatch the server sends `error` and closes the
 connection, and the message tells the user to restart the server with
 `sprcode server stop` (see [`sessions.md`](sessions.md), "Server").
 
@@ -213,8 +213,9 @@ answers also with `dropped_agent_rules`, the `allow` rules and tool
 defaults of the session's agent it left out. They came with protocol 17.
 
 `undo_plan` answers with `undo_plan`: `id`, `turns`, `message`, and the lists
-`put_back`, `delete`, `move_back`, `changed_later`, `lost` (each with `path`
-and `why`), `commands` and `stopped`; an empty list is left out. `undo_apply`
+`put_back`, `delete`, `move_back`, `by_commands` (each with the `command` and
+its own `put_back` and `delete`; RFC 0066), `changed_later`, `lost` (each with
+`path` and `why`), `commands` and `stopped`; an empty list is left out. `undo_apply`
 answers with `undone`: the `text` and the `images` (in base64) of the message
 of the first undone turn, and `failed`, the paths not put back. If something
 changed since the plan, it does nothing and answers with a new `undo_plan`
@@ -281,7 +282,9 @@ sessions"), `labels`, `mcp` (the `mcp_*` requests, RFC 0057),
 `undo` (`undo_plan`, `undo_apply` and `undone`, RFC 0045), `compact`
 (the `compact` request, the `compacting` and `compacted` events, RFC 0062),
 `saved_rules` (`save` in an answer, `permissions` and `remove_saved_rule`,
-RFC 0064). A bridge that does not send `save` gets the behaviour of before.
+RFC 0064), `undo_commands` (`by_commands` in `undo_plan`, RFC 0066; a client
+that does not know it must not hide that undo changes more files than it
+lists). A bridge that does not send `save` gets the behaviour of before.
 
 `new` may carry `labels`: at most 8, each 1 to 32 characters of `a-z`,
 `0-9`, `.`, `_` and `-` (another is a `usage` error). They are saved with

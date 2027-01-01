@@ -511,6 +511,7 @@ impl Runner {
         self.read_instructions(events);
         // The agent of this turn decides whether `todo` is offered.
         self.apply_changes();
+        self.env.record.turn_started(&self.env);
         let mut blocks = input.blocks();
         blocks.extend(self.open_tasks_note());
         self.push(Role::User, blocks);

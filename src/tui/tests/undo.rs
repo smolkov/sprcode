@@ -3,7 +3,7 @@
 #![allow(clippy::wildcard_imports)]
 
 use super::*;
-use crate::protocol::{UndoFailure, UndoPlan};
+use crate::protocol::{UndoByCommand, UndoFailure, UndoPlan};
 
 fn user(text: &str) -> SessionEvent {
     SessionEvent::UserMessage {
@@ -57,7 +57,19 @@ fn full() -> UndoPlan {
             path: "data.bin".into(),
             why: "412.0 MB".into(),
         }],
-        commands: vec!["cargo fmt".into(), "git commit -m \"x\u{202e}y\"".into()],
+        by_commands: vec![
+            UndoByCommand {
+                command: "cargo fmt".into(),
+                put_back: vec!["src/main.rs".into(), "src/cli.rs".into()],
+                delete: Vec::new(),
+            },
+            UndoByCommand {
+                command: "./gen.sh\n--all --with-a-very-long-option=that-goes-on-and-on".into(),
+                put_back: vec!["src/table.rs".into()],
+                delete: vec!["src/new\u{202e}.rs".into()],
+            },
+        ],
+        commands: vec!["cargo test".into(), "git commit -m \"x\u{202e}y\"".into()],
         stopped: vec!["npm run dev".into()],
         ..small()
     }
@@ -117,6 +129,22 @@ fn the_box_shows_the_plan() {
     // A hidden character in a command is shown.
     assert!(text.contains("⟨U+202E⟩"), "{text}");
     insta::assert_snapshot!("undo_full", text);
+    // Every path of a long list can be read.
+    let mut app = app_with(log());
+    app.update(planned(UndoPlan {
+        by_commands: vec![UndoByCommand {
+            command: "cargo fmt".into(),
+            put_back: (0..200).map(|n| format!("src/f{n}.rs")).collect(),
+            delete: Vec::new(),
+        }],
+        ..small()
+    }));
+    assert!(!screen(&mut app, 80, 24).contains("src/f199.rs"));
+    for _ in 0..100 {
+        app.update(key(KeyCode::Down));
+    }
+    assert!(screen(&mut app, 80, 24).contains("src/f199.rs"));
+    app.update(planned(full()));
     // Small screens: it scrolls.
     let text = screen(&mut app, 40, 12);
     assert!(text.contains("[Enter] undo"), "{text}");

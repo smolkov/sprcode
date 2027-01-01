@@ -425,6 +425,9 @@ pub struct Config {
     pub history: HistorySettings,
     /// `[session] scratch`: a scratch directory per session (RFC 0029).
     pub scratch: bool,
+    /// `[session] undo_commands`: undo also puts back what commands
+    /// changed (RFC 0066).
+    pub undo_commands: bool,
     /// `[context] instructions`: project instructions in the system
     /// prompt (RFC 0038).
     pub instructions: bool,
@@ -1133,6 +1136,11 @@ fn build(
         .as_ref()
         .and_then(|s| s.scratch)
         .unwrap_or(true);
+    let undo_commands = user_file
+        .session
+        .as_ref()
+        .and_then(|s| s.undo_commands)
+        .unwrap_or(true);
     let mut instructions = user_file
         .context
         .as_ref()
@@ -1327,6 +1335,7 @@ fn build(
             limits,
             history,
             scratch,
+            undo_commands,
             instructions,
             secrets,
             permissions,

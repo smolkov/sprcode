@@ -18,6 +18,7 @@ use crate::session::global::{self, Part, Summary};
 use crate::session::snapshot::Snapshots;
 use crate::session::store::{self, Meta, Store};
 use crate::session::undo::{self, Pending};
+use crate::session::worktree::Worktree;
 use crate::session::{self, GitSettings, GitSource, SessionHandle, Spec};
 use crate::skills::{self, Active, Found as FoundSkills};
 use crate::tools::Env;
@@ -355,7 +356,8 @@ impl Shared {
         ));
         let snapshots = store.map(|store| {
             let scratch = ws.scratch().map(|s| resolve_path(&s.path()));
-            Arc::new(Snapshots::new(store.dir(), scratch))
+            let snapshots = Snapshots::new(store.dir(), scratch);
+            Arc::new(self.with_commands(snapshots, &config, store, &ws))
         });
         // No provider keys for commands; maybe the sandbox (RFC 0035).
         ws = ws.with_children(crate::child::Children::from_config(
@@ -420,6 +422,33 @@ impl Shared {
         })
     }
 
+    /// The `GIT_*` variables of the server, which its own repositories
+    /// must not see.
+    pub(super) fn git_variables(&self) -> Vec<String> {
+        crate::git::own_variables(self.load.env.vars().map(|(name, _)| name))
+    }
+
+    /// `snapshots` with the repository that keeps what commands change
+    /// (RFC 0066), in the state directory.
+    fn with_commands(
+        &self,
+        snapshots: Snapshots,
+        config: &Config,
+        store: &Store,
+        workspace: &Workspace,
+    ) -> Snapshots {
+        let (Some(state), Some(session)) = (
+            self.sessions_dir.parent(),
+            store.dir().file_name().and_then(|n| n.to_str()),
+        ) else {
+            return snapshots;
+        };
+        let mut remove_env = crate::child::removed_env(config);
+        remove_env.extend(self.git_variables());
+        let tree = Worktree::new(state, workspace.root(), session, remove_env);
+        snapshots.with_commands(tree, config.undo_commands)
+    }
+
     /// The permissions and the workspace of a session: what its tools are
     /// checked with, and what undo is.
     fn place(
@@ -468,7 +497,8 @@ impl Shared {
         };
         let config = self.config(workspace)?;
         let (permissions, ws) = self.place(&config, id, Some(store), workspace)?;
-        let snapshots = Arc::new(Snapshots::new(store.dir(), None));
+        let snapshots = Snapshots::new(store.dir(), None);
+        let snapshots = Arc::new(self.with_commands(snapshots, &config, store, &ws));
         let logged = store.stamped().map_err(ErrorReply::failed)?.iter().any(
             |s| matches!(&s.event, SessionEvent::Undone { first, .. } if *first == pending.first),
         );
@@ -1485,6 +1515,9 @@ impl Conn {
             store
                 .remove()
                 .map_err(|e| ErrorReply::failed(format!("{name} ended, but {e}")))?;
+            // Nobody waits for it: it reads the states of every session.
+            let shared = shared.clone();
+            tokio::task::spawn_blocking(move || super::sweep_states(&shared));
         }
         Ok(Payload::done())
     }

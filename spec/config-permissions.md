@@ -450,8 +450,8 @@ the user.` `builtin_except` lifts it for a path, e.g.
 
 A `deny` rule for the `read` and `edit` groups and `generate_image` covers
 the state directory (`$XDG_STATE_HOME/sprcode`, RFC 0045): saved sessions,
-the log, and the copies of files that undo keeps, whose names do not say
-what is in them. It matters when the state directory lies in the workspace,
+the log, and the copies of files that undo keeps (also of the whole
+workspace, RFC 0066), whose names do not say what is in them. It matters when the state directory lies in the workspace,
 as when that is the home directory. `builtin_except` does not lift it. The
 model gets: `sprcode keeps its saved sessions there; they are not for the
 model.`

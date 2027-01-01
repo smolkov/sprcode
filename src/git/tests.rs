@@ -301,3 +301,34 @@ fn tracking_lines() {
         None
     );
 }
+
+#[test]
+fn a_private_repository_sees_no_git_variables() {
+    let names = [
+        "PATH",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_CONFIG_COUNT",
+        "MY_GIT_X",
+    ];
+    let remove_env = own_variables(names.into_iter().map(str::to_owned));
+    assert_eq!(remove_env, ["GIT_OBJECT_DIRECTORY", "GIT_CONFIG_COUNT"]);
+    let git = Private {
+        program: "git".into(),
+        git_dir: "/state/git".into(),
+        work_tree: "/ws".into(),
+        remove_env,
+    };
+    let command = git.command(None, &["version"]);
+    let get = |name: &str| {
+        command
+            .get_envs()
+            .find(|(n, _)| *n == name)
+            .map(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()))
+    };
+    // Removed, not only left alone.
+    assert_eq!(get("GIT_OBJECT_DIRECTORY"), Some(None));
+    assert_eq!(get("GIT_CONFIG_COUNT"), Some(None));
+    assert_eq!(get("GIT_DIR"), Some(Some("/state/git".into())));
+    assert_eq!(get("HOME"), Some(Some("/dev/null".into())));
+    assert_eq!(get("GIT_CONFIG_NOSYSTEM"), Some(Some("1".into())));
+}

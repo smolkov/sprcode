@@ -224,6 +224,8 @@ sprcode/
 │   │   ├── git.rs              the workspace's git state: triggers, gap, time limit (RFC 0050)
 │   │   ├── store.rs            saved sessions: files, loading, repair, bundles
 │   │   ├── snapshot.rs         what undo needs: snapshots of turns, their contents
+│   │   ├── commands.rs         a state before and after each command (RFC 0066)
+│   │   ├── worktree.rs         the repository of the server's own that keeps them
 │   │   ├── undo.rs             the plan to go back, putting files back (RFC 0045)
 │   │   ├── undoing.rs          undo in the session task
 │   │   └── outbox.rs           messages to one client, slow-client limit

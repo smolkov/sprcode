@@ -3,12 +3,14 @@
 //! arguments, no shell, standard input closed, and options that keep the
 //! repository's configuration from running programs.
 
-use std::io;
-use std::path::Path;
-use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::io::{self, Read};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::mpsc::{RecvTimeoutError, SyncSender};
+use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncRead, AsyncReadExt};
+use tokio_util::sync::CancellationToken;
 
 use crate::error::{Error, Result};
 use crate::protocol::{GitInfo, GitOperation};
@@ -58,6 +60,270 @@ pub fn run(dir: &Path, args: &[&str]) -> Result<Out> {
         text: String::from_utf8_lossy(&output.stdout).into_owned(),
         error: String::from_utf8_lossy(&output.stderr).into_owned(),
     })
+}
+
+/// Why a call of [`Private`] gave nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CallError {
+    /// `git` is not in the `PATH`.
+    NotFound,
+    TimedOut,
+    Cancelled,
+    Failed(String),
+}
+
+/// How long a call may take, and what stops it before.
+#[derive(Debug, Clone)]
+pub struct Until {
+    pub deadline: Instant,
+    pub cancel: CancellationToken,
+}
+
+impl Until {
+    /// `Err` once the time is over or the work is cancelled.
+    pub fn check(&self) -> std::result::Result<(), CallError> {
+        if self.cancel.is_cancelled() {
+            Err(CallError::Cancelled)
+        } else if Instant::now() >= self.deadline {
+            Err(CallError::TimedOut)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+/// The most output of one call of [`Private`].
+const PRIVATE_OUTPUT: u64 = 64 << 20;
+/// How often a waiting call looks at its [`Until`].
+const POLL: Duration = Duration::from_millis(20);
+
+/// A Git repository of the server's own (RFC 0066), apart from the user's:
+/// no setting, hook or variable of the user or the workspace counts. The
+/// calls block; they run off the async threads.
+#[derive(Debug, Clone)]
+pub struct Private {
+    /// `git`; another program in tests.
+    pub program: PathBuf,
+    pub git_dir: PathBuf,
+    pub work_tree: PathBuf,
+    /// The provider keys and [`own_variables`].
+    pub remove_env: Vec<String>,
+}
+
+impl Private {
+    fn command(&self, index: Option<&Path>, args: &[&str]) -> Command {
+        // `nice` is replaced by `git`, so stopping it stops `git`.
+        let mut command = Command::new("nice");
+        command.args(["-n", "10"]).arg(&self.program).args(args);
+        for name in &self.remove_env {
+            command.env_remove(name);
+        }
+        command
+            .envs(ENV)
+            .env("GIT_DIR", &self.git_dir)
+            .env("GIT_WORK_TREE", &self.work_tree)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_ATTR_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            // Before Git 2.32 only these keep the user's settings out.
+            .env("HOME", "/dev/null")
+            .env("XDG_CONFIG_HOME", "/dev/null")
+            // References are files; older versions know nothing else.
+            .env("GIT_DEFAULT_REF_FORMAT", "files")
+            .current_dir(self.git_dir.parent().unwrap_or(&self.git_dir))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if let Some(index) = index {
+            command.env("GIT_INDEX_FILE", index);
+        }
+        command
+    }
+
+    /// Runs `git ARGS` with `input` and returns its output.
+    pub fn call(
+        &self,
+        index: Option<&Path>,
+        args: &[&str],
+        input: Vec<u8>,
+        until: &Until,
+    ) -> std::result::Result<Vec<u8>, CallError> {
+        let mut output = None;
+        self.stream(
+            index,
+            args,
+            input,
+            until,
+            |mut out, send| {
+                let mut bytes = Vec::new();
+                let read = out
+                    .by_ref()
+                    .take(PRIVATE_OUTPUT + 1)
+                    .read_to_end(&mut bytes);
+                let _ = send.send(read.map(|_| bytes));
+            },
+            |read: io::Result<Vec<u8>>| {
+                output = Some(read);
+                true
+            },
+        )?;
+        match output {
+            Some(Ok(bytes)) if bytes.len() as u64 > PRIVATE_OUTPUT => {
+                Err(CallError::Failed("git: too much output".into()))
+            }
+            Some(Ok(bytes)) => Ok(bytes),
+            Some(Err(e)) => Err(CallError::Failed(format!("git: {e}"))),
+            None => Err(CallError::Failed("git: no output".into())),
+        }
+    }
+
+    /// Runs `git ARGS` with `input`. `read` turns its output into parts on
+    /// a thread of its own, `each` takes them; `false` ends the call.
+    pub fn stream<T: Send + 'static>(
+        &self,
+        index: Option<&Path>,
+        args: &[&str],
+        input: Vec<u8>,
+        until: &Until,
+        read: impl FnOnce(std::process::ChildStdout, SyncSender<T>) + Send + 'static,
+        mut each: impl FnMut(T) -> bool,
+    ) -> std::result::Result<(), CallError> {
+        until.check()?;
+        let mut child = self
+            .command(index, args)
+            .spawn()
+            .map_err(|e| match e.kind() {
+                io::ErrorKind::NotFound => CallError::NotFound,
+                _ => CallError::Failed(format!("git: {e}")),
+            })?;
+        let (Some(mut stdin), Some(stdout), Some(stderr)) =
+            (child.stdin.take(), child.stdout.take(), child.stderr.take())
+        else {
+            stop(&mut child);
+            return Err(CallError::Failed("git: no pipes".into()));
+        };
+        // Threads of their own, so that no full pipe holds up another.
+        let write = std::thread::spawn(move || {
+            // It may end before it read everything; its status says so.
+            let _ = io::Write::write_all(&mut stdin, &input);
+        });
+        let error = std::thread::spawn(move || {
+            let mut stderr = stderr;
+            let mut text = Vec::new();
+            let _ = stderr.by_ref().take(64 << 10).read_to_end(&mut text);
+            // The rest is read too, so that it does not wait.
+            let _ = io::copy(&mut stderr, &mut io::sink());
+            String::from_utf8_lossy(&text).into_owned()
+        });
+        let (send, receive) = std::sync::mpsc::sync_channel(1);
+        let reader = std::thread::spawn(move || read(stdout, send));
+        let mut ended = false;
+        let result = loop {
+            if let Err(e) = until.check() {
+                break Err(e);
+            }
+            match receive.recv_timeout(POLL) {
+                Ok(part) => {
+                    if !each(part) {
+                        ended = true;
+                        break Ok(());
+                    }
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => break Ok(()),
+            }
+        };
+        // A part that waits to be taken must not hold up its thread.
+        drop(receive);
+        let status = match &result {
+            // The output is closed; the end follows at once.
+            Ok(()) => wait(&mut child, until),
+            Err(e) => {
+                stop(&mut child);
+                Err(e.clone())
+            }
+        };
+        let _ = write.join();
+        let _ = reader.join();
+        let error = error.join().unwrap_or_default();
+        let status = status?;
+        if status.success() || ended {
+            return Ok(());
+        }
+        // `nice` could not start it.
+        if status.code() == Some(127) {
+            return Err(CallError::NotFound);
+        }
+        let what = args.first().copied().unwrap_or("");
+        let line = error.lines().last().unwrap_or("").trim();
+        Err(CallError::Failed(format!("git {what}: {}", clean(line))))
+    }
+}
+
+/// Waits for the end of `child`, as long as `until` allows.
+fn wait(child: &mut Child, until: &Until) -> std::result::Result<ExitStatus, CallError> {
+    let mut pause = Duration::from_micros(200);
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status),
+            Ok(None) => {}
+            Err(e) => {
+                stop(child);
+                return Err(CallError::Failed(format!("git: {e}")));
+            }
+        }
+        if let Err(e) = until.check() {
+            stop(child);
+            return Err(e);
+        }
+        std::thread::sleep(pause);
+        pause = (pause * 2).min(POLL);
+    }
+}
+
+fn stop(child: &mut Child) {
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// The variables a [`Private`] repository must not see: every `GIT_*` one
+/// among `names`, as `GIT_OBJECT_DIRECTORY` would lead elsewhere.
+pub fn own_variables(names: impl Iterator<Item = String>) -> Vec<String> {
+    names.filter(|name| name.starts_with("GIT_")).collect()
+}
+
+/// The commit `HEAD` of the repository that holds `dir`, the user's;
+/// `None` without a repository or a commit. `remove_env` as in [`Private`].
+pub fn head(
+    program: &Path,
+    dir: &Path,
+    remove_env: &[String],
+    until: &Until,
+) -> std::result::Result<Option<String>, CallError> {
+    let mut command = Command::new(program);
+    command.arg("-C").arg(dir).args(SAFE);
+    command.args(["rev-parse", "--verify", "--quiet", "HEAD"]);
+    for name in remove_env {
+        command.env_remove(name);
+    }
+    let mut child = command
+        .envs(ENV)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| match e.kind() {
+            io::ErrorKind::NotFound => CallError::NotFound,
+            _ => CallError::Failed(format!("git: {e}")),
+        })?;
+    // One line: it fits into the pipe.
+    let status = wait(&mut child, until)?;
+    let mut text = String::new();
+    if let Some(out) = child.stdout.take() {
+        let _ = out.take(1024).read_to_string(&mut text);
+    }
+    let id = text.trim();
+    Ok((status.success() && !id.is_empty()).then(|| id.to_owned()))
 }
 
 /// The time limit of one read of the state.

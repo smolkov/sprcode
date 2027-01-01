@@ -132,13 +132,18 @@ size".
 
 ```toml
 [session]
-scratch = true   # a scratch directory per session; false: none
+scratch = true         # a scratch directory per session; false: none
+undo_commands = true   # /undo also puts back what commands changed
 ```
 
 The scratch directory: `spec/sessions.md`, "Scratch directory". With
 `false` there is no directory, no `TMPDIR` or `SPRCODE_TMP`, no prompt
-line and no built-in `allow` rule. User file only; a change applies to
-sessions started or resumed after it.
+line and no built-in `allow` rule.
+
+`undo_commands`: `spec/sessions.md`, "What commands changed". With `false`
+no state of the workspace is recorded, and undo only names the commands.
+
+User file only; a change applies to sessions started or resumed after it.
 
 ## Context
 

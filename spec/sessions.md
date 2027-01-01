@@ -490,8 +490,9 @@ also queued messages; the values stay in the server's memory only.
 
 ## Undo
 
-The last turns can be undone (RFC 0045): the conversation and the files the
-file tools changed go back together. `/undo [N]` in the TUI
+The last turns can be undone (RFC 0045): the conversation, the files the
+file tools changed and those that commands changed (RFC 0066) go back
+together. `/undo [N]` in the TUI
 ([`tui-boxes.md`](tui-boxes.md), "Undo") and the requests `undo_plan` and
 `undo_apply` ([`protocol.md`](protocol.md)) do it. It is for revising recent
 work and replaces neither Git commits nor backups. There is no redo.
@@ -535,6 +536,50 @@ checked when the server starts and once a day. When a change will not be
 saved, the permission question says so (see [`tools.md`](tools.md),
 "Questions").
 
+### What commands changed
+
+Before and after each foreground `run_command` call of a saved session the
+server records the state of the workspace (RFC 0066). What differs is the
+change of the command, also when it failed, timed out or was cancelled. An
+edit the user makes between two commands is not the command's; one made
+while it runs is, as the server cannot tell them apart.
+
+The states are in a Git repository of the server's own,
+`$XDG_STATE_HOME/sprcode/workspaces/<hash of the path>/` (mode `0700`), one
+per workspace, shared by its sessions. The user's `.git` is never written.
+Each state is a tree of files, links and the executable bit, kept by the
+reference `refs/sprcode/<session>/<turn>/<n>-before` or `-after`; `last` is
+on the newest state of a session. The snapshot of the turn names the trees,
+in order with the changes of the file tools; the entry is written before the
+command starts.
+
+- Recorded are the files `list_files` finds. **Not saved** are files that
+  `read_file` may not read (`.env`, a `deny` rule), over 8 MiB, that cannot
+  be opened, that are neither a regular file nor a link, and names Git does
+  not take (`.GIT/x`). Left out are ignored files, `.git` (a repository in
+  the workspace is plain files), empty directories, and all that is outside
+  the workspace. Changes of background commands and MCP tools are not
+  recorded.
+- The first state of a session reads every file. It is made in the
+  background when a turn starts. A command that comes earlier waits for it
+  at most 2 s; then it runs and is not recorded.
+- `git` 2.29 or later is needed. Without it, or when it fails, commands run
+  as ever and the plan names them.
+- `[session] undo_commands = false` turns it off ([`config.md`](config.md),
+  "Session").
+
+| Limit | Value | Beyond it |
+|-------|-------|-----------|
+| Files | 50 000 | No command of the session is recorded; one notice |
+| One file | 8 MiB | Not saved |
+| One state, after the first | 2 s | The command is not recorded; after three states in a row that failed, none of the session, with one notice |
+| One workspace on disk | 1 GiB | The oldest turns lose the states of their commands; if that is not enough, as for too many files |
+| Turns, age | As the snapshots | The states go with the snapshot |
+
+The size is checked after the first state and when a turn ends. Contents
+nothing names are removed when a session is deleted, when the server starts
+and once a day; without a session, the repository goes too.
+
 ### The plan
 
 `undo_plan` answers what going back would do and changes nothing. It works
@@ -546,10 +591,31 @@ A session that is not saved cannot undo. The plan lists:
 - **changed later:** files that are neither as the tool left them nor as the
   turn left them, and places where something is now although the turn left
   nothing there; undoing loses that;
-- what cannot be put back, and why;
-- the commands that ran: what they did stays;
+- what cannot be put back, and why, also a file not saved that is different
+  after a command (`.env (changed by ./setup.sh)`);
+- **by commands:** the files that only commands changed, by command, each
+  with `delete` when undo removes it. A file that a file tool changed too is
+  in the lists above; each path has one result;
+- the commands whose effects stay: background commands, those that changed
+  nothing in the workspace, and with the reason those that were not
+  recorded;
 - the background commands started in those turns that still run: they are
   stopped.
+
+**Changed later** also covers a file that was changed between two recorded
+changes of the turns, when one of them is a command.
+
+Two things are only named, as putting them back could do harm:
+
+- A command that moved `HEAD` and changed files (`git checkout`, `git pull`,
+  also `cargo fmt && git commit -a`): its files stay. `git commit` alone
+  changes no files. `HEAD` of a repository inside the workspace (a submodule)
+  is not looked at: a checkout there is undone as plain files.
+- A file that seems new but may be older than the command stays: it was not
+  saved before, the command changed a `.gitignore` or `.ignore`, or the file
+  was made before the command started (by its birth time, else its change
+  time) and its content is not that of a file the command removed or changed
+  (`mv ~/x.csv data/`).
 
 ### Applying
 
@@ -581,6 +647,13 @@ or the file cannot be written. `ask` rules, rules for reading and the rules
 of the session's agent do not count: the user asked, not the model. A notice
 names what was not put back. A directory moved back takes what is in it now
 along; rules are checked for its path, not for each entry.
+
+For what a command changed, the rules of `write_file` count for a file put
+back and those of `delete_file` for one deleted. The server reads each
+content from the repository, checks it against its name and writes it
+itself. A file that is there keeps its mode, except the executable bit; a
+deleted one gets the mode it had. Directories a command made stay, maybe
+empty, unless a file was in their place.
 
 ### What stays
 

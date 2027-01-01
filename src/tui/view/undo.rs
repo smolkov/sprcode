@@ -15,6 +15,9 @@ use crate::tui::wrap::{Piece, fit, wrap};
 /// Cells of the labels, with the mark before them.
 const LABEL: usize = 16;
 
+/// The most cells of a command before its files.
+const COMMAND: usize = 48;
+
 /// A text on one line, with its hidden characters shown.
 fn one_line(text: &str, unicode: bool) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -50,6 +53,17 @@ fn lines(app: &App, open: &UndoBox, width: usize) -> Vec<Line<'static>> {
     row("", "put back", &plan.put_back, "", styles.text);
     row("", "delete", &plan.delete, "", styles.text);
     row("", "move back", &plan.move_back, "", styles.text);
+    for (at, by) in plan.by_commands.iter().enumerate() {
+        let command = fit(&one_line(&by.command, unicode), COMMAND, look.symbols.more);
+        // Every file is named: some hold an edit made meanwhile.
+        let mut files = by.put_back.clone();
+        files.extend(by.delete.iter().map(|path| format!("delete {path}")));
+        if let Some(first) = files.first_mut() {
+            *first = format!("{command}: {first}");
+        }
+        let label = if at == 0 { "by commands" } else { "" };
+        row("", label, &files, "", styles.text);
+    }
     row(
         "!",
         "changed later",

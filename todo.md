@@ -447,8 +447,8 @@ suite runs in parallel, and passes alone.
         and after compaction (RFC 0062, step 5; needs a key)
 - [ ] Changes by commands: a short diff below a `run_command` call that
       changed files (RFC 0065, draft)
-- [ ] Undo for commands: `/undo` puts back what `run_command` changed, with
-      a Git repository apart from the user's (RFC 0066, draft)
+- [x] Undo for commands: `/undo` puts back what `run_command` changed, with
+      a Git repository apart from the user's (RFC 0066)
 - [x] Turn tools off: `[tools] disabled` leaves tools out of every request,
       for fewer input tokens (RFC 0067)
 - [x] Fewer tokens (RFC 0028): cached input counted, stable prefix and
