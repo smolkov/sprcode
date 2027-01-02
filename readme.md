@@ -30,6 +30,8 @@ commands, ask a language server), and shows you every change and command.
   Ollama or vLLM.
 - **Secrets are redacted.** API keys, tokens and passwords that `sprcode`
   detects are replaced before anything goes to the model.
+- **You see every change.** Below an edit or a command (`cargo fmt`, a script)
+  the conversation shows a diff of the files it changed.
 - **Undo.** `/undo` takes back a turn, with the files that the model's edits
   and commands changed.
 - **Long tasks fit.** Near the model's context window the conversation is

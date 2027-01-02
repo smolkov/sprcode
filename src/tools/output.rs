@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use super::changes::Changes;
+
 /// Characters of a result sent to the model.
 pub const MODEL_CHARS: usize = 30_000;
 const HEAD_CHARS: usize = 20_000;
@@ -24,6 +26,9 @@ pub struct ToolOutput {
     /// What an image model made in this call, for the statistics.
     #[serde(skip)]
     pub made: Option<ImagesMade>,
+    /// What a command changed (RFC 0065): for the user, not for the model.
+    #[serde(skip)]
+    pub changes: Option<Box<Changes>>,
 }
 
 /// Images an image model made in one call (RFC 0047).
@@ -53,6 +58,7 @@ impl ToolOutput {
             is_error,
             images: Vec::new(),
             made: None,
+            changes: None,
         }
     }
 }

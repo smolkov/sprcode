@@ -4,6 +4,7 @@
 //! client.
 
 mod activity;
+mod changes;
 pub mod commands;
 pub mod git;
 pub mod global;

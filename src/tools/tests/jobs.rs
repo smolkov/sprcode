@@ -215,6 +215,7 @@ async fn ids_go_on_after_a_resume() {
     );
     let result = |text: &str| {
         crate::events::SessionEvent::ToolCall(crate::events::ToolCallEvent {
+            changes: None,
             details: None,
             id: "c".into(),
             name: "run_command".into(),

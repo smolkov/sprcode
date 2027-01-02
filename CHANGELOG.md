@@ -7,6 +7,13 @@ notes are taken from that section by `ci/notes.sh`.
 
 ## Unreleased
 
+- The conversation shows which files a command changed (`sed -i`,
+  `cargo fmt`, a script), with a short diff below its output; a click on
+  `… N more lines`, or `o`, shows all of it. `/diff` has them too, and
+  `sprcode chat` names the files in a line. The model does not get them.
+  It uses the copy made for `/undo`, so it needs `git` and is off with
+  `[session] undo_commands = false`. Protocol version 26, feature
+  `command_changes`.
 - `/undo` also puts back the files that commands changed (`sed -i`,
   `cargo fmt`, a script), listed by command. For it, `sprcode` keeps a private
   copy of the workspace, without ignored files and those the model may not

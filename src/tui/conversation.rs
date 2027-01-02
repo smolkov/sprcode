@@ -13,7 +13,8 @@ use unicode_width::UnicodeWidthStr;
 use crate::config::ToolPreview;
 use crate::events::{CallResult, CallState, ToolCallEvent};
 use crate::text::{main_argument, short_result};
-use crate::tools::{Details, group, label};
+use crate::tools::changes::{Changes, FileChange};
+use crate::tools::{Details, group, label, plural};
 
 use super::highlight;
 use super::markdown;
@@ -30,6 +31,8 @@ const SHORT_RESULT: usize = 24;
 const ANSWER_INDENT: usize = 2;
 /// The last lines of a command's output in its preview.
 const COMMAND_TAIL: usize = 6;
+/// The rows of a command's changes its preview shows (RFC 0065).
+const CHANGE_LINES: usize = 10;
 /// Cells a call's body is indented by.
 const BODY_INDENT: usize = 2;
 /// Cells of padding before a body that is not a diff (RFC 0059).
@@ -96,6 +99,8 @@ pub struct ToolCall {
     pub result: Option<CallResult>,
     /// From the permission question, if the call asked.
     pub details: Option<Details>,
+    /// What a command changed (RFC 0065).
+    pub changes: Option<Changes>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -359,6 +364,7 @@ impl Conversation {
                 output: String::new(),
                 result: None,
                 details: None,
+                changes: None,
             })));
             self.calls
                 .insert(event.id.clone(), self.entries.len().saturating_sub(1));
@@ -389,6 +395,9 @@ impl Conversation {
         if let Some(details) = &event.details {
             call.details = Some((**details).clone());
         }
+        if let Some(changes) = &event.changes {
+            call.changes = Some((**changes).clone());
+        }
         if moved && let Some(at) = self.calls.get(&event.id).copied() {
             self.regroup_at(at);
         }
@@ -398,6 +407,7 @@ impl Conversation {
     pub fn set_details(&mut self, id: &str, name: &str, details: &Details) {
         if !self.calls.contains_key(id) {
             let event = ToolCallEvent {
+                changes: None,
                 details: None,
                 id: id.to_owned(),
                 name: name.to_owned(),
@@ -508,14 +518,16 @@ impl Conversation {
     }
 
     /// The tool of entry `i` if it is a call that may join a group: a
-    /// finished call of a tool that is not in [`UNGROUPED`].
+    /// finished call of a tool that is not in [`UNGROUPED`] and changed no
+    /// file: a group would hide that.
     fn groupable(&self, i: usize) -> Option<&str> {
         match &self.entries.get(i)?.kind {
             Kind::Call(call)
                 if matches!(
                     call.state,
                     CallState::Done | CallState::Error | CallState::Denied | CallState::Cancelled
-                ) && !UNGROUPED.contains(&call.name.as_str()) =>
+                ) && !UNGROUPED.contains(&call.name.as_str())
+                    && call.changes.is_none() =>
             {
                 Some(call.name.as_str())
             }
@@ -838,14 +850,15 @@ impl Conversation {
             .collect()
     }
 
-    /// The diffs of the edits and writes of the last turn, one after the
-    /// other, for `/diff`.
+    /// The calls of the last turn with diffs, one after the other, for
+    /// `/diff`: edits, writes and commands that changed files.
     pub fn last_diffs(&self) -> Vec<&ToolCall> {
         self.last_turn()
             .filter_map(|i| match self.entries.get(i).map(|e| &e.kind) {
                 Some(Kind::Call(call))
-                    if matches!(call.name.as_str(), "edit_file" | "write_file")
-                        && call.state == CallState::Done =>
+                    if call.changes.is_some()
+                        || matches!(call.name.as_str(), "edit_file" | "write_file")
+                            && call.state == CallState::Done =>
                 {
                     Some(&**call)
                 }
@@ -899,8 +912,8 @@ impl Conversation {
         Some(details)
     }
 
-    /// `/diff`: the diffs of the edits and writes of the last turn, each
-    /// under its summary; `None` without any.
+    /// `/diff`: the diffs of the edits, writes and commands of the last turn,
+    /// each under its summary; `None` without any.
     pub fn diff_details(&self) -> Option<super::details::Details> {
         let calls = self.last_diffs();
         if calls.is_empty() {
@@ -921,10 +934,21 @@ impl Conversation {
                 format!("{} {summary}", label(&call.name)),
                 self.look.styles.heading,
             )]);
+            if call.changes.is_some() {
+                // What it printed is not a change.
+                lines.extend(render.changes(call));
+                continue;
+            }
             lines.extend(render.body(call));
             notes.extend(cut_note(call));
         }
-        let count = calls.len();
+        let count = calls
+            .iter()
+            .map(|call| match &call.changes {
+                Some(changes) => changes.files.len().saturating_add(changes.more),
+                None => 1,
+            })
+            .fold(0usize, usize::saturating_add);
         let title = format!(
             "Changes of the last turn {} {count} {}",
             self.look.symbols.rule,
@@ -1103,8 +1127,12 @@ impl Render<'_> {
     }
 
     /// Whether a call has a preview: a finished edit, write or command, a
-    /// command that runs and has output, a failed call.
+    /// command that runs and has output, a failed call, and any command that
+    /// changed files.
     fn has_preview(&self, call: &ToolCall) -> bool {
+        if call.changes.is_some() {
+            return true;
+        }
         match call.state {
             CallState::Error => true,
             CallState::Done => matches!(
@@ -1205,6 +1233,8 @@ impl Render<'_> {
             BODY_INDENT + BODY_PADDING
         };
         let indent = (" ".repeat(cells), self.look.styles.dim);
+        // The files a command changed are diffs too, below its output.
+        let near = (" ".repeat(BODY_INDENT), self.look.styles.dim);
         let more = |lines: &mut Vec<Drawn>, text: String| {
             for (line, _) in wrap_rows(&[(text, self.look.styles.dim)], width, &indent, &indent) {
                 lines.push((line, Source::skipped()));
@@ -1225,8 +1255,16 @@ impl Render<'_> {
             }
         };
         let total = body.len();
+        // Where they start in a body that has all: after their head line.
+        let diffs = match &call.changes {
+            Some(changes) if expansion != Expansion::Preview => {
+                total.saturating_sub(change_rows(changes).saturating_sub(1))
+            }
+            _ => total,
+        };
         for (i, pieces) in body.into_iter().enumerate().take(shown) {
-            let rows = wrap_rows(&pieces, width, &indent, &indent);
+            let indent = if i < diffs { &indent } else { &near };
+            let rows = wrap_rows(&pieces, width, indent, indent);
             if hidden == Some(i) {
                 lines.extend(rows.into_iter().map(|(line, _)| (line, Source::skipped())));
             } else {
@@ -1243,7 +1281,97 @@ impl Render<'_> {
                 ),
             );
         }
+        if expansion == Expansion::Preview
+            && let Some(changes) = &call.changes
+        {
+            let (rows, rest) = self.change_preview(changes);
+            for (i, pieces) in rows.iter().enumerate() {
+                let indent = if i == 0 { &indent } else { &near };
+                lines.extend(wrap_rows(pieces, width, indent, indent));
+            }
+            if let Some(rest) = rest {
+                more(&mut lines, rest);
+            }
+        }
         lines
+    }
+
+    /// The files a command changed (RFC 0065): a line that counts them, then
+    /// each with its path and its diff. [`change_rows`] rows.
+    fn changes(&self, call: &ToolCall) -> Vec<Vec<Piece>> {
+        let Some(changes) = &call.changes else {
+            return Vec::new();
+        };
+        let mut out = vec![self.change_head(changes)];
+        for file in &changes.files {
+            self.change(&mut out, file, usize::MAX);
+        }
+        if changes.more > 0 {
+            out.push(vec![(
+                format!(
+                    "{} and {} more",
+                    self.look.symbols.more,
+                    plural(changes.more, "file", "files")
+                ),
+                self.look.styles.dim,
+            )]);
+        }
+        out
+    }
+
+    fn change_head(&self, changes: &Changes) -> Vec<Piece> {
+        let text = changes.headline(self.look.symbols.unicode);
+        vec![(text, self.look.styles.dim)]
+    }
+
+    /// A changed file: its path, and the first rows of its diff; at most
+    /// `most` rows together.
+    fn change(&self, out: &mut Vec<Vec<Piece>>, file: &FileChange, most: usize) {
+        if most == 0 {
+            return;
+        }
+        let title = file.title("  ", self.look.symbols.unicode);
+        out.push(vec![(title, self.look.styles.heading)]);
+        if let Some(diff) = &file.diff {
+            // Only what is shown is highlighted.
+            let shown: String = diff.split_inclusive('\n').take(most - 1).collect();
+            self.diff(out, &shown, Some(&file.path));
+        }
+    }
+
+    /// The short form below a command: the head line, at most
+    /// [`CHANGE_LINES`] rows, and what is said of the rest.
+    fn change_preview(&self, changes: &Changes) -> (Vec<Vec<Piece>>, Option<String>) {
+        let most = match self.limit {
+            0 => CHANGE_LINES,
+            limit => limit.min(CHANGE_LINES),
+        };
+        let mut out = vec![self.change_head(changes)];
+        let mut room = most;
+        let (mut rows, mut files) = (0usize, changes.more);
+        for file in &changes.files {
+            let has = file_rows(file);
+            let shown = has.min(room);
+            self.change(&mut out, file, shown);
+            room -= shown;
+            if shown < has {
+                rows = rows.saturating_add(has - shown);
+                files = files.saturating_add(1);
+            }
+        }
+        let rest = match (rows, files) {
+            (_, 0) => None,
+            // Only files left out of the list.
+            (0, _) => Some(format!("and {}", plural(files, "more file", "more files"))),
+            (_, 1) => Some(plural(rows, "more line", "more lines")),
+            _ => Some(format!(
+                "{} in {} files",
+                plural(rows, "more line", "more lines"),
+                group(files)
+            )),
+        };
+        let rest = rest.map(|rest| format!("{} {rest}", self.look.symbols.more));
+        (out, rest)
     }
 
     /// The preview of a call: its pieces, where a `… N lines` row goes (as a
@@ -1582,6 +1710,7 @@ impl Render<'_> {
             Some(_) => {}
             None => lines_into(&mut out, &call.output, styles.text),
         }
+        out.extend(self.changes(call));
         out
     }
 
@@ -1763,6 +1892,17 @@ impl Render<'_> {
             None => lines_into(out, &format!("$ {command}"), styles.text),
         }
     }
+}
+
+/// The rows a changed file takes: its path and the lines of its diff.
+fn file_rows(file: &FileChange) -> usize {
+    1 + file.diff.as_ref().map_or(0, |d| d.lines().count())
+}
+
+/// The rows of all changes with their head line.
+fn change_rows(changes: &Changes) -> usize {
+    let files: usize = changes.files.iter().map(file_rows).sum();
+    1 + files + usize::from(changes.more > 0)
 }
 
 /// Whether a call's body is a diff: of `edit_file` or `write_file`, not

@@ -141,7 +141,9 @@ The scratch directory: `spec/sessions.md`, "Scratch directory". With
 line and no built-in `allow` rule.
 
 `undo_commands`: `spec/sessions.md`, "What commands changed". With `false`
-no state of the workspace is recorded, and undo only names the commands.
+no state of the workspace is recorded, and undo only names the commands; the
+conversation does not show what they changed
+([`tools-run.md`](tools-run.md#changes-of-a-command)).
 
 User file only; a change applies to sessions started or resumed after it.
 

@@ -6,6 +6,7 @@ use crate::tools::report::{Severity, check};
 
 fn running(id: &str, name: &str, summary: &str) -> SessionEvent {
     SessionEvent::ToolCall(ToolCallEvent {
+        changes: None,
         id: id.into(),
         name: name.into(),
         state: CallState::Running,
@@ -19,6 +20,7 @@ fn running(id: &str, name: &str, summary: &str) -> SessionEvent {
 
 fn ended(id: &str, name: &str, state: CallState, arguments: Value, text: &str) -> SessionEvent {
     SessionEvent::ToolCall(ToolCallEvent {
+        changes: None,
         id: id.into(),
         name: name.into(),
         state,

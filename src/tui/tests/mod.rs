@@ -202,6 +202,7 @@ fn notices(app: &App) -> Vec<String> {
 
 fn call(id: &str, name: &str, state: CallState) -> ToolCallEvent {
     ToolCallEvent {
+        changes: None,
         details: None,
         id: id.to_owned(),
         name: name.to_owned(),
@@ -346,6 +347,7 @@ mod agents;
 mod background;
 mod boxes;
 mod calls;
+mod changes;
 mod clicks;
 mod commands;
 mod compact;

@@ -114,3 +114,47 @@ async fn the_question_says_what_cannot_be_undone() {
     let text = crate::text::render_question(&asker.asked()[0], "", true);
     assert!(text.contains("cannot be undone: "), "{text}");
 }
+
+/// RFC 0065: the user sees what a command changed, the model does not.
+#[tokio::test]
+async fn the_last_event_of_a_command_has_its_changes() {
+    use crate::session::commands::Commands;
+    use crate::session::worktree::Worktree;
+
+    let run = |id, command: &str| (id, "run_command", json!({"command": command}));
+    let mut f = Fixture::new(vec![
+        calls(&[run("c1", "echo new > a.txt"), run("c2", "true")]),
+        say("ok"),
+    ]);
+    f.write("a.txt", "old\n");
+    let state = f._tmp.path().join("state");
+    let tree = Worktree::new(&state, f.agent.env.workspace.root(), "s", Vec::new());
+    let mut commands = Commands::new(tree.clone());
+    commands.set_wait(std::time::Duration::from_secs(60));
+    let store = Snapshots::new(&f._tmp.path().join("session"), None).with_recorder(tree, commands);
+    let store = Arc::new(store);
+    f.agent.env.record = Recording::new(store.clone());
+    store.begin(Snapshot::new(1, 0, 0, "go".into(), Vec::new(), 0));
+    let asker = TestAsker::answers(vec![Answer::Allow, Answer::Allow]);
+    let (_, events) = f.turn("go", &asker).await;
+    let found: Vec<_> = events
+        .iter()
+        .filter_map(|e| match e {
+            SessionEvent::ToolCall(call) => Some((call.id.as_str(), call.state, &call.changes)),
+            _ => None,
+        })
+        .filter(|(_, state, changes)| state.is_final() || changes.is_some())
+        .collect();
+    assert_eq!(found.len(), 2, "{found:?}");
+    let changes = found[0].2.as_ref().unwrap();
+    assert_eq!((found[0].0, found[0].1), ("c1", CallState::Done));
+    assert_eq!(changes.files[0].path, "a.txt");
+    assert_eq!(
+        changes.files[0].diff.as_deref(),
+        Some("@@ -1 +1 @@\n-old\n+new\n")
+    );
+    assert!(found[1].2.is_none());
+    for (text, _) in last_results(&f) {
+        assert!(!text.contains("a.txt") && !text.contains("new"), "{text}");
+    }
+}

@@ -12,6 +12,7 @@ use tokio::sync::mpsc;
 mod question;
 
 use crate::tools::Details;
+use crate::tools::changes::Changes;
 
 pub use question::{
     ASK_USER_CHOICES, Answer, AskCall, AskUser, CallInfo, Choice, Closed, LIMIT_CHOICES,
@@ -85,6 +86,10 @@ pub struct ToolCallEvent {
     /// edit, the command and its directory. Sent once the call is prepared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub details: Option<Box<Details>>,
+    /// What a command changed in the workspace; only in its final state
+    /// (RFC 0065).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changes: Option<Box<Changes>>,
 }
 
 /// Where a user message came from (RFC 0055); empty for one of

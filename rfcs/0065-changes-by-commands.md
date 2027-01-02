@@ -1,7 +1,7 @@
 # Changes by commands in the conversation
 
 - RFC: 0065
-- Status: draft
+- Status: done
 - Milestone: `todo.md`, "Next milestones", "Changes by commands"
 - Spec: [`tools-run.md`](../spec/tools-run.md), "run_command";
   [`tui-conversation.md`](../spec/tui-conversation.md), "Conversation
@@ -35,46 +35,41 @@ Out:
 
 - Background commands and MCP tools: their changes have no clear end.
 - Files outside the workspace, ignored files (`target/`) and `.git`.
-- Undoing these changes. RFC 0045 stays as it is: `/undo` names the command
-  and does not put its files back.
+- Undoing these changes: RFC 0066 does that.
 - Telling the model. It gets the same result as today, so no more tokens.
 - `sprcode run` and its report.
 
 ## Design
 
-Everything in this section is a **(proposal)**.
-
 ### Finding the changes
 
-The server compares the workspace before and after the command. It does not
-guess from the command line: `make` or `./fix.sh` can change anything.
+RFC 0066 records the workspace as a tree before and after each foreground
+command. The difference of the two trees is the change; nothing is walked,
+read or cached again. The server does not guess from the command line:
+`make` or `./fix.sh` can change anything.
 
-1. **Before**, after the permission question is answered: walk the workspace
-   as `list_files` does (ignored files and `.git` left out, links not
-   followed) and note size, mode, inode, modification and change time of
-   each regular file. Keep the content of each, as the old side of the diff.
-2. Run the command.
-3. **After**, when its process group has ended: walk again. Only files whose
-   notes differ are read and compared. Same content and mode: no change (a
-   `touch`).
-
-- **The old contents are cached** in the server's memory, one cache per
-  workspace, shared by its sessions. The first command of a session reads
-  the files; later ones read only what changed in between. The cache goes
-  when no session of the workspace had a turn for 10 minutes.
-- A file changed less than 50 ms before it was read is read again at the
-  next command, as a second change could carry the same time.
-- Both walks run off the async threads, so other sessions are not held up.
-- A deleted and a new file with the same content are one rename.
+- Where nothing is recorded, nothing is shown: no `git`, `[session]
+  undo_commands = false`, a session that is not saved, a limit of RFC 0066
+  reached, a command that came before the first state was ready.
+- A deleted and a new file with the same content are one rename; not empty
+  files, which all have the same.
+- Trees hold only the executable bit, so other changes of a mode are not
+  shown.
+- A file that is still there but ignored now was not deleted, and one that
+  came into view because an ignore file changed is only named.
+- Files that are not in the trees (protected, over 8 MiB, a FIFO) are named
+  when their size, time or inode changed.
 
 | Limit | Value | Beyond it |
 |-------|-------|-----------|
-| Files walked | 50,000 | Nothing is shown for this workspace; one notice per session |
-| Time of each walk | 2 s | As above, for this command; after three in a row, for the session |
-| One file | 512 KiB | Named without a diff |
-| Cache per workspace | 64 MiB | Files that do not fit are named without a diff |
-| Diffs of one call | 256 KiB | The other files are named without a diff |
-| Files named in one call | 200 | `… and 340 more files` |
+| One file | 512 KiB | Named: `too large` |
+| Diffs of one call | 256 KiB | Named with its line counts: `diff too large` |
+| Files named in one call | 200 | `… and 340 files more` |
+| Time of the comparison | 1 s, after the 2 s of the state | Named: `not compared` |
+
+Measured on 2027-01-01 with an optimized build, the state after the command
+included: one file of 20 lines 14 ms, 200 files of 200 lines 140 ms, 200
+files of 10 000 lines, all changed, 1.26 s (144 of them compared).
 
 The diff says what changed **while** the command ran. An edit the user or
 another session made in that time is in it too; the server cannot tell them
@@ -89,8 +84,11 @@ The last `tool_call` event of the call gets an optional `changes`:
 | `files` | Per file: `path`, `kind` (`created`, `changed`, `deleted`, `renamed` with `from`), `added` and `removed` lines, `diff`, or `note` in place of a diff. |
 | `more` | Files left out of the list. |
 
-`note` is `binary`, `too large`, `protected file`, `old content not kept` or
-`mode 644 → 755`. The field is missing when nothing changed. It is saved
+`note` is `binary`, `too large`, `diff too large`, `protected file`, `not
+compared`, `may be older than the command`, `only hidden secrets changed`,
+`link, now TARGET` or `mode 644 → 755`; the last one may come with a diff.
+The diff has only its hunks, as `path` names the file. The field is missing
+when nothing changed. It is saved
 with the event, so a resumed session shows the same. Clients that do not
 know it ignore it; the feature `command_changes` says the server sends it.
 
@@ -111,7 +109,7 @@ know it ignore it; the feature `command_changes` says the server sends it.
 - The changes follow the output. One head line counts files and lines, then
   each file has its path and its diff, coloured and highlighted as the diff
   of an edit.
-- **Small:** all diffs of a call together show at most 10 lines, or
+- **Small:** all files of a call together show at most 10 rows, or
   `tui.tool_output_lines` when that is less. What is left is one row,
   `… N more lines`, or `… N more lines in M files`.
 - **Click:** on that row, or `o` on the call, opens the details view: the
@@ -131,25 +129,27 @@ know it ignore it; the feature `command_changes` says the server sends it.
 The checklist of `security.md`:
 
 1. **Input and attacker:** the files of the workspace, which a repository or
-   the command controls. Only regular files are opened, links are not
-   followed, also not one put in a file's place between the walk and the
-   read; a FIFO cannot block the server.
+   the command controls. Contents come from the trees of RFC 0066, each
+   checked against its name; no file of the workspace is opened.
 2. **What it writes:** only the event in the session's log (`0600`). It
    changes no file and no permission.
-3. **Child processes:** none.
-4. **Terminal:** paths and diffs are text from outside; control and hidden
-   characters are made visible, as in the diff of an edit.
+3. **Child processes:** `git cat-file`, as RFC 0066 runs it.
+4. **Terminal:** hidden characters in paths are made visible; in diffs the
+   client drops them, as in the diff of an edit.
 5. **Limits:** the table above.
 6. **Project and imported files:** cannot turn it on or widen it.
 
 **Secrets:** a file that `read_file` may not read (`.env`, a `deny` rule) is
-never read for this, only named: `protected file`. A rename counts as
-protected when either path is. Secrets in the diffs are replaced by
-placeholders before the event is sent and saved (RFC 0030).
+in no tree, so it is only named: `protected file`, also when the command
+moved or linked it to another name. Secrets are replaced by placeholders (RFC 0030) in both
+contents **before** they are compared: in a diff each line of a key has a
+`+` before it, and the key would not be found any more. These placeholders
+are not put back in what the model writes, as the model never saw them.
 
 ## Spec changes
 
-- `tools-run.md`, "run_command": what is compared, limits, what is left out.
+- `tools-run.md`, "Changes of a command": what is compared, limits, what is
+  left out.
 - `tui-conversation.md`, "Conversation entries", "Tool groups", "Details
   view": the preview, no grouping, `/diff`.
 - `tui.md`, "Keys"; `tui-input.md`, `/diff`: commands too.
@@ -160,34 +160,31 @@ placeholders before the event is sent and saved (RFC 0030).
 
 ## Implementation plan
 
-1. **Compare the workspace**
-   - Status: todo
-   - Files: `src/tools/changes.rs` (new), `src/tools/walk.rs`
-   - Result: two walks give the list of changes with diffs.
+1. **Compare the states**
+   - Status: done
+   - Files: `src/tools/changes.rs`, `src/session/changes.rs` (new),
+     `src/session/worktree.rs`, `src/session/commands.rs`
+   - Result: the two states of a command give the list of changes with diffs.
    - Tests: created, changed, deleted, renamed, mode only, `touch`; binary,
-     large and protected files; ignored files; a FIFO and a link in a file's
-     place; each limit; a second change within 50 ms. A benchmark by hand on
-     a repository of about 50,000 files, its times written here.
+     large and protected files; a changed ignore file; a FIFO and a link; each
+     limit; a secret of several lines; no `git`.
 2. **Events**
-   - Status: todo
-   - Files: `src/turn/calls.rs`, `src/events/mod.rs`, `src/protocol/`,
-     `src/server/`
-   - Result: each foreground command carries its changes; the cache lives
-     and goes.
-   - Tests: with the scripted provider: `sed -i`, a failed, a timed out and a
-     cancelled command; a command that changes nothing has no field; secrets
-     hidden; the model's result unchanged; an old log loads;
-     `tests/protocol/v1/` still passes.
+   - Status: done
+   - Files: `src/turn/calls.rs`, `src/tools/record.rs`,
+     `src/session/snapshot.rs`, `src/events/mod.rs`, `src/protocol/`
+   - Result: each foreground command carries its changes.
+   - Tests: a failed, a timed out and a cancelled command; with the scripted
+     provider: a command that changes nothing has no field, the model's
+     result is unchanged; an old log loads; `tests/protocol/v1/` still passes.
 3. **TUI and chat**
-   - Status: todo
-   - Files: `src/tui/conversation.rs`, `src/tui/details.rs`,
-     `src/command/chat/`
+   - Status: done
+   - Files: `src/tui/conversation.rs`, `src/text/conversation.rs`
    - Result: the preview, the click, the details view, `/diff`, the line.
    - Tests: frame snapshots of a short and a cut diff, several files and
      notes; a click on the cut row; no grouping; `tool_preview = "none"`; a
-     resumed session.
+     session that is replayed.
 4. **Docs and security review**
-   - Status: todo
+   - Status: done
    - Files: the spec files above, `readme.md`, `CHANGELOG.md`, `todo.md`
    - Result: the specification says what is built; the change is checked
      with the `security-engineer` skill.
@@ -203,14 +200,16 @@ placeholders before the event is sent and saved (RFC 0030).
 - **Copying the workspace before each command.** Simple, but slow and large.
 - **Only for commands known to write (`sed -i`, `cargo fmt`).** Cheap, but
   misses scripts, which are the changes one does not expect.
-- **The snapshots of RFC 0045 as the store.** They are on disk and synced,
-  which is slow for a whole workspace, and hold only what file tools change.
+- **A walk before and after with a cache of old contents in memory**, as the
+  draft had it. Works without `git`, but reads the workspace a second time
+  and needs 64 MiB per workspace.
 
-## Open questions
+## Decided
 
-1. How long may the short diff be: 10 lines for the whole call (proposed),
-   or 20 as for an edit?
-2. Is 64 MiB of memory per active workspace acceptable? Less means more
-   files named without a diff in large repositories.
-3. Should it have a switch, e.g. `[tools] command_changes = false`? Proposed:
-   no, the limits turn it off where it is too slow.
+By the user, on 2027-01-01, with the change to the trees of RFC 0066:
+
+1. **Length:** 10 rows for the whole call.
+2. **Switch:** none of its own; `undo_commands = false` turns it off too.
+3. **Memory:** no cache any more.
+4. **After undo data is gone** (20 turns, 30 days) the diffs stay in the
+   session's log and its exports, as those of edits do.

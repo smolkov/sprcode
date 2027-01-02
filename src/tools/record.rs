@@ -9,8 +9,10 @@ use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
 use crate::config::Tool;
+use crate::secrets::Redactor;
 
 use super::Env;
+use super::changes::Changes;
 
 /// A change a tool is about to make, with resolved paths.
 #[derive(Debug, Clone, Copy)]
@@ -49,8 +51,12 @@ pub trait Recorder: Send + Sync {
     /// workspace before it is on disk, or after a short time without.
     fn command_starts(&self, _env: &Env, _call: &str, _command: &str, _cancel: &CancellationToken) {
     }
-    /// The command ended, however it did.
-    fn command_ended(&self, _env: &Env) {}
+    /// The command ended, however it did. Returns what it changed, with the
+    /// secrets replaced by `hide` (RFC 0065); `None` when it changed nothing
+    /// or was not recorded.
+    fn command_ended(&self, _env: &Env, _hide: &dyn Fn(&str) -> String) -> Option<Changes> {
+        None
+    }
     /// The turn ended, however it did.
     fn turn_ended(&self);
     /// A problem to tell the user, once.
@@ -123,15 +129,24 @@ impl Recording {
         }
     }
 
-    pub async fn command_ended(&self, env: &Env) {
-        let Some(recorder) = self.0.clone() else {
-            return;
-        };
+    pub async fn command_ended(
+        &self,
+        env: &Env,
+        secrets: Option<Arc<Redactor>>,
+    ) -> Option<Changes> {
+        let recorder = self.0.clone()?;
         let env = env.clone();
-        let work = move || recorder.command_ended(&env);
-        if let Err(e) = tokio::task::spawn_blocking(work).await {
+        let work = move || {
+            let hide = |text: &str| match &secrets {
+                Some(secrets) => secrets.hide_from_user(text),
+                None => text.to_owned(),
+            };
+            recorder.command_ended(&env, &hide)
+        };
+        tokio::task::spawn_blocking(work).await.unwrap_or_else(|e| {
             tracing::error!("the end of a command was not recorded: {e}");
-        }
+            None
+        })
     }
 
     /// Tells the recorder that the turn ended, off the async threads: it

@@ -199,20 +199,33 @@ impl Redactor {
         }
     }
 
-    /// `text` with every secret replaced by its placeholder.
+    /// `text` with every secret replaced by its placeholder. The values are
+    /// kept, to be put back in what the model writes.
     pub fn redact(&self, text: &str) -> Redacted {
+        let (redacted, values) = self.replace(text);
+        lock(&self.seen).extend(values);
+        redacted
+    }
+
+    /// The text with the secrets hidden, for what only the user sees: the
+    /// values are not kept, as the model never gets the placeholders.
+    pub fn hide_from_user(&self, text: &str) -> String {
+        self.replace(text).0.text
+    }
+
+    /// The text with placeholders, and each of them with its value.
+    fn replace(&self, text: &str) -> (Redacted, Vec<(String, String)>) {
         let mut hits = self.hits(text);
         if hits.is_empty() {
-            return Redacted {
-                text: text.to_owned(),
-                hidden: Vec::new(),
-            };
+            let text = text.to_owned();
+            let hidden = Vec::new();
+            return (Redacted { text, hidden }, Vec::new());
         }
         hits.sort_by_key(|h| h.start);
         let mut out = String::with_capacity(text.len());
         let mut hidden = Vec::new();
         let mut at = 0;
-        let mut seen = lock(&self.seen);
+        let mut values = Vec::new();
         for hit in hits {
             let (Some(before), Some(value)) =
                 (text.get(at..hit.start), text.get(hit.start..hit.end))
@@ -222,12 +235,12 @@ impl Redactor {
             let placeholder = placeholder(&hit.kind, value);
             out.push_str(before);
             out.push_str(&placeholder);
-            seen.insert(placeholder.clone(), value.to_owned());
+            values.push((placeholder.clone(), value.to_owned()));
             hidden.push(placeholder);
             at = hit.end;
         }
         out.push_str(text.get(at..).unwrap_or(""));
-        Redacted { text: out, hidden }
+        (Redacted { text: out, hidden }, values)
     }
 
     /// The text with the secrets hidden, and nothing else.

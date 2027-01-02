@@ -178,6 +178,7 @@ sprcode/
 │   │   ├── tree.rs             walking and checking what move_file and delete_file touch
 │   │   ├── jobs.rs             background commands of a session, command_output
 │   │   ├── record.rs           tells the session what a file tool is about to change
+│   │   ├── changes.rs          what a command changed, as the user sees it (RFC 0065)
 │   │   ├── fetch_url.rs        the `fetch_url` tool: address checks, resolver, redirects
 │   │   ├── html.rs             HTML as text for fetch_url, linear, on html5ever's tokenizer
 │   │   ├── todo.rs             the `todo` tool: spec, check
@@ -225,6 +226,7 @@ sprcode/
 │   │   ├── store.rs            saved sessions: files, loading, repair, bundles
 │   │   ├── snapshot.rs         what undo needs: snapshots of turns, their contents
 │   │   ├── commands.rs         a state before and after each command (RFC 0066)
+│   │   ├── changes.rs          the diffs between the two, for the user (RFC 0065)
 │   │   ├── worktree.rs         the repository of the server's own that keeps them
 │   │   ├── undo.rs             the plan to go back, putting files back (RFC 0045)
 │   │   ├── undoing.rs          undo in the session task

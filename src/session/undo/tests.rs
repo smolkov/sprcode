@@ -10,6 +10,7 @@ use super::*;
 use crate::config::permissions::parse_for_test;
 use crate::events::{CallResult, Origin, ToolCallEvent};
 use crate::permissions::{SessionRules, Workspace};
+use crate::tools::changes::Changes;
 use crate::tools::record::Recording;
 use crate::tools::{self, Env, Prepared};
 
@@ -21,6 +22,8 @@ struct Fx {
     store: Arc<Snapshots>,
     session: PathBuf,
     log: Vec<SessionEvent>,
+    /// What the last command changed.
+    changes: Option<Changes>,
 }
 
 impl Fx {
@@ -48,6 +51,7 @@ impl Fx {
             store,
             session,
             log: Vec::new(),
+            changes: None,
         }
     }
 
@@ -496,6 +500,7 @@ async fn a_file_that_cannot_be_written() {
 fn commands_that_ran_stay() {
     let call = |id: &str, state, result: Option<&str>| {
         SessionEvent::ToolCall(ToolCallEvent {
+            changes: None,
             id: id.into(),
             name: "run_command".into(),
             state,
@@ -592,4 +597,5 @@ async fn many_entries_are_planned_quickly() {
     assert!(took < std::time::Duration::from_secs(5), "{took:?}");
 }
 
+mod changes;
 mod commands;

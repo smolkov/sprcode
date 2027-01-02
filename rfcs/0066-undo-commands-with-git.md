@@ -1,7 +1,7 @@
 # Undo what commands changed: snapshots with Git
 
 - RFC: 0066
-- Status: accepted
+- Status: done
 - Milestone: `todo.md`, "Next milestones", "Undo for commands"
 - Spec: [`sessions.md`](../spec/sessions.md), "Undo";
   [`tools-run.md`](../spec/tools-run.md), "run_command";
@@ -241,9 +241,8 @@ uses it.
 
 ### Showing changes in the conversation
 
-RFC 0065 (draft) shows what a command changed. It is built after this one
-and takes its diff from the two recorded trees, in place of the walk and the
-64 MiB cache its draft describes. Where nothing is recorded (no `git`, the
+RFC 0065 shows what a command changed. It is built after this one and takes
+its diff from the two recorded trees. Where nothing is recorded (no `git`, the
 setting off, a limit reached), it shows nothing.
 
 ### Security

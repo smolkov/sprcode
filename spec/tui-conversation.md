@@ -81,6 +81,27 @@ call shows a preview (`▾`) below its summary:
 - `run_command`: the command and the **last** 6 lines of its output, with
   `… N lines` above them for what is hidden. While a command runs, the same
   shows its live output.
+- A command that changed files (RFC 0065, [`tools-run.md`](tools-run.md),
+  "Changes of a command"), however it ended: below its output a line that
+  counts files and lines, then each file with its path and its diff, without
+  the padding, at most 10 rows together (`tool_output_lines` when that is
+  less). `… 14 more lines in 5 files` stands for the rest; a click on it
+  opens the [details view](#details-view).
+
+  ```
+  ▾ run cargo fmt                                                 ✓ exit code 0
+      $ cargo fmt
+      exit code 0
+      changed 2 files  +3 −2
+    src/parse.rs  +2 −2
+    @@ -12,3 +12,3 @@
+    - for i in 0..lines.len()-1 {
+    + for i in 0..lines.len() - 1 {
+      … 6 more lines in 2 files
+  ```
+
+  The path is `new PATH`, `deleted PATH` or `OLD → NEW` where that applies,
+  with what is said of a file without a diff after it: `logo.png  (binary)`.
 - A failed call of any tool: its error, up to `tool_output_lines` lines.
 - `read_file`, `list_files`, `search_files` and others that did not fail: no
   preview; they stay one line.
@@ -108,6 +129,7 @@ finished calls of one tool that follow each other show as one line:
   entries of the same tool with no other entry between them (model text,
   a message, a notice), all finished: done, failed, denied or cancelled.
 - Never grouped: `edit_file` and `write_file` (their diffs are the point),
+  a command that changed files,
   `ask_user` and `report`, a call waiting for permission (it stays
   expanded) and a call that runs (it shows its live output, and joins the
   group before it when it finishes).
@@ -349,10 +371,11 @@ box](tui-boxes.md#background-commands) opens a view over the whole screen:
 
 - It shows all of the call, as its expanded entry does without the limit:
   for an edit the diff with its context, for a command the command, its
-  directory and the whole output with the exit code. The output is the one
+  directory, the whole output with the exit code and the files it changed. The output is the one
   the tool gave; a text cut at 1 MiB is said under it in the warning colour.
 - `/diff` shows the diffs of the edits and writes of the last turn, each under
-  its tool and file; the title counts the files. Without any, a notice says
+  its tool and file, and the files its commands changed, under `run` and the
+  command; the title counts the files. Without any, a notice says
   `the last turn changed no file`.
 - Keys: `Up` / `Down` (also `k` / `j`), `PgUp` / `PgDn` (also `Space`),
   `Home` / `End` scroll; `o` opens a made image with the system viewer

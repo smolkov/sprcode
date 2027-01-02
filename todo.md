@@ -428,6 +428,11 @@ suite runs in parallel, and passes alone.
       (`src/tui/clipboard.rs`): `xclip: Text file busy (os error 26)`, the
       fake program is run while another test's child process still holds
       it open for writing.
+- [ ] `git::tests::a_slow_git_times_out` (`src/git/tests.rs`): the same
+      `Text file busy` with its fake `git`; seen on 2027-01-01.
+- [ ] `server::tests::bridge::questions_carry_their_plain_text_but_the_log_does_not`
+      (`src/server/tests/bridge.rs`): `nothing from the server in time`, once
+      on 2027-01-01 with three suites at the same time.
 
 ## Next milestones
 
@@ -445,8 +450,12 @@ suite runs in parallel, and passes alone.
         by itself, after `ContextTooLong` and with `/compact` (RFC 0062)
   - [ ] History size: `ci/bench.sh` with a small `context_window`, before
         and after compaction (RFC 0062, step 5; needs a key)
-- [ ] Changes by commands: a short diff below a `run_command` call that
-      changed files (RFC 0065, draft)
+- [ ] API keys in the keyring: `sprcode key set PROVIDER`,
+      `api_key_keyring` (RFC 0068, draft)
+- [ ] The sandbox lets commands reach the D-Bus session, and with it the
+      user's keyring, also with `network = false` (RFC 0068, step 1)
+- [x] Changes by commands: a short diff below a `run_command` call that
+      changed files (RFC 0065)
 - [x] Undo for commands: `/undo` puts back what `run_command` changed, with
       a Git repository apart from the user's (RFC 0066)
 - [x] Turn tools off: `[tools] disabled` leaves tools out of every request,

@@ -133,7 +133,7 @@ starts with `/` is written `//…`.
 
 | Command | Action |
 |---------|--------|
-| `/diff` | The changes of the last turn. |
+| `/diff` | The changes of the last turn, by edits and commands. |
 | `/undo [N]` | Go back one turn, or N (see [Undo](sessions.md#undo)). |
 | `/compact [HINT]` | Shorten the conversation: a summary in place of the earlier messages (see [Long conversations](sessions.md#long-conversations)). |
 | `/copy [N\|code]` | Copy the last answer, the one N back, or its last code block. |
@@ -252,7 +252,7 @@ file (comments and order stay), `Esc` closes.
 | `symbols` | `auto`, `unicode`, `ascii`, or `nerd` for a Nerd Font. |
 | `mouse` | Off: the terminal's own text selection works. |
 | `tool_output_lines` | Lines of tool output shown before it is cut (20). |
-| `tool_preview` | Under finished calls: `changes` (diffs and the end of command output), `all` or `none`. |
+| `tool_preview` | Under finished calls: `changes` (diffs, the end of command output and the files a command changed), `all` or `none`. |
 | `group_tools` | On: finished calls of one tool in a row show as one line, `▸ Ran 5 commands`, which a click or `Enter` opens. |
 | `group_tools_min` | Calls needed for a group (2). |
 | `clipboard` | `auto` (OSC 52, plus `wl-copy` / `xclip` / `xsel` / `pbcopy` when local), `osc52`, `command` or `off`. |

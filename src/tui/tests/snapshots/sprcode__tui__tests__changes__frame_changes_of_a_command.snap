@@ -1,0 +1,38 @@
+---
+source: src/tui/tests/changes.rs
+expression: text
+---
+▾ run cargo test parse                                             ✓ exit code 0
+    $ cargo test parse                                                          
+    line 1                                                                      
+    exit code 0                                                                 
+    changed 1 file  +2 −1                                                       
+  src/a.rs  +2 −1                                                               
+  @@ -1 +1,2 @@                                                                 
+  -old                                                                          
+  +src/a.rs 1                                                                   
+  +src/a.rs 2                                                                   
+▾ run cargo test parse                                             ✓ exit code 0
+    $ cargo test parse                                                          
+    line 1                                                                      
+    exit code 0                                                                 
+    changed 3 files  +32 −2                                                     
+  src/a.rs  +2 −1                                                               
+  @@ -1 +1,2 @@                                                                 
+  -old                                                                          
+  +src/a.rs 1                                                                   
+  +src/a.rs 2                                                                   
+  new logo.png  (binary)                                                        
+  z  +30 −1                                                                     
+  @@ -1 +1,30 @@                                                                
+  -old                                                                          
+  +z 1                                                                          
+    … 29 more lines                                                             
+                                                                                
+                                                                                
+                                                                                
+────────────────────────────────────────────────────────────────────────────────
+>                                                                               
+────────────────────────────────────────────────────────────────────────────────
+  idle · /help · Ctrl-D detach                                                  
+  ~/ws/project · build · anthropic/sonnet · session 1/1 · 0/200k 0%
