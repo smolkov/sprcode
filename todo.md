@@ -450,6 +450,10 @@ suite runs in parallel, and passes alone.
         by itself, after `ContextTooLong` and with `/compact` (RFC 0062)
   - [ ] History size: `ci/bench.sh` with a small `context_window`, before
         and after compaction (RFC 0062, step 5; needs a key)
+- [ ] API keys in the keyring: `sprcode key set PROVIDER`,
+      `api_key_keyring` (RFC 0068, draft)
+- [ ] The sandbox lets commands reach the D-Bus session, and with it the
+      user's keyring, also with `network = false` (RFC 0068, step 1)
 - [x] Changes by commands: a short diff below a `run_command` call that
       changed files (RFC 0065)
 - [x] Undo for commands: `/undo` puts back what `run_command` changed, with

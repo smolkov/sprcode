@@ -134,3 +134,4 @@ Sections that do not apply may be left out.
 | [0065](0065-changes-by-commands.md) | Changes by commands in the conversation | done |
 | [0066](0066-undo-commands-with-git.md) | Undo what commands changed: snapshots with Git | done |
 | [0067](0067-turn-tools-off.md) | Turn tools off in the configuration | done |
+| [0068](0068-api-keys-in-the-keyring.md) | API keys in the system keyring | draft |
