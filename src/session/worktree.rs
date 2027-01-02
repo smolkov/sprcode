@@ -145,7 +145,7 @@ fn failed(path: &Path) -> impl Fn(io::Error) -> Skip + '_ {
 }
 
 /// Tells one version of a file that is not saved from another.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Mark {
     size: u64,
     inode: u64,
@@ -153,7 +153,7 @@ pub struct Mark {
 }
 
 impl Mark {
-    fn of(meta: &fs::Metadata) -> Mark {
+    pub fn of(meta: &fs::Metadata) -> Mark {
         Mark {
             size: meta.size(),
             inode: meta.ino(),
@@ -214,6 +214,10 @@ struct Found {
     unsaved: HashMap<String, Mark>,
     modes: HashMap<String, u32>,
 }
+
+const CHANGED: &str = "the saved content was changed";
+/// Said of a content over the limit of [`Worktree::contents_up_to`].
+pub const TOO_LARGE: &str = "the saved content is too large";
 
 /// The states of one session in the repository of its workspace.
 #[derive(Debug, Clone)]
@@ -400,13 +404,7 @@ impl Worktree {
         if relative.split('/').any(git_name) {
             return false;
         }
-        let located = env.workspace.locate(path);
-        if env
-            .checker()
-            .rules_for_path(Tool::ReadFile, &located)
-            .action
-            == Action::Deny
-        {
+        if is_denied(env, path) {
             return false;
         }
         if meta.is_symlink() {
@@ -417,6 +415,17 @@ impl Worktree {
         meta.is_file()
             && meta.len() <= self.limits.file
             && nix::unistd::access(path, nix::unistd::AccessFlags::R_OK).is_ok()
+    }
+
+    /// Why a file is in no state, for the user.
+    pub fn why_unsaved(&self, env: &Env, path: &str, mark: &Mark) -> &'static str {
+        if is_denied(env, &self.root.join(path)) {
+            "protected file"
+        } else if mark.size > self.limits.file {
+            "too large"
+        } else {
+            "not compared"
+        }
     }
 
     /// Stores the contents and the tree of `found`.
@@ -546,6 +555,29 @@ impl Worktree {
         until: &Until,
         mut each: impl FnMut(&str, Result<Vec<u8>, String>),
     ) -> Result<(), Skip> {
+        self.contents_up_to(self.limits.file, ids, until, |id, content| {
+            // No larger one was saved.
+            each(
+                id,
+                content.map_err(|why| {
+                    if why == TOO_LARGE {
+                        CHANGED.into()
+                    } else {
+                        why
+                    }
+                }),
+            );
+        })
+    }
+
+    /// As [`Worktree::contents`]; one over `most` bytes is [`TOO_LARGE`].
+    pub fn contents_up_to(
+        &self,
+        most: u64,
+        ids: &[String],
+        until: &Until,
+        mut each: impl FnMut(&str, Result<Vec<u8>, String>),
+    ) -> Result<(), Skip> {
         let mut input = String::new();
         for id in ids {
             if !is_id(id) {
@@ -558,7 +590,6 @@ impl Worktree {
             return Ok(());
         }
         let count = ids.len();
-        let most = self.limits.file;
         let mut wanted = ids.iter();
         self.git.stream(
             None,
@@ -574,7 +605,7 @@ impl Worktree {
                     if object_name(&bytes) == *id {
                         Ok(bytes)
                     } else {
-                        Err("the saved content was changed".into())
+                        Err(CHANGED.into())
                     }
                 });
                 each(id, content);
@@ -781,8 +812,12 @@ fn read_object(out: &mut impl BufRead, most: u64) -> io::Result<Result<Vec<u8>, 
         return Ok(Err("the saved content is gone".into()));
     };
     if kind != "blob" || size > most {
-        io::copy(&mut out.by_ref().take(size + 1), &mut io::sink())?;
-        return Ok(Err("the saved content was changed".into()));
+        io::copy(
+            &mut out.by_ref().take(size.saturating_add(1)),
+            &mut io::sink(),
+        )?;
+        let why = if kind == "blob" { TOO_LARGE } else { CHANGED };
+        return Ok(Err(why.into()));
     }
     let mut bytes = Vec::new();
     out.by_ref().take(size).read_to_end(&mut bytes)?;
@@ -818,6 +853,13 @@ fn object(mode: &str, id: &str) -> Option<Option<Object>> {
             kind,
         })
     })
+}
+
+/// Whether `read_file` may not read `path`.
+fn is_denied(env: &Env, path: &Path) -> bool {
+    let located = env.workspace.locate(path);
+    let rules = env.checker().rules_for_path(Tool::ReadFile, &located);
+    rules.action == Action::Deny
 }
 
 /// What happened to the files that neither state holds.

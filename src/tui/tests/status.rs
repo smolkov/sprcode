@@ -17,6 +17,7 @@ pub(super) fn status_of(state: State) -> crate::protocol::SessionStatus {
     let t = CREATED * 1000;
     let tool = |name: &str, state: CallState| {
         SessionEvent::ToolCall(ToolCallEvent {
+            changes: None,
             details: None,
             id: "c".into(),
             name: name.into(),

@@ -856,6 +856,7 @@ pub fn repair_events(events: &[SessionEvent]) -> Vec<SessionEvent> {
     }
     for call in calls {
         repair.push(SessionEvent::ToolCall(ToolCallEvent {
+            changes: None,
             details: None,
             state: CallState::Cancelled,
             output: None,
@@ -1098,6 +1099,7 @@ mod tests {
     fn open_turn_is_closed() {
         let call = |state| {
             SessionEvent::ToolCall(ToolCallEvent {
+                changes: None,
                 details: None,
                 id: "c1".into(),
                 name: "run_command".into(),

@@ -587,6 +587,7 @@ mod tests {
 
     fn call(name: &str, state: CallState) -> SessionEvent {
         SessionEvent::ToolCall(ToolCallEvent {
+            changes: None,
             details: None,
             id: "c".into(),
             name: name.into(),

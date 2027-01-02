@@ -7,6 +7,7 @@ fn conversation_streams() {
     let mut c = Conversation::new(true, false, None);
     let call = |state, result: Option<&str>| {
         SessionEvent::ToolCall(ToolCallEvent {
+            changes: None,
             details: None,
             id: "c1".into(),
             name: "read_file".into(),
@@ -130,6 +131,7 @@ fn chat_shows_a_task_list_change_as_one_line() {
     // The done call itself adds no line; a failed one does.
     let call = |state| {
         SessionEvent::ToolCall(ToolCallEvent {
+            changes: None,
             details: None,
             id: "c1".into(),
             name: "todo".into(),
@@ -188,4 +190,45 @@ fn a_shortened_conversation() {
         crate::events::compacted_text(1_250_000, 950),
         "conversation shortened: 1.2M → 950 tokens"
     );
+}
+
+/// RFC 0065.
+#[test]
+fn a_command_names_the_files_it_changed() {
+    use crate::tools::changes::{ChangeKind, Changes, FileChange};
+    let file = |path: &str, kind| FileChange {
+        path: path.into(),
+        kind,
+        added: 2,
+        removed: 1,
+        diff: Some("@@ -1 +1 @@\n".into()),
+        note: None,
+    };
+    let mut files = vec![
+        file("a\u{1b}[2J", ChangeKind::Created),
+        file("b", ChangeKind::Changed),
+    ];
+    let event = |files: &[FileChange], more| {
+        SessionEvent::ToolCall(ToolCallEvent {
+            changes: Some(Box::new(Changes {
+                files: files.to_vec(),
+                more,
+            })),
+            details: None,
+            id: "c1".into(),
+            name: "run_command".into(),
+            state: CallState::Done,
+            summary: Some("x".into()),
+            arguments: json!({"command": "x"}),
+            output: None,
+            result: None,
+        })
+    };
+    let mut c = Conversation::new(true, false, None);
+    let out = c.event(&event(&files, 0), false);
+    let line = "\n  changed new a␛[2J +2 −1, b +2 −1\n";
+    assert!(out.ends_with(line), "{out:?}");
+    files.extend((0..5).map(|i| file(&i.to_string(), ChangeKind::Changed)));
+    let out = c.event(&event(&files, 3), false);
+    assert!(out.ends_with(", 2 +2 −1, 5 more files\n"), "{out:?}");
 }

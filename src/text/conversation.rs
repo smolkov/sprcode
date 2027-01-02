@@ -4,13 +4,17 @@
 use std::collections::{HashMap, VecDeque};
 
 use crate::events::{CallState, SessionEvent};
-use crate::tools::todo;
+use crate::tools::changes::Changes;
+use crate::tools::{plural, todo};
 
 use super::ansi::{BOLD, DIM, GREEN, RED, YELLOW, paint};
 use super::events::tool_line;
 use super::fences::Fences;
 use super::highlight::Code;
 use super::safe::terminal;
+
+/// The files the line of a command's changes names (RFC 0065).
+const CHANGED_FILES: usize = 5;
 
 /// Turns session events into text. Questions are not shown here; the
 /// chat shows them with its dialog.
@@ -108,7 +112,12 @@ impl Conversation {
                     CallState::Error => RED,
                     _ => YELLOW,
                 };
-                format!("{}{}\n", self.break_line(), self.paint(colour, &line))
+                let mut out = format!("{}{}\n", self.break_line(), self.paint(colour, &line));
+                if let Some(changes) = &call.changes {
+                    let line = changed_line(changes, self.unicode);
+                    out.push_str(&format!("{}\n", self.paint(DIM, &terminal(&line))));
+                }
+                out
             }
             SessionEvent::Notice { text } => self.note(text),
             SessionEvent::Error { message } => {
@@ -187,4 +196,20 @@ impl Conversation {
         let line = format!("sprcode: {}", terminal(text));
         format!("{}{}\n", self.break_line(), self.paint(DIM, &line))
     }
+}
+
+/// `  changed src/parse.rs +2 −2, new src/a.rs +9 −0, 1 more file`.
+fn changed_line(changes: &Changes, unicode: bool) -> String {
+    let mut parts: Vec<String> = changes
+        .files
+        .iter()
+        .take(CHANGED_FILES)
+        .map(|f| f.title(" ", unicode))
+        .collect();
+    let named = parts.len();
+    let more = changes.files.len().saturating_add(changes.more) - named;
+    if more > 0 {
+        parts.push(plural(more, "more file", "more files"));
+    }
+    format!("  changed {}", parts.join(", "))
 }

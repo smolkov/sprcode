@@ -143,7 +143,7 @@ language:
 | Place | Language from |
 |-------|---------------|
 | Code blocks of answers and of questions from the model (prompt bar, ask box) | The fence: ```` ```rust ````, `rs`, `py`, `sh`, `js`, … An indented block or an unknown name is not highlighted. |
-| Diffs of `edit_file` and `write_file`: previews, expanded calls, permission questions, the details view, `/diff` | The file's extension (and `Makefile`, `Dockerfile`), else its first line (`#!/bin/sh`). |
+| Diffs of `edit_file`, `write_file` and of what commands changed: previews, expanded calls, permission questions, the details view, `/diff` | The file's extension (and `Makefile`, `Dockerfile`), else its first line (`#!/bin/sh`). |
 | New files of `write_file` | As for diffs. |
 | The `$ command` line of `run_command` | Shell. The output is not highlighted. |
 

@@ -41,6 +41,7 @@ mod tests {
 
     fn call(state: CallState, summary: Option<&str>) -> SessionEvent {
         SessionEvent::ToolCall(ToolCallEvent {
+            changes: None,
             id: "c1".into(),
             name: "read_file".into(),
             state,

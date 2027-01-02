@@ -14,8 +14,10 @@ use tokio_util::sync::CancellationToken;
 use crate::git::Until;
 use crate::sync::lock;
 use crate::tools::Env;
+use crate::tools::changes::Changes;
 use crate::tools::record::Recording;
 
+use super::changes::{Around, Hide, changes};
 use super::worktree::{Difference, Recorded, Skip, Touched, Worktree, touched};
 
 /// The most time a command waits for one state.
@@ -179,14 +181,16 @@ impl Commands {
         self.state(env, place, "before", &until)
     }
 
-    /// The state after it: also when the turn was cancelled.
+    /// The state after it, also when the turn was cancelled, and what
+    /// changed between the two.
     pub fn after(
         self: &Arc<Self>,
         env: &Env,
         place: (u64, usize),
         before: &Recorded,
         command: &mut Command,
-    ) -> Result<(), Skip> {
+        hide: Hide<'_>,
+    ) -> Result<Changes, Skip> {
         let until = self.until(&self.stop);
         let after = self.state(env, place, "after", &until)?;
         let diff = self.tree.compare(&before.tree, &after.tree, &until)?;
@@ -198,8 +202,21 @@ impl Commands {
             .filter_map(|d| Some((d.path.clone(), *before.modes.get(&d.path)?)))
             .collect();
         command.older = older(env, before, &diff);
+        let around = Around {
+            before,
+            after: &after,
+            diff: &diff,
+            touched: &command.touched,
+            older: &command.older,
+        };
+        // At most a second more for the diffs (RFC 0065).
+        let until = Until {
+            deadline: Instant::now() + self.wait / 2,
+            cancel: self.stop.clone(),
+        };
+        let changes = changes(&self.tree, env, &around, hide, &until);
         command.after = Some(after.tree);
-        Ok(())
+        Ok(changes)
     }
 
     fn state(

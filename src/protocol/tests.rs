@@ -169,6 +169,7 @@ fn events_round_trip() {
             state: State::Waiting,
         },
         SessionEvent::ToolCall(ToolCallEvent {
+            changes: None,
             details: None,
             id: "c1".into(),
             name: "read_file".into(),

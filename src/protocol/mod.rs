@@ -26,7 +26,7 @@ use crate::events::{Answer, Question, SessionEvent, State};
 /// The protocol version; a new message or event kind needs a new one.
 /// Programs released apart from `sprcode` speak a bridge version instead
 /// (RFC 0055).
-pub const VERSION: u32 = 25;
+pub const VERSION: u32 = 26;
 
 /// The bridge versions this server speaks (RFC 0055).
 pub const BRIDGES: &[u32] = &[1];
@@ -44,6 +44,7 @@ pub const FEATURES: &[&str] = &[
     "compact",
     "saved_rules",
     "undo_commands",
+    "command_changes",
 ];
 
 /// The longest message accepted, in bytes.

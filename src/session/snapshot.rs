@@ -20,6 +20,7 @@ use crate::git::Until;
 use crate::image::{hex, sha256, size_text};
 use crate::sync::lock;
 use crate::tools::Env;
+use crate::tools::changes::Changes;
 use crate::tools::record::{Change, Recorder};
 use crate::tools::todo::Task;
 use crate::turn::UserInput;
@@ -796,32 +797,31 @@ impl Recorder for Snapshots {
         self.save_current(&mut inner);
     }
 
-    fn command_ended(&self, env: &Env) {
-        let Some(commands) = &self.commands else {
-            return;
-        };
+    fn command_ended(&self, env: &Env, hide: &dyn Fn(&str) -> String) -> Option<Changes> {
+        let commands = self.commands.as_ref()?;
         let (at, number, before, turn, mut entry) = {
             let mut inner = lock(&self.inner);
-            let Some((at, number, before)) = inner.running.take() else {
-                return;
-            };
-            let Some(current) = &inner.current else {
-                return;
-            };
+            let (at, number, before) = inner.running.take()?;
+            let current = inner.current.as_ref()?;
             let Some(Kind::Command(entry)) = current.changes.get(at).map(|c| &c.kind) else {
-                return;
+                return None;
             };
             (at, number, before, current.turn, entry.clone())
         };
-        if let Err(skip) = commands.after(env, (turn, number), &before, &mut entry) {
-            entry.why = Some(skip.reason());
-        }
+        let changes = match commands.after(env, (turn, number), &before, &mut entry, hide) {
+            Ok(changes) => Some(changes),
+            Err(skip) => {
+                entry.why = Some(skip.reason());
+                None
+            }
+        };
         let mut inner = lock(&self.inner);
         if let Some(saved) = inner.current.as_mut().and_then(|s| s.changes.get_mut(at)) {
             saved.kind = Kind::Command(entry);
             saved.done = true;
         }
         self.save_current(&mut inner);
+        changes.filter(|c| !c.is_empty())
     }
 
     fn turn_ended(&self) {

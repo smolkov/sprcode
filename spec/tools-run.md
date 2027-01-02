@@ -86,6 +86,40 @@ commit, an installed package, a file elsewhere. The workspace is recorded
 before and after the command, which waits for that at most 2 s each time (see
 [`sessions.md`](sessions.md#what-commands-changed)).
 
+## Changes of a command
+
+The user sees which files a foreground command changed, with a diff
+(RFC 0065), also when it failed, timed out or was cancelled. The model does
+not get it. Shown is the difference of the two states recorded for undo
+([`sessions.md`](sessions.md#what-commands-changed)); where nothing is
+recorded, nothing is shown. So it covers the same files and leaves out the
+same: ignored files, files outside the workspace, background commands. An
+edit made by someone else while the command ran is in it.
+
+- Each file is `created`, `changed`, `deleted` or `renamed` (a deleted and a
+  new one with the same content). A `touch` is no change. Of the mode only
+  the executable bit counts.
+- A file without a diff says why: `binary`, `too large`, `diff too large`,
+  `not compared` (no time left, or it cannot be read), `link, now TARGET`,
+  `protected file` (one `read_file` may not read, also after the command
+  renamed it), `may be older than the command` (moved in from elsewhere, or
+  in view because an ignore file changed), `only hidden secrets changed`.
+  `mode 644 → 755` can come with a diff.
+- A file the command made ignored, and that is still there, is not listed.
+- Secrets are replaced by placeholders (RFC 0030) before the contents are
+  compared, so that one of several lines is found.
+
+| Limit | Value | Beyond it |
+|-------|-------|-----------|
+| One file | 512 KiB | `too large` |
+| Diffs of one command | 256 KiB | `diff too large`, with the line counts |
+| Files | 200 | Only counted |
+| Time | 1 s, after the state | `not compared` |
+
+They are part of the call's last event and of the session's log, and stay
+there when undo no longer goes back that far. Display:
+[`tui-conversation.md`](tui-conversation.md), "Previews".
+
 ## Background commands
 
 `run_command` with `background: true` starts a command that goes on after

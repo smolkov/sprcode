@@ -99,6 +99,9 @@ The test passes now.
   that no turn has read them yet (see [`context.md`](context.md), "Status
   and the text"),
   `/detach` leaves, `/kill` ends the session and leaves, `/help` lists them.
+  A command that changed files (RFC 0065) has a dim line below its tool
+  line, with the first 5: `changed src/parse.rs +2 −2, new src/a.rs +9 −0,
+  3 more files`.
   A `retry` event prints `sprcode: retrying (1/3): …`; an `instructions`
   event prints its notices (`sprcode: instructions: AGENTS.md (1.1k
   tokens)`).

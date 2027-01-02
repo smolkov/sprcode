@@ -15,12 +15,12 @@ edit = [\"**\"]
 read = [\"secret*\"]
 ";
 
-fn fixture() -> Fx {
+pub(super) fn fixture() -> Fx {
     with(|_, _| {})
 }
 
 /// `change` gets the repository and its recorder first.
-fn with(change: impl FnOnce(&mut Worktree, &mut Commands)) -> Fx {
+pub(super) fn with(change: impl FnOnce(&mut Worktree, &mut Commands)) -> Fx {
     let mut fx = Fx::new();
     fx.env.permissions = Arc::new(parse_for_test(RULES, None));
     let state = fx.session.parent().unwrap().join("state");
@@ -41,13 +41,14 @@ impl Fx {
         self.sh_with(command, "c1", CancellationToken::new()).await;
     }
 
-    async fn sh_with(&mut self, command: &str, id: &str, cancel: CancellationToken) {
+    pub(super) async fn sh_with(&mut self, command: &str, id: &str, cancel: CancellationToken) {
         let arguments = json!({"command": command, "timeout_s": 1});
         let Prepared::Ready(call) = tools::prepare(&self.env, "run_command", &arguments) else {
             panic!("{command}");
         };
         let event = |state| {
             SessionEvent::ToolCall(ToolCallEvent {
+                changes: None,
                 id: id.into(),
                 name: "run_command".into(),
                 state,
@@ -62,18 +63,18 @@ impl Fx {
         let record = self.env.record.clone();
         record.command_starts(&self.env, id, command, &cancel).await;
         call.run(&self.env, cancel).await;
-        record.command_ended(&self.env).await;
+        self.changes = record.command_ended(&self.env, None).await;
         self.log.push(event(CallState::Done));
     }
 
     /// A turn with only this command.
-    async fn command(&mut self, command: &str) {
+    pub(super) async fn command(&mut self, command: &str) {
         self.begin(command);
         self.sh(command).await;
         self.store_end();
     }
 
-    fn git(&self, args: &[&str]) {
+    pub(super) fn git(&self, args: &[&str]) {
         let out = std::process::Command::new("git")
             .arg("-C")
             .arg(self.env.workspace.root())
@@ -92,7 +93,7 @@ impl Fx {
             & 0o777
     }
 
-    fn chmod(&self, name: &str, mode: u32) {
+    pub(super) fn chmod(&self, name: &str, mode: u32) {
         fs::set_permissions(self.path(name), fs::Permissions::from_mode(mode)).unwrap();
     }
 }
@@ -423,6 +424,7 @@ async fn a_server_that_stopped_during_a_command() {
         .command_starts(&fx.env, "c1", "make", &none)
         .await;
     fx.log.push(SessionEvent::ToolCall(ToolCallEvent {
+        changes: None,
         id: "c1".into(),
         name: "run_command".into(),
         state: CallState::Running,

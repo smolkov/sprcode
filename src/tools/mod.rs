@@ -6,6 +6,7 @@
 //! [`PreparedCall::run`]. Nothing here knows sessions or clients.
 
 pub mod ask_user;
+pub mod changes;
 mod clean;
 mod delete_file;
 mod edit_file;
@@ -45,7 +46,7 @@ use crate::permissions::{Checker, Decision, Proposal, SavedRules, SessionRules, 
 use crate::provider::ToolSpec;
 
 pub use ask_user::{AskOption, AskQuestion, UserAnswer};
-pub use output::{FULL_BYTES, ImagesMade, ToolOutput, cut_for_model, group};
+pub use output::{FULL_BYTES, ImagesMade, ToolOutput, cut_for_model, group, plural};
 pub use question::{Details, PathDetails, Text};
 pub(crate) use text::write_atomic;
 pub use tree::MAX_ENTRIES;

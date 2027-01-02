@@ -30,6 +30,7 @@ fn call(
     result: &str,
 ) -> SessionEvent {
     SessionEvent::ToolCall(ToolCallEvent {
+        changes: None,
         details: None,
         id: id.into(),
         name: name.into(),

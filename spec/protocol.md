@@ -8,7 +8,7 @@ How clients and the server talk (see [`architecture.md`](architecture.md),
 Clients and the server exchange JSON messages over the Unix socket, one
 message per line (at most 16 MiB). Every message is an object with a
 `type`. The first message in each direction is `hello` with the protocol
-version (now `25`, with `by_commands` in the `undo_plan` answer, RFC 0066; RFC 0064 made it `24` with the `permissions` and `remove_saved_rule` requests and `save` in an `allow_always` answer; RFC 0062 made it `23` with the `compact` request, the `compacting` and `compacted` events, `purpose` of `usage` and `compacted` of the session info; RFC 0045 made it `22` with the `undo_plan` and `undo_apply` requests, the `undone` event and `not_undone` in permission questions; RFC 0038 made it `21` with the `instructions` event and request and the `instructions` field of `session_status`; RFC 0057 made it `20` with the `mcp_status`, `mcp_restart` and `mcp_stop` requests; RFC 0055 made it `19` with the bridge contract; RFC 0056 made it `18` with the `background` request; RFC 0036 made it `17` with the `agents` and `set_agent` requests and the `agent_changed` event; RFC 0046 made it `12` with the `todo_changed` event, `13` with the question details of `move_file` and `delete_file`, `14` with those of `fetch_url`, and `15` with `stop_command`; RFC 0047 made it `16` with the `images_made` event, the question details of `generate_image` and the `generate_image` request); a bridge sends its bridge version instead (see "Bridges"). On a mismatch the server sends `error` and closes the
+version (now `26`, with `changes` in `tool_call`, RFC 0065; RFC 0066 made it `25` with `by_commands` in the `undo_plan` answer; RFC 0064 made it `24` with the `permissions` and `remove_saved_rule` requests and `save` in an `allow_always` answer; RFC 0062 made it `23` with the `compact` request, the `compacting` and `compacted` events, `purpose` of `usage` and `compacted` of the session info; RFC 0045 made it `22` with the `undo_plan` and `undo_apply` requests, the `undone` event and `not_undone` in permission questions; RFC 0038 made it `21` with the `instructions` event and request and the `instructions` field of `session_status`; RFC 0057 made it `20` with the `mcp_status`, `mcp_restart` and `mcp_stop` requests; RFC 0055 made it `19` with the bridge contract; RFC 0056 made it `18` with the `background` request; RFC 0036 made it `17` with the `agents` and `set_agent` requests and the `agent_changed` event; RFC 0046 made it `12` with the `todo_changed` event, `13` with the question details of `move_file` and `delete_file`, `14` with those of `fetch_url`, and `15` with `stop_command`; RFC 0047 made it `16` with the `images_made` event, the question details of `generate_image` and the `generate_image` request); a bridge sends its bridge version instead (see "Bridges"). On a mismatch the server sends `error` and closes the
 connection, and the message tells the user to restart the server with
 `sprcode server stop` (see [`sessions.md`](sessions.md), "Server").
 
@@ -44,7 +44,7 @@ Session events, in the order they happen:
 | `state` | `idle`, `working` or `waiting`, and why. |
 | `user_message` | A message as the session received it (also from other clients). |
 | `text_delta`, `text_done` | Streamed model text. |
-| `tool_call` | A tool call and its state: `pending`, `waiting`, `running`, `done`, `error`, `denied`, `cancelled`; with output as it arrives, and once its `details` (as a permission question shows them: the diff of an edit, the command and its directory). |
+| `tool_call` | A tool call and its state: `pending`, `waiting`, `running`, `done`, `error`, `denied`, `cancelled`; with output as it arrives, and once its `details` (as a permission question shows them: the diff of an edit, the command and its directory). The last one of a command that changed files has `changes`, see below. |
 | `question`, `question_closed` | A question with all its details, and its answer with the client that gave it (see [`sessions.md`](sessions.md), "Questions"). |
 | `usage` | Tokens of a request, context size, and the request's `provider/model` (none in a log of an older `sprcode`). The session sums them; the session info has the totals as `usage`. `purpose: "compaction"` marks the summary request of a compaction (RFC 0062): its tokens count, but its size is not the context's. |
 | `compacting` | The conversation is being shortened (RFC 0062): `reason`, `size`, `too_long` or `user`. |
@@ -212,6 +212,14 @@ A session's info has its `agent` (`build` when none was set). `import`
 answers also with `dropped_agent_rules`, the `allow` rules and tool
 defaults of the session's agent it left out. They came with protocol 17.
 
+`changes` of a `tool_call` (RFC 0065) has `files`, each with `path` (relative
+to the workspace), `kind` (`created`, `changed`, `deleted`, or `renamed` with
+`from`), the numbers of lines `added` and `removed`, and where there are any
+`diff` (the hunks of a unified diff, without `---` and `+++`) and `note` (why
+there is no diff, or a changed mode); and `more`, the number of files left
+out of the list. Without changes, or when they are not known, it is missing.
+See [`tools-run.md`](tools-run.md#changes-of-a-command).
+
 `undo_plan` answers with `undo_plan`: `id`, `turns`, `message`, and the lists
 `put_back`, `delete`, `move_back`, `by_commands` (each with the `command` and
 its own `put_back` and `delete`; RFC 0066), `changed_later`, `lost` (each with
@@ -284,7 +292,7 @@ sessions"), `labels`, `mcp` (the `mcp_*` requests, RFC 0057),
 `saved_rules` (`save` in an answer, `permissions` and `remove_saved_rule`,
 RFC 0064), `undo_commands` (`by_commands` in `undo_plan`, RFC 0066; a client
 that does not know it must not hide that undo changes more files than it
-lists). A bridge that does not send `save` gets the behaviour of before.
+lists), `command_changes` (`changes` in `tool_call`, RFC 0065). A bridge that does not send `save` gets the behaviour of before.
 
 `new` may carry `labels`: at most 8, each 1 to 32 characters of `a-z`,
 `0-9`, `.`, `_` and `-` (another is a `usage` error). They are saved with

@@ -91,6 +91,7 @@ impl Runner {
             }
             images.append(&mut output.images);
             events.emit(SessionEvent::ToolCall(ToolCallEvent {
+                changes: output.changes.take(),
                 details: None,
                 id: call.id.clone(),
                 name: call.name.clone(),
@@ -296,7 +297,8 @@ impl Runner {
         };
         let (mut output, ()) = tokio::join!(run, forward);
         if foreground.is_some() {
-            env.record.command_ended(&env).await;
+            let changes = env.record.command_ended(&env, self.secrets.clone()).await;
+            output.changes = changes.map(Box::new);
         }
         if let Some(problem) = env.record.take_problem() {
             events.notice(problem);
@@ -333,6 +335,7 @@ impl Runner {
         details: Option<&tools::Details>,
     ) {
         events.emit(SessionEvent::ToolCall(ToolCallEvent {
+            changes: None,
             details: details.map(|d| Box::new(d.clone())),
             id: call.id.clone(),
             name: call.name.clone(),

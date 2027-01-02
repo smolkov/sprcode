@@ -184,7 +184,7 @@ commands a copy of the whole workspace without ignored files (at most 1 GiB),
 secrets included, in its state directory, readable only by you; they go with
 the session. Files the model may not read, such as `.env`, are not in the
 copy of the workspace. To undo only what the file tools changed, and keep no
-such copy:
+such copy (the conversation then no longer shows what a command changed):
 
 ```toml
 [session]
